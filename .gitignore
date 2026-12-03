@@ -36,3 +36,6 @@ buildNumber.properties
 /.settings/
 .DS_Store
 
+
+# Vite federation temporary files
+.__*

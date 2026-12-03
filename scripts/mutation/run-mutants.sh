@@ -71,6 +71,10 @@ run_mutant regex-without-deadline "$JAVA/service/TextReplacer.java" search-and-b
   's/matcher\(new DeadlineCharSequence\(text, deadline\)\)/matcher(text)/'
 run_mutant folder-covers-items "$JAVA/service/ReplaceScope.java" replace-scope.spec.ts \
   's/(public static boolean coversChildrenOf\(JCRNodeWrapper node\) throws RepositoryException \{)/$1 if (true) { return true; }/'
+run_mutant path-filter-outside-site "$JAVA/graphql/InputValidation.java" search-and-batch.spec.ts \
+  's/if \(!path\.equals\(sitePath\) && !path\.startsWith\(sitePath \+ "\/"\)\)/if (false)/'
+run_mutant path-filter-dot-segments "$JAVA/graphql/InputValidation.java" search-and-batch.spec.ts \
+  's/if \(segment\.isEmpty\(\) \|\| "\."\.equals\(segment\) \|\| "\.\."\.equals\(segment\)\)/if (false)/'
 run_mutant every-text-match-replaceable "$JAVA/graphql/SearchAndReplaceQueries.java" search-and-batch.spec.ts \
   's/return GqlNotReplaceableReason\.DIFFERENT_SPELLING;/return null;/'
 

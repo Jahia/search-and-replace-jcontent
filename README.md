@@ -18,7 +18,7 @@ It provides:
 
 ### Main use cases
 - Find a term across a site subtree.
-- Filter results by content type and date range.
+- Filter results by content type, creation date, modification date and path.
 - Preview and apply replacement on selected nodes/properties.
 - Work in multilingual sites by choosing the target language.
 
@@ -29,7 +29,8 @@ It provides:
 ## 2. Functional Capabilities
 
 ### Search
-- Scope: descendants of `/sites/{siteKey}`.
+- Scope: descendants of `/sites/{siteKey}`, or the item at the path of the `path` filter and its
+  descendants.
 - Language: selected in UI, mapped to translation node `j:translation_<language>`.
 - Matching:
   - Case-insensitive matching.
@@ -39,9 +40,12 @@ It provides:
   - `STRING`
   - Multi-valued `STRING[]`
 - Filters:
-  - `nodeType`
+  - `nodeType`, `nodeTypes`: a result of one of these types is kept. They apply to the result, so an
+    i18n match counts for the type of its item.
   - `createdAfter`, `createdBefore`
   - `modifiedAfter`, `modifiedBefore`
+  - `path`: the item at this path and the items below it. The path must be the site or below it; a
+    path outside the site, with a `.` or `..` segment, or with no item the user can read is refused.
   - `properties` (optional property-name whitelist)
 - Results: through the full-text index, at most `limit` rows (default 200, maximum 1000) after
   `offset` rows; `truncated` tells that more exist. The UI asks for 200 and says so when truncated.
@@ -78,28 +82,51 @@ It provides:
   user ticked. `null` means every text field.
 
 ### UI
-- Language dropdown based on site active languages.
-- Content-type dropdown based on editorial types and current result set.
-- Date filters (start/end for created and modified).
-- Result table with:
-  - Full path
-  - Parent container link (page/content-folder)
-  - Match counters (`replaceable / total`)
-  - Expandable row with matching properties preview
+- Listed in jContent's Additional accordion, with the other apps.
+- The search field is a Moonstone `SearchInput`: its cross empties the term, the results and the
+  selection, and keeps the filters for the next search.
+- Language dropdown based on site active languages. It starts on the language of jContent's language
+  switcher, and follows the switcher when it changes.
+- A filter bar above the results table, a copy of the Moonstone `CollectionBar`
+  (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). Add filter offers content
+  type, created date, modified date and path. Each active filter shows as a chip: a click changes it,
+  its cross removes it, and Clear all removes every filter. The server applies the filters to a new
+  search.
+  - Content type: one or more of the editorial types of the site and of the types of the results, with
+    a search above a long list.
+  - Created and modified dates: a first day, a last day, or both.
+  - Path: a typed path, applied on Enter, or a page or content item from the jContent picker, as the
+    Path filter of site-history.
+- Result table, the Moonstone DataTable as in jContent's tables:
+  - Name, content type, full path with a link to the parent page or content folder, modification date,
+    and matches.
+  - Each column sorts from its header. The table starts sorted by name.
+  - The matches of a row on one line, which scrolls on hover: first those the replacement changes, then
+    those it never changes, with the reason.
+  - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
+- A Replace button above the results table, at its right edge, once a row is selected. Its label counts
+  the selected items, such as "Replace in 3 items".
 - Replace modal with preview and property selection.
 
 ## 3. Architecture
 
-### Frontend (React + Moonstone)
+### Frontend (React + Moonstone, TypeScript)
+- A UI extension of the app shell 4, built with Vite and `@jahia/vite-federation-plugin`
+  (`vite.config.ts`). `package.json` is the federation manifest: `peerDependencies` are the libraries
+  the app shell provides, `dependencies` are bundled and shared.
 - Registration bootstrap:
-  - `src/javascript/init.js`
-  - `src/javascript/AdminPanel.register.js`
-- Route + app registration:
-  - `src/javascript/AdminPanel/AdminPanel.routes.jsx`
+  - `src/javascript/init.ts`
+  - `src/javascript/AdminPanel.register.ts`
+- Route + app registration (an admin route on `jcontent`, the apps target of jContent's Additional
+  accordion):
+  - `src/javascript/AdminPanel/AdminPanel.routes.tsx`
 - Main feature:
-  - `src/javascript/SearchAndReplace/SearchAndReplace.jsx`
+  - `src/javascript/SearchAndReplace/SearchAndReplace.tsx`
   - `src/javascript/SearchAndReplace/components/*`
-  - `src/javascript/SearchAndReplace/utils/highlight.utils.jsx`
+  - `src/javascript/SearchAndReplace/utils/highlight.utils.tsx`
+- Styles: one CSS module per component (`*.module.scss`), with the spacing unit, the card and the
+  highlight in `src/javascript/SearchAndReplace/_shared.scss`. CSS modules hash the class names: a test
+  selects text, roles or `data-*` attributes, never a class of the module.
 
 ### Backend (GraphQL + OSGi + JCR)
 - GraphQL extensions:
@@ -136,10 +163,12 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
 ### Input/Enums
 - `InputSearchAndReplaceSearchFiltersInput` (generated from `SearchAndReplaceSearchFiltersInput`)
   - `nodeType`
+  - `nodeTypes`
   - `createdBefore`
   - `createdAfter`
   - `modifiedBefore`
   - `modifiedAfter`
+  - `path`
   - `properties`
 - `SearchAndReplaceSearchMode`
   - `EXACT_MATCH`
@@ -266,6 +295,7 @@ mutation ReplaceInNodesMutation(
 ## 8. Build and Packaging
 
 ### Prerequisites
+- Jahia with jContent 3.8.1 or later and app-shell 4.0 or later (`jahia-depends` in `pom.xml`).
 - JDK 17 and Maven 3.8, pinned in `mise.toml` (`mise install`). frontend-maven-plugin 2.0.1 needs
   JDK 17 (the classes still target Java 11); Maven 3.9 writes a wrong `Import-Package` while the build
   stays green.
@@ -277,13 +307,13 @@ mvn clean install
 
 This build:
 - Installs Node `v22.21.0` and Yarn `v1.22.22` via `frontend-maven-plugin`.
-- Runs frontend build and produces module assets.
+- Runs `yarn build`: lint, type check (`tsc`), then `vite build` into `src/main/resources/javascript/apps`.
 - Packages OSGi bundle:
   - `target/search-and-replace-1.1.0-SNAPSHOT.jar`
 
 ### Frontend-only build (local)
 ```bash
-node --max_old_space_size=2048 ./node_modules/.bin/webpack --mode=production
+yarn build
 ```
 
 ## 9. Deployment
@@ -296,7 +326,8 @@ node --max_old_space_size=2048 ./node_modules/.bin/webpack --mode=production
 ```bash
 yarn lint
 yarn lint:fix
-yarn dev
+yarn typecheck
+yarn watch
 yarn build
 mvn -q -DskipTests compile
 ```
