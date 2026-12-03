@@ -134,6 +134,37 @@ describe('Search and replace - jContent app', () => {
         cy.get('table tbody tr').first().invoke('outerHeight').should('eq', 48);
     });
 
+    it('filters the results with the filter bar above the table: a path, then a content type', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('button', /^Filters/).should('not.exist');
+        cy.get('[data-snr-role="filter-bar"]').contains('button', 'Add filter').click();
+        cy.get('.moonstone-collectionBar_addFilterMenu').contains('Path').click();
+        cy.get('[role=dialog][data-filter="path"] input').type(`/sites/${siteKey}/contents/snr/sort-zebra{enter}`);
+        cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Zebra wombat');
+        cy.get('[data-snr-role="filter-bar"] [data-filter="path"]').should('contain.text', `/sites/${siteKey}/contents/snr/sort-zebra`);
+        cy.get('[data-snr-role="filter-bar"] [data-filter="path"] button[aria-label="Clear the Path filter"]').click();
+        cy.get('table tbody tr').should('have.length', 2);
+        // A content type with no match leaves the bar in place, so the filter can change
+        cy.get('[data-snr-role="filter-bar"]').contains('button', 'Add filter').click();
+        cy.get('.moonstone-collectionBar_addFilterMenu').contains('Content type').click();
+        cy.get('[role=dialog][data-filter="contentType"]').within(() => {
+            cy.get('input[value="jnt:bigText"]').check({force: true});
+            cy.contains('button', 'Apply').click();
+        });
+        cy.contains('No Matches Found').should('be.visible');
+        cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').contains('button', 'Content type').click();
+        cy.get('[role=dialog][data-filter="contentType"]').within(() => {
+            cy.get('input[value="jnt:text"]').check({force: true});
+            cy.contains('button', 'Apply').click();
+        });
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.get('[data-snr-role="filter-bar"]').contains('button', 'Clear all').click();
+        cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').should('not.exist');
+    });
+
     it('shows matches that cannot be replaced apart, and does not let their item be selected', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);

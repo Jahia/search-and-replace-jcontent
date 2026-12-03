@@ -13,9 +13,10 @@ import {
     CheckboxItem,
     Loader
 } from '@jahia/moonstone';
-import {GET_SITE_LANGUAGES_QUERY, SEARCH_NODES_QUERY} from './SearchAndReplace.gql-queries.ts';
-import type {SearchFiltersValue, SearchNode, SearchNodesData, SiteLanguagesData} from './SearchAndReplace.types.ts';
-import {SearchFilters} from './components/SearchFilters.tsx';
+import {GET_SITE_LANGUAGES_QUERY, GET_SITE_NODE_TYPES_QUERY, SEARCH_NODES_QUERY} from './SearchAndReplace.gql-queries.ts';
+import type {SearchFiltersValue, SearchNode, SearchNodesData, SiteLanguagesData, SiteNodeTypesData} from './SearchAndReplace.types.ts';
+import {FilterBar} from './components/FilterBar.tsx';
+import type {NodeTypeOption} from './components/FilterBar.tsx';
 import {ResultsTable} from './components/ResultsTable.tsx';
 import {ReplaceModal} from './components/ReplaceModal.tsx';
 import styles from './SearchAndReplace.module.scss';
@@ -42,41 +43,10 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     const [searchTerm, setSearchTerm] = useState('');
     const [currentSearchTerm, setCurrentSearchTerm] = useState('');
     const [filters, setFilters] = useState<SearchFiltersValue>({});
-    const [showFilters, setShowFilters] = useState(false);
     const [selectedNodes, setSelectedNodes] = useState<string[]>([]);
     const [replaceModalOpen, setReplaceModalOpen] = useState(false);
     const [selectedLanguage, setSelectedLanguage] = useState(editedLanguage || uiLanguage.split('-')[0]);
     const [deepSearch, setDeepSearch] = useState(false);
-
-    const sanitizeFiltersPayload = useCallback((rawFilters: SearchFiltersValue | null | undefined): SearchFiltersValue => {
-        if (!rawFilters || typeof rawFilters !== 'object') {
-            return {};
-        }
-
-        return Object.entries(rawFilters).reduce<Record<string, unknown>>((acc, [key, value]) => {
-            if (value === null || value === undefined) {
-                return acc;
-            }
-
-            if (Array.isArray(value)) {
-                if (value.length > 0) {
-                    acc[key] = value;
-                }
-
-                return acc;
-            }
-
-            const normalizedValue = typeof value === 'string' ? value.trim() : value;
-            if (normalizedValue === '') {
-                return acc;
-            }
-
-            acc[key] = normalizedValue;
-            return acc;
-        }, {}) as SearchFiltersValue;
-    }, []);
-
-    const normalizedFilters = useMemo(() => sanitizeFiltersPayload(filters), [filters, sanitizeFiltersPayload]);
 
     const {data: siteLanguagesData} = useQuery<SiteLanguagesData>(GET_SITE_LANGUAGES_QUERY, {
         variables: {
@@ -150,7 +120,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
             termToSearch: currentSearchTerm,
             siteKey,
             language: selectedLanguage,
-            filters: Object.keys(normalizedFilters).length > 0 ? normalizedFilters : null,
+            filters: Object.keys(filters).length > 0 ? filters : null,
             limit: SEARCH_RESULT_LIMIT,
             deepSearch
         },
@@ -173,11 +143,11 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
         }
     }, [handleSearch]);
 
-    // Filter change handler
+    // The filter bar gives filters with no empty value; the server applies them to a new search
     const handleFiltersChange = useCallback((newFilters: SearchFiltersValue) => {
-        setFilters(sanitizeFiltersPayload(newFilters));
+        setFilters(newFilters);
         setSelectedNodes([]);
-    }, [sanitizeFiltersPayload]);
+    }, []);
 
     // Clear all
     const handleClear = useCallback(() => {
@@ -202,85 +172,43 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     }, [refetch]);
 
     const searchResults = data?.searchAndReplace?.searchNodes || null;
-    const rawNodes = useMemo(() => (Array.isArray(searchResults?.nodes) ? searchResults.nodes : []), [searchResults]);
-    const selectedContentType = normalizedFilters.nodeType;
-    const filteredNodes = useMemo(() => {
-        const parseBoundary = (dateValue: string | undefined, endOfDay = false) => {
-            if (!dateValue || typeof dateValue !== 'string') {
-                return null;
-            }
+    const resultNodes = useMemo(
+        () => (Array.isArray(searchResults?.nodes) ? searchResults.nodes : []).filter((node): node is SearchNode => Boolean(node)),
+        [searchResults]
+    );
+    const hasResults = resultNodes.length > 0;
+    const activeFilterCount = Object.keys(filters).length;
 
-            const normalizedDate = dateValue.trim();
-            if (!normalizedDate) {
-                return null;
-            }
-
-            let isoDate = normalizedDate;
-            const slashDateMatch = normalizedDate.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-            const dashDateMatch = normalizedDate.match(/^(\d{2})-(\d{2})-(\d{4})$/);
-            const dateMatch = slashDateMatch || dashDateMatch;
-            if (dateMatch) {
-                isoDate = `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`;
-            }
-
-            const parsedDate = new Date(`${isoDate}${endOfDay ? 'T23:59:59.999' : 'T00:00:00.000'}`);
-            return Number.isNaN(parsedDate.getTime()) ? null : parsedDate;
-        };
-
-        const matchesDateRange = (nodeDateValue: string | null | undefined, startDate: Date | null, endDate: Date | null) => {
-            if (!startDate && !endDate) {
-                return true;
-            }
-
-            if (!nodeDateValue) {
-                return false;
-            }
-
-            const parsedNodeDate = new Date(nodeDateValue);
-            if (Number.isNaN(parsedNodeDate.getTime())) {
-                return false;
-            }
-
-            if (startDate && parsedNodeDate < startDate) {
-                return false;
-            }
-
-            return !(endDate && parsedNodeDate > endDate);
-        };
-
-        const createdAfterDate = parseBoundary(normalizedFilters.createdAfter, false);
-        const createdBeforeDate = parseBoundary(normalizedFilters.createdBefore, true);
-        const modifiedAfterDate = parseBoundary(normalizedFilters.modifiedAfter, false);
-        const modifiedBeforeDate = parseBoundary(normalizedFilters.modifiedBefore, true);
-
-        return rawNodes.filter((node): node is SearchNode => {
-            if (!node) {
-                return false;
-            }
-
-            if (selectedContentType && node.nodeType !== selectedContentType) {
-                return false;
-            }
-
-            if (!matchesDateRange(node.created, createdAfterDate, createdBeforeDate)) {
-                return false;
-            }
-
-            return matchesDateRange(node.lastModified, modifiedAfterDate, modifiedBeforeDate);
-        });
-    }, [rawNodes, selectedContentType, normalizedFilters]);
-    const hasResults = filteredNodes.length > 0;
-    const availableNodeTypes = useMemo(() => {
-        const types = new Set<string>();
-        rawNodes.forEach(node => {
-            if (node?.nodeType) {
-                types.add(node.nodeType);
+    // The content types of the filter: the editorial types of the site, and the types of the results, such as pages
+    const {data: nodeTypesData} = useQuery<SiteNodeTypesData>(GET_SITE_NODE_TYPES_QUERY, {
+        variables: {siteKey, language: uiLanguage.split('-')[0]},
+        skip: !siteKey,
+        fetchPolicy: 'cache-first'
+    });
+    const nodeTypeOptions = useMemo(() => {
+        const options = new Map<string, string>();
+        (nodeTypesData?.jcr?.nodeTypes?.nodes || []).forEach(nodeType => {
+            if (nodeType?.name) {
+                options.set(nodeType.name, nodeType.displayName || nodeType.name);
             }
         });
-        return Array.from(types);
-    }, [rawNodes]);
-    const activeFilterCount = Object.keys(normalizedFilters).length;
-    const displayedResultCount = filteredNodes.length;
+        resultNodes.forEach(node => {
+            if (node.nodeType && !options.has(node.nodeType)) {
+                options.set(node.nodeType, node.nodeTypeLabel || node.nodeType);
+            }
+        });
+        // Two types with one label, such as two Carousel types, show their names
+        const labels = Array.from(options.values());
+        return Array.from(options, ([value, label]): NodeTypeOption => ({
+            value,
+            label: labels.indexOf(label) === labels.lastIndexOf(label) ? label : `${label} (${value})`
+        })).sort((a, b) => a.label.localeCompare(b.label, uiLanguage));
+    }, [nodeTypesData, resultNodes, uiLanguage]);
+
+    let resultsHeading = t('label.resultsTable');
+    if (hasResults) {
+        resultsHeading = resultNodes.length === 1 ? t('label.oneResult') : t('label.resultCount', {count: resultNodes.length});
+    }
 
     const headerActions = [
         currentSearchTerm && (
@@ -292,15 +220,6 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                 onClick={handleClear}
             />
         ),
-        <Button
-            key="filters"
-            label={activeFilterCount > 0 ? `${t('label.filters')} (${activeFilterCount})` : t('label.filters')}
-            variant={showFilters ? 'default' : 'outlined'}
-            color={activeFilterCount > 0 ? 'accent' : 'default'}
-            size="big"
-            aria-expanded={showFilters}
-            onClick={() => setShowFilters(!showFilters)}
-        />,
         selectedNodes.length > 0 && (
             <Button
                 key="replace"
@@ -374,59 +293,15 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                         <div className={styles.chips}>
                             <Chip label={t('label.searchingFor', {term: currentSearchTerm})}/>
                             <Chip label={t('label.searchLanguage', {language: getLanguageLabel(selectedLanguage)})}/>
-                            {activeFilterCount > 0 && (
-                                <Chip label={t('label.activeFilters', {count: activeFilterCount})} color="accent"/>
-                            )}
                         </div>
                     )}
                 </section>
 
-                {showFilters && (
-                    <SearchFilters
-                        availableNodeTypes={availableNodeTypes}
-                        filters={normalizedFilters}
-                        selectedLanguage={selectedLanguage}
-                        siteKey={siteKey}
-                        onFiltersChange={handleFiltersChange}
-                    />
-                )}
-
-                {loading && (
-                    <section className={`${styles.card} ${styles.state}`} aria-busy="true">
-                        <Loader size="big"/>
-                        <Typography variant="subheading">{t('label.searching')}</Typography>
-                        <Typography variant="caption">{t('label.searchingDescription')}</Typography>
-                    </section>
-                )}
-
-                {error && (
-                    <section className={`${styles.card} ${styles.state}`} role="alert">
-                        <Typography component="h2" variant="heading" color="danger">{t('label.errorTitle')}</Typography>
-                        <Typography variant="body" color="danger">{error.message}</Typography>
-                    </section>
-                )}
-
-                {!loading && !error && currentSearchTerm && !hasResults && (
-                    <section className={`${styles.card} ${styles.state}`} role="status">
-                        <Typography component="h2" variant="heading">{t('label.noResultsTitle')}</Typography>
-                        <Typography variant="body">{t('label.noResultsDescription', {term: currentSearchTerm})}</Typography>
-                        {activeFilterCount > 0 && (
-                            <Button
-                                label={t('label.clearFilters')}
-                                variant="outlined"
-                                onClick={() => handleFiltersChange({})}
-                            />
-                        )}
-                    </section>
-                )}
-
-                {!loading && !error && hasResults && (
-                    <section className={styles.card} aria-labelledby="snr-results-heading">
+                {currentSearchTerm && (
+                    <section className={styles.card} aria-labelledby="snr-results-heading" aria-busy={loading}>
                         <div className={styles.resultsHeader}>
                             <Typography component="h2" variant="heading" id="snr-results-heading">
-                                {displayedResultCount === 1 ?
-                                    t('label.oneResult') :
-                                    t('label.resultCount', {count: displayedResultCount})}
+                                {resultsHeading}
                             </Typography>
                             <div className={styles.chips}>
                                 {searchResults?.truncated && (
@@ -437,14 +312,54 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 )}
                             </div>
                         </div>
-                        <ResultsTable
-                            nodes={filteredNodes}
-                            selectedLanguage={selectedLanguage}
+                        <FilterBar
+                            filters={filters}
+                            nodeTypes={nodeTypeOptions}
                             siteKey={siteKey}
-                            searchTerm={currentSearchTerm}
-                            selectedNodes={selectedNodes}
-                            onSelectionChange={setSelectedNodes}
+                            language={selectedLanguage}
+                            locale={uiLanguage}
+                            onChange={handleFiltersChange}
                         />
+
+                        {loading && (
+                            <div className={styles.state}>
+                                <Loader size="big"/>
+                                <Typography variant="subheading">{t('label.searching')}</Typography>
+                                <Typography variant="caption">{t('label.searchingDescription')}</Typography>
+                            </div>
+                        )}
+
+                        {error && (
+                            <div className={styles.state} role="alert">
+                                <Typography variant="subheading" color="danger">{t('label.errorTitle')}</Typography>
+                                <Typography variant="body" color="danger">{error.message}</Typography>
+                            </div>
+                        )}
+
+                        {!loading && !error && !hasResults && (
+                            <div className={styles.state} role="status">
+                                <Typography variant="subheading">{t('label.noResultsTitle')}</Typography>
+                                <Typography variant="body">{t('label.noResultsDescription', {term: currentSearchTerm})}</Typography>
+                                {activeFilterCount > 0 && (
+                                    <Button
+                                        label={t('label.clearFilters')}
+                                        variant="outlined"
+                                        onClick={() => handleFiltersChange({})}
+                                    />
+                                )}
+                            </div>
+                        )}
+
+                        {!loading && !error && hasResults && (
+                            <ResultsTable
+                                nodes={resultNodes}
+                                selectedLanguage={selectedLanguage}
+                                siteKey={siteKey}
+                                searchTerm={currentSearchTerm}
+                                selectedNodes={selectedNodes}
+                                onSelectionChange={setSelectedNodes}
+                            />
+                        )}
                     </section>
                 )}
 
@@ -454,7 +369,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                         selectedLanguage={selectedLanguage}
                         siteKey={siteKey}
                         selectedNodes={selectedNodes}
-                        selectedNodeData={filteredNodes.filter(node => selectedNodes.includes(node.uuid))}
+                        selectedNodeData={resultNodes.filter(node => selectedNodes.includes(node.uuid))}
                         searchTerm={currentSearchTerm}
                         onClose={() => setReplaceModalOpen(false)}
                         onReplaceComplete={handleReplaceComplete}

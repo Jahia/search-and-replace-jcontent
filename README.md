@@ -18,7 +18,7 @@ It provides:
 
 ### Main use cases
 - Find a term across a site subtree.
-- Filter results by content type and date range.
+- Filter results by content type, creation date, modification date and path.
 - Preview and apply replacement on selected nodes/properties.
 - Work in multilingual sites by choosing the target language.
 
@@ -29,7 +29,8 @@ It provides:
 ## 2. Functional Capabilities
 
 ### Search
-- Scope: descendants of `/sites/{siteKey}`.
+- Scope: descendants of `/sites/{siteKey}`, or the item at the path of the `path` filter and its
+  descendants.
 - Language: selected in UI, mapped to translation node `j:translation_<language>`.
 - Matching:
   - Case-insensitive matching.
@@ -39,9 +40,12 @@ It provides:
   - `STRING`
   - Multi-valued `STRING[]`
 - Filters:
-  - `nodeType`
+  - `nodeType`, `nodeTypes`: a result of one of these types is kept. They apply to the result, so an
+    i18n match counts for the type of its item.
   - `createdAfter`, `createdBefore`
   - `modifiedAfter`, `modifiedBefore`
+  - `path`: the item at this path and the items below it. The path must be the site or below it; a
+    path outside the site, with a `.` or `..` segment, or with no item the user can read is refused.
   - `properties` (optional property-name whitelist)
 - Results: through the full-text index, at most `limit` rows (default 200, maximum 1000) after
   `offset` rows; `truncated` tells that more exist. The UI asks for 200 and says so when truncated.
@@ -81,8 +85,16 @@ It provides:
 - Listed in jContent's Additional accordion, with the other apps.
 - Language dropdown based on site active languages. It starts on the language of jContent's language
   switcher, and follows the switcher when it changes.
-- Content-type dropdown based on editorial types and current result set.
-- Date filters (start/end for created and modified).
+- A filter bar above the results table, a copy of the Moonstone `CollectionBar`
+  (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). Add filter offers content
+  type, created date, modified date and path. Each active filter shows as a chip: a click changes it,
+  its cross removes it, and Clear all removes every filter. The server applies the filters to a new
+  search.
+  - Content type: one or more of the editorial types of the site and of the types of the results, with
+    a search above a long list.
+  - Created and modified dates: a first day, a last day, or both.
+  - Path: a typed path, applied on Enter, or a page or content item from the jContent picker, as the
+    Path filter of site-history.
 - Result table, the Moonstone DataTable as in jContent's tables:
   - Name, content type, full path with a link to the parent page or content folder, modification date,
     and matches.
@@ -147,10 +159,12 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
 ### Input/Enums
 - `InputSearchAndReplaceSearchFiltersInput` (generated from `SearchAndReplaceSearchFiltersInput`)
   - `nodeType`
+  - `nodeTypes`
   - `createdBefore`
   - `createdAfter`
   - `modifiedBefore`
   - `modifiedAfter`
+  - `path`
   - `properties`
 - `SearchAndReplaceSearchMode`
   - `EXACT_MATCH`

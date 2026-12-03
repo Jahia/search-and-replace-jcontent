@@ -4,3 +4,4 @@ target
 tests
 src/main/resources/javascript/apps
 src/main/resources/javascript/locales
+src/javascript/vendor

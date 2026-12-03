@@ -18,6 +18,24 @@
   little before the first match. The "Show all matches" button is gone.
 - The results table shows 100 rows per page by default instead of 25. The options 25, 50, 100 and 200
   stay.
+- The filters sit in a bar above the results table, as in browse-content-types and site-history: Add
+  filter offers content type, created date, modified date and path, and each active filter is a chip
+  that changes or clears it. The Filters button and its panel are gone. The bar is a copy of the
+  Moonstone `CollectionBar`, which no Moonstone release has yet.
+- New path filter: the results keep the item at a path and the items below it, such as
+  `/sites/digitall/home/news`. A typed path or the jContent picker sets it.
+
+### API
+
+- The server applies the filters. graphql-java-annotations built `SearchAndReplaceSearchFiltersInput`
+  through its no-argument constructor, so every filter reached `searchNodes` empty; the screen only
+  filtered the 200 rows it held. The input now has one constructor with a parameter per field.
+- The content type filter applies to each result, not to the query: an i18n match counts for the type of
+  its item. Before, a type filter on the query dropped every i18n match.
+- `SearchAndReplaceSearchFiltersInput` has `nodeTypes`, a list: a result of any of the types is kept.
+  `nodeType` stays.
+- `SearchAndReplaceSearchFiltersInput` has a `path`. The search returns the item at that path and its
+  descendants. A path outside the site, or with no item the user can read, is refused.
 
 ### Build
 
@@ -27,6 +45,7 @@
 - The UI is TypeScript (the build runs the type check), with one CSS module per component; PropTypes are
   gone.
 - Moonstone 2.21.1.
+- `@floating-ui/react` and `clsx`, which the copied `CollectionBar` imports.
 
 - The repository moved to the Jahia organisation as `Jahia/search-and-replace-jcontent` (the pom's `scm`
   points there); the module id stays `search-and-replace`.

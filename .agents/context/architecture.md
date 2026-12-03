@@ -15,7 +15,12 @@
   search (the `replaceable` flag), preview and replace.
 - `src/main/import/permissions.xml`: `searchAndReplace` under `site-admin`.
 - UI: `AdminPanel` (permission and module gate, `key={siteKey}`), `SearchAndReplace` (LayoutContent +
-  Header + cards), `ResultsTable` (Moonstone DataTable and Pagination, sorted and paged on the client), `ReplaceModal` (Moonstone Modal, server preview).
+  Header + cards), `FilterBar` (the filters, on the CollectionBar of `vendor/moonstone/`), `ResultsTable`
+  (Moonstone DataTable and Pagination, sorted and paged on the client), `ReplaceModal` (Moonstone Modal,
+  server preview).
+- `src/javascript/vendor/moonstone/`: a copy of the Moonstone `CollectionBar`, taken from
+  browse-content-types. Its README names the source. Delete it once a Moonstone release has
+  `CollectionBar`.
 
 ## Rules of a replacement
 
@@ -39,6 +44,9 @@
 - Search stays accent- and markup-insensitive while replace is not: such matches are shown read-only
   rather than replaced with a guess.
 - The full scan of a site runs only on request (`deepSearch`).
+- 2026-12-03: the server applies every filter (Jahia/search-and-replace-jcontent#13); the UI no longer
+  filters the rows it holds. The path filter bounds the query itself, so a narrow path also narrows the
+  200 rows.
 - 2026-10-25: the repository moved to the Jahia org as `Jahia/search-and-replace-jcontent`.
   `Jahia/search-and-replace` (private, 2014-2022) holds the legacy module
   `org.jahia.modules:search-and-replace`: same module id, so the two cannot run on one Jahia.

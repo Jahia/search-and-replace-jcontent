@@ -90,11 +90,12 @@ export interface ReplaceInNodesData {
     };
 }
 
-/** Filters of the search, as the filters panel edits them */
+/** Filters of the search, as the filter bar edits them: days as YYYY-MM-DD, a path of the site */
 export interface SearchFiltersValue {
-    nodeType?: string;
+    nodeTypes?: string[];
     createdAfter?: string;
     createdBefore?: string;
     modifiedAfter?: string;
     modifiedBefore?: string;
+    path?: string;
 }
