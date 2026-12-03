@@ -29,6 +29,12 @@
 - The search field is a Moonstone `SearchInput`, as the search fields of jContent. Its cross empties the
   term, the results and the selection; the filters stay for the next search. The Clear Search button of
   the header is gone.
+- The results show one row per matching property instead of one per item: a news with the term in its
+  title and its body gives two rows. A row shows the item, the property and the matching text, and
+  selecting it selects that property of that item: replacing the body row leaves the title as it is. A
+  property the replacement never changes shows its reason, and its row cannot be selected. A match in
+  the content of a page's area is a row of that content, not of the page. The Replace button counts the
+  selected properties, and the replace dialog no longer asks which properties to change.
 
 ### API
 
@@ -41,6 +47,15 @@
   `nodeType` stays.
 - `SearchAndReplaceSearchFiltersInput` has a `path`. The search returns the item at that path and its
   descendants. A path outside the site, or with no item the user can read, is refused.
+- Breaking: `previewReplace` and `replaceInNodes` take `properties`, a list of
+  `SearchAndReplacePropertyRef` (`nodeUuid`, `name`), instead of `nodeUuids` and `propertiesToReplace`.
+  Only the named properties change, if they are text fields; nothing below the item changes, so
+  selecting a page no longer changes the content of its areas. At most 200 items and 2000 properties
+  per call. `previewReplace` returns one preview per item, in the order of the list.
+- `searchNodes` lists the matching properties of each item only, one match per property, and no longer
+  those of its content down to the next page; `label` is the property name. The values of a multiple
+  property that match make one match. Hidden properties, such as `j:fullpath` and `j:nodename`, are no
+  longer listed. The limit still counts items.
 
 ### Build
 

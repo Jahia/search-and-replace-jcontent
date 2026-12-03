@@ -30,50 +30,6 @@
     width: 100%;
 }
 
-.modalPropertiesSelection {
-    margin-top: $spacing-unit * 4;
-}
-
-.modalPropertiesHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: $spacing-unit * 2;
-}
-
-.modalPropertiesList {
-    display: grid;
-    gap: $spacing-unit;
-    max-height: 180px;
-    overflow-y: auto;
-    padding: $spacing-unit * 2;
-    border: 1px solid var(--color-gray_light, #dadada);
-    border-radius: $spacing-unit;
-
-    :global(.moonstone-checkboxItem + .moonstone-checkboxItem) {
-        margin-top: 0;
-    }
-}
-
-.modalReadOnly {
-    margin-top: $spacing-unit * 3;
-    padding: $spacing-unit * 2;
-    border: 1px dashed var(--color-gray, #b4b4b4);
-    border-radius: $spacing-unit;
-    background: var(--color-gray_light40, #f5f5f5);
-    color: var(--color-gray_dark, #6b6b6b);
-}
-
-.modalReadOnlyList {
-    display: grid;
-    gap: $spacing-unit;
-    margin: $spacing-unit 0 0;
-    padding: 0;
-    list-style: none;
-    max-height: 160px;
-    overflow-y: auto;
-}
-
 .modalPreviewSection {
     display: grid;
     gap: $spacing-unit * 3;

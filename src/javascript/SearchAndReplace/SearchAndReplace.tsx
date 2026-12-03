@@ -15,13 +15,15 @@ import {
 } from '@jahia/moonstone';
 import {GET_SITE_LANGUAGES_QUERY, GET_SITE_NODE_TYPES_QUERY, SEARCH_NODES_QUERY} from './SearchAndReplace.gql-queries.ts';
 import type {SearchFiltersValue, SearchNode, SearchNodesData, SiteLanguagesData, SiteNodeTypesData} from './SearchAndReplace.types.ts';
+import {toResultRows} from './utils/rows.utils.ts';
 import {FilterBar} from './components/FilterBar.tsx';
 import type {NodeTypeOption} from './components/FilterBar.tsx';
 import {ResultsTable} from './components/ResultsTable.tsx';
 import {ReplaceModal} from './components/ReplaceModal.tsx';
 import styles from './SearchAndReplace.module.scss';
 
-// Rows asked from the server per search; the server caps the batch of a replacement at the same size.
+// Items asked from the server per search, each with its matching properties: the table shows one row
+// per property, so it can hold more rows. The server caps the items of a replacement at the same size.
 const SEARCH_RESULT_LIMIT = 200;
 
 interface SearchAndReplaceProps {
@@ -43,7 +45,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     const [searchTerm, setSearchTerm] = useState('');
     const [currentSearchTerm, setCurrentSearchTerm] = useState('');
     const [filters, setFilters] = useState<SearchFiltersValue>({});
-    const [selectedNodes, setSelectedNodes] = useState<string[]>([]);
+    const [selectedRows, setSelectedRows] = useState<string[]>([]);
     const [replaceModalOpen, setReplaceModalOpen] = useState(false);
     const [selectedLanguage, setSelectedLanguage] = useState(editedLanguage || uiLanguage.split('-')[0]);
     const [deepSearch, setDeepSearch] = useState(false);
@@ -100,7 +102,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     useEffect(() => {
         if (editedLanguage) {
             setSelectedLanguage(editedLanguage);
-            setSelectedNodes([]);
+            setSelectedRows([]);
         }
     }, [editedLanguage]);
 
@@ -132,7 +134,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     const handleSearch = useCallback(() => {
         if (searchTerm.trim()) {
             setCurrentSearchTerm(searchTerm);
-            setSelectedNodes([]);
+            setSelectedRows([]);
         }
     }, [searchTerm]);
 
@@ -146,27 +148,27 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     // The filter bar gives filters with no empty value; the server applies them to a new search
     const handleFiltersChange = useCallback((newFilters: SearchFiltersValue) => {
         setFilters(newFilters);
-        setSelectedNodes([]);
+        setSelectedRows([]);
     }, []);
 
     // The cross of the search field empties the term, the results and the selection; the filters stay for the next search
     const handleClear = useCallback(() => {
         setSearchTerm('');
         setCurrentSearchTerm('');
-        setSelectedNodes([]);
+        setSelectedRows([]);
     }, []);
 
     // Replace handler
     const handleReplace = useCallback(() => {
-        if (selectedNodes.length > 0) {
+        if (selectedRows.length > 0) {
             setReplaceModalOpen(true);
         }
-    }, [selectedNodes]);
+    }, [selectedRows]);
 
     // Replace complete handler
     const handleReplaceComplete = useCallback(() => {
         setReplaceModalOpen(false);
-        setSelectedNodes([]);
+        setSelectedRows([]);
         refetch();
     }, [refetch]);
 
@@ -175,7 +177,8 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
         () => (Array.isArray(searchResults?.nodes) ? searchResults.nodes : []).filter((node): node is SearchNode => Boolean(node)),
         [searchResults]
     );
-    const hasResults = resultNodes.length > 0;
+    const resultRows = useMemo(() => toResultRows(resultNodes), [resultNodes]);
+    const hasResults = resultRows.length > 0;
     const activeFilterCount = Object.keys(filters).length;
 
     // The content types of the filter: the editorial types of the site, and the types of the results, such as pages
@@ -206,7 +209,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
 
     let resultsHeading = t('label.resultsTable');
     if (hasResults) {
-        resultsHeading = resultNodes.length === 1 ? t('label.oneResult') : t('label.resultCount', {count: resultNodes.length});
+        resultsHeading = resultRows.length === 1 ? t('label.oneResult') : t('label.resultCount', {count: resultRows.length});
     }
 
     return (
@@ -244,7 +247,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                             onChange={(event, item) => {
                                 if (item?.value) {
                                     setSelectedLanguage(item.value);
-                                    setSelectedNodes([]);
+                                    setSelectedRows([]);
                                 }
                             }}
                         />
@@ -263,7 +266,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                         checked={deepSearch}
                         onChange={(_event: unknown, _value: unknown, checked: boolean) => {
                             setDeepSearch(checked);
-                            setSelectedNodes([]);
+                            setSelectedRows([]);
                         }}
                     />
                     {currentSearchTerm && (
@@ -284,8 +287,8 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 {searchResults?.truncated && (
                                     <Chip label={t('label.resultsTruncated')} color="warning"/>
                                 )}
-                                {selectedNodes.length > 0 && (
-                                    <Chip label={t('label.selected', {count: selectedNodes.length})} color="accent"/>
+                                {selectedRows.length > 0 && (
+                                    <Chip label={t('label.selected', {count: selectedRows.length})} color="accent"/>
                                 )}
                             </div>
                         </div>
@@ -298,12 +301,12 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 locale={uiLanguage}
                                 onChange={handleFiltersChange}
                             />
-                            {selectedNodes.length > 0 && (
+                            {selectedRows.length > 0 && (
                                 <Button
                                     className={styles.replaceButton}
-                                    label={selectedNodes.length === 1 ?
-                                        t('label.replaceInOneNode') :
-                                        t('label.replaceInNodes', {count: selectedNodes.length})}
+                                    label={selectedRows.length === 1 ?
+                                        t('label.replaceInOneProperty') :
+                                        t('label.replaceInProperties', {count: selectedRows.length})}
                                     color="accent"
                                     data-snr-role="replace"
                                     onClick={handleReplace}
@@ -342,12 +345,12 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
 
                         {!loading && !error && hasResults && (
                             <ResultsTable
-                                nodes={resultNodes}
+                                rows={resultRows}
                                 selectedLanguage={selectedLanguage}
                                 siteKey={siteKey}
                                 searchTerm={currentSearchTerm}
-                                selectedNodes={selectedNodes}
-                                onSelectionChange={setSelectedNodes}
+                                selectedRows={selectedRows}
+                                onSelectionChange={setSelectedRows}
                             />
                         )}
                     </section>
@@ -358,8 +361,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                         isOpen={replaceModalOpen}
                         selectedLanguage={selectedLanguage}
                         siteKey={siteKey}
-                        selectedNodes={selectedNodes}
-                        selectedNodeData={resultNodes.filter(node => selectedNodes.includes(node.uuid))}
+                        selectedRows={resultRows.filter(row => selectedRows.includes(row.id))}
                         searchTerm={currentSearchTerm}
                         onClose={() => setReplaceModalOpen(false)}
                         onReplaceComplete={handleReplaceComplete}

@@ -1,31 +1,32 @@
 import type {SortDirection} from '@jahia/moonstone/DataTable';
-import type {SearchNode} from '../SearchAndReplace.types.ts';
+import type {ResultRow} from '../SearchAndReplace.types.ts';
 
 /** The columns of the results table that sort. */
-export type ResultSortKey = 'displayName' | 'nodeTypeLabel' | 'path' | 'lastModified' | 'matchingProperties';
+export type ResultSortKey = 'displayName' | 'property' | 'nodeTypeLabel' | 'path' | 'lastModified';
 
-const replaceableCount = (node: SearchNode) => (node.matchingProperties || []).filter(match => match?.replaceable).length;
-const matchCount = (node: SearchNode) => (node.matchingProperties || []).filter(Boolean).length;
 const time = (value: string | null | undefined) => (value ? Date.parse(value) : Number.NaN);
 
 /**
- * Orders the results on the client: the screen holds 200 rows at most. A row with no value goes last
- * in both directions, and the path breaks ties, so the order never depends on the server's.
+ * Orders the rows on the client: the screen holds the matches of 200 items at most. A row with no value
+ * goes last in both directions, and the path then the property break ties, so the order never depends
+ * on the server's.
  */
-export const sortResults = (rows: SearchNode[], sortBy: ResultSortKey, direction: SortDirection, collator: Intl.Collator) => {
+export const sortResults = (rows: ResultRow[], sortBy: ResultSortKey, direction: SortDirection, collator: Intl.Collator) => {
     const sign = direction === 'descending' ? -1 : 1;
-    const text = (node: SearchNode) => {
+    const text = (row: ResultRow) => {
         switch (sortBy) {
             case 'displayName':
-                return node.displayName || node.name || '';
+                return row.displayName || row.name || '';
+            case 'property':
+                return row.property || '';
             case 'nodeTypeLabel':
-                return node.nodeTypeLabel || node.nodeType || '';
+                return row.nodeTypeLabel || row.nodeType || '';
             default:
-                return node.path || '';
+                return row.path || '';
         }
     };
 
-    const compare = (left: SearchNode, right: SearchNode) => {
+    const compare = (left: ResultRow, right: ResultRow) => {
         if (sortBy === 'lastModified') {
             const a = time(left.lastModified);
             const b = time(right.lastModified);
@@ -34,10 +35,6 @@ export const sortResults = (rows: SearchNode[], sortBy: ResultSortKey, direction
             }
 
             return sign * (a - b);
-        }
-
-        if (sortBy === 'matchingProperties') {
-            return sign * ((replaceableCount(left) - replaceableCount(right)) || (matchCount(left) - matchCount(right)));
         }
 
         const a = text(left);
@@ -49,5 +46,7 @@ export const sortResults = (rows: SearchNode[], sortBy: ResultSortKey, direction
         return sign * collator.compare(a, b);
     };
 
-    return [...rows].sort((left, right) => compare(left, right) || collator.compare(left.path || '', right.path || ''));
+    return [...rows].sort((left, right) => compare(left, right) ||
+        collator.compare(left.path || '', right.path || '') ||
+        collator.compare(left.property || '', right.property || ''));
 };

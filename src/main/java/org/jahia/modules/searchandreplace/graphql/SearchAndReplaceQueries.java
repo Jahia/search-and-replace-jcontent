@@ -8,10 +8,10 @@ import org.apache.commons.lang.StringEscapeUtils;
 import org.apache.commons.lang.StringUtils;
 import org.jahia.modules.searchandreplace.graphql.model.*;
 import org.jahia.modules.searchandreplace.service.ReplaceEngine;
-import org.jahia.modules.searchandreplace.service.ReplaceScope;
 import org.jahia.modules.searchandreplace.service.TextFields;
 import org.jahia.modules.searchandreplace.service.TextReplacer;
 import org.jahia.services.content.*;
+import org.jahia.services.content.nodetypes.ExtendedPropertyDefinition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -172,16 +172,15 @@ public class SearchAndReplaceQueries {
     }
 
     @GraphQLField
-    @GraphQLDescription("Preview, without writing, every property that replaceInNodes would change for each selected node. "
-            + "Same arguments and rules as replaceInNodes; one preview per node, with an error instead of changes when the "
-            + "node cannot be read. Requires the searchAndReplace permission on the site.")
+    @GraphQLDescription("Preview, without writing, how replaceInNodes would change the given properties. "
+            + "Same arguments and rules as replaceInNodes; one preview per content item, in the order of the list, with an "
+            + "error instead of changes when the item cannot be read. Requires the searchAndReplace permission on the site.")
     public List<GqlReplacePreview> previewReplace(
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
-            @GraphQLName("nodeUuids") @GraphQLNonNull List<String> nodeUuids,
+            @GraphQLName("properties") @GraphQLNonNull List<GqlPropertyRefInput> properties,
             @GraphQLName("termToReplace") @GraphQLNonNull String termToReplace,
             @GraphQLName("replacementTerm") @GraphQLNonNull String replacementTerm,
             @GraphQLName("language") @GraphQLNonNull String language,
-            @GraphQLName("propertiesToReplace") List<String> propertiesToReplace,
             @GraphQLName("searchMode") GqlSearchMode searchMode
     ) throws RepositoryException {
         String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
@@ -190,28 +189,25 @@ public class SearchAndReplaceQueries {
         if (normalizedTerm.isEmpty()) {
             throw InputValidation.invalid("termToReplace is required");
         }
-        if (nodeUuids.size() > InputValidation.MAX_NODES_PER_REPLACE) {
-            throw InputValidation.invalid("At most " + InputValidation.MAX_NODES_PER_REPLACE + " nodes per call");
-        }
+        Map<String, Set<String>> propertiesByNode = InputValidation.groupProperties(properties);
         ReplaceEngine.Request request = new ReplaceEngine.Request(normalizedTerm, replacementTerm,
-                InputValidation.toMode(searchMode, normalizedTerm), InputValidation.sanitizePropertyNames(propertiesToReplace));
+                InputValidation.toMode(searchMode, normalizedTerm));
 
         JCRSessionWrapper session = SiteAccess.openEditSession(normalizedLanguage);
         SiteAccess.requirePermission(session, validatedSiteKey);
 
         List<GqlReplacePreview> previews = new ArrayList<>();
-        for (String uuid : nodeUuids) {
+        for (Map.Entry<String, Set<String>> entry : propertiesByNode.entrySet()) {
+            String uuid = entry.getKey();
             GqlReplacePreview preview = new GqlReplacePreview();
             preview.setNodeUuid(uuid);
             preview.setPropertyPreviews(new ArrayList<>());
             try {
                 JCRNodeWrapper node = SearchAndReplaceMutations.getNodeInSite(session, uuid, validatedSiteKey);
                 preview.setNodePath(node.getPath());
-                for (ReplaceEngine.Change change : ReplaceEngine.apply(node, request, false)) {
-                    String relativePath = change.getNodePath().substring(node.getPath().length());
-                    String label = StringUtils.removeStart(relativePath + "/" + change.getPropertyName(), "/");
+                for (ReplaceEngine.Change change : ReplaceEngine.apply(node, entry.getValue(), request, false)) {
                     preview.getPropertyPreviews().add(new GqlPropertyPreview(change.getPropertyName(),
-                            change.getOldValue(), change.getNewValue(), label));
+                            change.getOldValue(), change.getNewValue(), change.getPropertyName()));
                 }
             } catch (RepositoryException | RuntimeException e) {
                 preview.setError(e.getMessage());
@@ -345,9 +341,12 @@ public class SearchAndReplaceQueries {
             resultNode.setParentContainerPath(findParentContainerPath(node));
 
             List<String> propertyFilter = filters != null ? filters.getProperties() : null;
-            List<GqlPropertyMatch> matches = new ArrayList<>();
-            collectMatchingPropertiesInScope(node, searchTerm, propertyFilter, language, "", matches);
-            List<GqlPropertyMatch> matchingProperties = dedupeMatches(matches);
+            Map<String, GqlPropertyMatch> matches = new LinkedHashMap<>();
+            if (translationNode != null) {
+                collectMatchingProperties(translationNode, node, searchTerm, propertyFilter, matches);
+            }
+            collectMatchingProperties(node, node, searchTerm, propertyFilter, matches);
+            List<GqlPropertyMatch> matchingProperties = new ArrayList<>(matches.values());
             if (matchingProperties.isEmpty()) {
                 return null;
             }
@@ -361,84 +360,61 @@ public class SearchAndReplaceQueries {
     }
 
     /**
-     * Collects the matching properties of a node, its translation node and its descendants within
-     * {@link ReplaceScope}, the same scope a replacement covers.
+     * Adds, once per property name, the string properties of {@code sourceNode} that contain the term.
+     * A match is replaceable when the property is a text field of {@code ownerNode} ({@link TextFields});
+     * for a translation node, the owner is the translated node. The values of a multiple property that
+     * contain the term make one match, joined with a line break. A hidden property, such as
+     * {@code j:fullpath}, is left out: an editor never sees it, and it would add a row to every item.
      */
-    private void collectMatchingPropertiesInScope(JCRNodeWrapper currentNode,
-                                                  String searchTerm,
-                                                  List<String> propertyFilter,
-                                                  String language,
-                                                  String nodePathPrefix,
-                                                  List<GqlPropertyMatch> matches) throws RepositoryException {
-        String prefix = StringUtils.isBlank(nodePathPrefix) ? "" : nodePathPrefix + "/";
-
-        JCRNodeWrapper translationNode = getTranslationNode(currentNode, language);
-        if (translationNode != null) {
-            matches.addAll(collectMatchingProperties(translationNode, currentNode, searchTerm, propertyFilter, prefix));
-        }
-        matches.addAll(collectMatchingProperties(currentNode, currentNode, searchTerm, propertyFilter, prefix));
-
-        if (!ReplaceScope.coversChildrenOf(currentNode)) {
-            return;
-        }
-        NodeIterator children = currentNode.getNodes();
-        while (children.hasNext()) {
-            JCRNodeWrapper child = toNodeWrapper(currentNode, children.nextNode());
-            if (child == null || ReplaceScope.isOutside(child)) {
-                continue;
-            }
-            collectMatchingPropertiesInScope(child, searchTerm, propertyFilter, language, prefix + child.getName(), matches);
-        }
-    }
-
-    /**
-     * Lists the string properties of {@code sourceNode} that contain the term. A match is replaceable
-     * when the property is a text field of {@code ownerNode} ({@link TextFields}); for a translation
-     * node, the owner is the translated node.
-     */
-    private List<GqlPropertyMatch> collectMatchingProperties(JCRNodeWrapper sourceNode,
-                                                             JCRNodeWrapper ownerNode,
-                                                             String searchTerm,
-                                                             List<String> propertyFilter,
-                                                             String propertyPrefix) {
-        List<GqlPropertyMatch> matches = new ArrayList<>();
-
+    private void collectMatchingProperties(JCRNodeWrapper sourceNode,
+                                           JCRNodeWrapper ownerNode,
+                                           String searchTerm,
+                                           List<String> propertyFilter,
+                                           Map<String, GqlPropertyMatch> matches) {
         try {
             PropertyIterator properties = sourceNode.getProperties();
             while (properties.hasNext()) {
                 Property property = properties.nextProperty();
                 String propName = property.getName();
 
-                if (propertyFilter != null && !propertyFilter.contains(propName)) {
+                if (matches.containsKey(propName) || (propertyFilter != null && !propertyFilter.contains(propName))) {
                     continue;
                 }
-                if (property.getType() != PropertyType.STRING) {
+                if (property.getType() != PropertyType.STRING || isHidden(sourceNode, ownerNode, propName)) {
                     continue;
                 }
 
-                TextFields.Kind kind = TextFields.kindOf(ownerNode, propName);
-                String label = propertyPrefix + propName;
-
-                if (property.isMultiple()) {
-                    for (Value value : property.getValues()) {
-                        String raw = value != null ? value.getString() : null;
-                        if (containsIgnoreCase(raw, searchTerm)) {
-                            matches.add(new GqlPropertyMatch(propName, raw, label, notReplaceableReason(raw, searchTerm, kind)));
-                        }
+                List<String> matchingValues = new ArrayList<>();
+                for (Value value : property.isMultiple() ? property.getValues() : new Value[]{property.getValue()}) {
+                    String raw = value != null ? value.getString() : null;
+                    if (containsIgnoreCase(raw, searchTerm)) {
+                        matchingValues.add(raw);
                     }
-                    continue;
                 }
-
-                String raw = property.getString();
-                if (containsIgnoreCase(raw, searchTerm)) {
-                    matches.add(new GqlPropertyMatch(propName, raw, label, notReplaceableReason(raw, searchTerm, kind)));
+                if (!matchingValues.isEmpty()) {
+                    String raw = String.join("\n", matchingValues);
+                    TextFields.Kind kind = TextFields.kindOf(ownerNode, propName);
+                    matches.put(propName, new GqlPropertyMatch(propName, raw, propName, notReplaceableReason(raw, searchTerm, kind)));
                 }
             }
         } catch (RepositoryException e) {
             logger.debug("Unable to inspect matching properties on node {}", sourceNode, e);
         }
+    }
 
-        return matches;
+    /** Whether the definition of the property, on the owner node or else on the node that holds it, is hidden. */
+    private static boolean isHidden(JCRNodeWrapper sourceNode, JCRNodeWrapper ownerNode, String propertyName) {
+        for (JCRNodeWrapper node : new JCRNodeWrapper[]{ownerNode, sourceNode}) {
+            try {
+                ExtendedPropertyDefinition definition = node.getApplicablePropertyDefinition(propertyName);
+                if (definition != null) {
+                    return definition.isHidden();
+                }
+            } catch (RepositoryException e) {
+                // No definition on this node: try the next one.
+            }
+        }
+        return false;
     }
 
     /**
@@ -512,17 +488,6 @@ public class SearchAndReplaceQueries {
         }
 
         return hitNode;
-    }
-
-    private List<GqlPropertyMatch> dedupeMatches(List<GqlPropertyMatch> matches) {
-        Map<String, GqlPropertyMatch> unique = new LinkedHashMap<>();
-        for (GqlPropertyMatch match : matches) {
-            if (match == null) {
-                continue;
-            }
-            unique.putIfAbsent(match.getLabel() + "::" + match.getValue(), match);
-        }
-        return new ArrayList<>(unique.values());
     }
 
     private String resolveDisplayName(JCRNodeWrapper node, String language) throws RepositoryException {
@@ -621,19 +586,6 @@ public class SearchAndReplaceQueries {
             current = current.getParent();
         }
         return node.getParent() != null ? node.getParent().getPath() : null;
-    }
-
-    private JCRNodeWrapper toNodeWrapper(JCRNodeWrapper contextNode, Node node) throws RepositoryException {
-        if (node instanceof JCRNodeWrapper) {
-            return (JCRNodeWrapper) node;
-        }
-
-        Session session = contextNode.getSession();
-        if (session instanceof JCRSessionWrapper) {
-            return ((JCRSessionWrapper) session).getNodeByIdentifier(node.getIdentifier());
-        }
-
-        return null;
     }
 
     private Calendar parseDateFilter(String dateFilter, boolean endOfDay) {
