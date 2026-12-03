@@ -189,6 +189,32 @@ describe('Search and replace - jContent app', () => {
         cy.contains('button', /Replace in/).should('not.exist');
     });
 
+    it('empties the term, the results and the selection with the cross of the search field, and keeps the filters', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('[role=search] input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('button', 'Clear Search').should('not.exist');
+        cy.get('[data-snr-role="filter-bar"]').contains('button', 'Add filter').click();
+        cy.get('.moonstone-collectionBar_addFilterMenu').contains('Content type').click();
+        cy.get('[role=dialog][data-filter="contentType"]').within(() => {
+            cy.get('input[value="jnt:text"]').check({force: true});
+            cy.contains('button', 'Apply').click();
+        });
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').check({force: true});
+        cy.contains('button', 'Replace in 1 item').should('be.visible');
+        cy.get('[role=search] button[aria-label="Reset"]').click();
+        cy.get('input[placeholder="Enter text to search for..."]').should('have.value', '');
+        cy.get('table').should('not.exist');
+        cy.contains('button', /Replace in/).should('not.exist');
+        // The next search keeps the content type filter, and starts with no row selected
+        cy.get('input[placeholder="Enter text to search for..."]').type('wombat{enter}');
+        cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').should('be.visible');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
+    });
+
     it('shows matches that cannot be replaced apart, and does not let their item be selected', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);

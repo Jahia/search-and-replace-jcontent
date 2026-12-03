@@ -8,7 +8,6 @@
     "searchPlaceholder": "Enter text to search for...",
     "searchLanguage": "Language: {{language}}",
     "searchButton": "Search",
-    "clear": "Clear Search",
     "clearFilters": "Clear Filters",
     "nodeType": "Content type",
     "selectNodeType": "Select a content type...",

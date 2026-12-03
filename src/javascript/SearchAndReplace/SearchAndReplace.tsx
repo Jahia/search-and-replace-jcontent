@@ -6,7 +6,7 @@ import {
     Header,
     LayoutContent,
     Typography,
-    Input,
+    SearchInput,
     Dropdown,
     Button,
     Chip,
@@ -149,11 +149,10 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
         setSelectedNodes([]);
     }, []);
 
-    // Clear all
+    // The cross of the search field empties the term, the results and the selection; the filters stay for the next search
     const handleClear = useCallback(() => {
         setSearchTerm('');
         setCurrentSearchTerm('');
-        setFilters({});
         setSelectedNodes([]);
     }, []);
 
@@ -210,24 +209,12 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
         resultsHeading = resultNodes.length === 1 ? t('label.oneResult') : t('label.resultCount', {count: resultNodes.length});
     }
 
-    const headerActions = [
-        currentSearchTerm && (
-            <Button
-                key="clear"
-                label={t('label.clear')}
-                variant="outlined"
-                size="big"
-                onClick={handleClear}
-            />
-        )
-    ].filter(Boolean);
-
     return (
         <LayoutContent
             hasPadding
             className={styles.layout}
             data-snr-role="panel"
-            header={<Header title={t('label.title', {siteInfo: siteKey})} mainActions={headerActions}/>}
+            header={<Header title={t('label.title', {siteInfo: siteKey})}/>}
         >
             <div className={styles.content}>
                 <section className={styles.card} aria-labelledby="snr-search-heading">
@@ -236,7 +223,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                     </Typography>
                     <Typography variant="body">{t('label.heroDescription')}</Typography>
                     <div className={styles.searchBar}>
-                        <Input
+                        <SearchInput
                             autoFocus
                             className={styles.searchInput}
                             aria-label={t('label.searchPlaceholder')}
@@ -245,6 +232,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                             size="big"
                             onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
                             onKeyPress={handleKeyPress}
+                            onClear={handleClear}
                         />
                         <Dropdown
                             className={styles.searchLanguageDropdown}

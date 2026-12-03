@@ -83,6 +83,8 @@ It provides:
 
 ### UI
 - Listed in jContent's Additional accordion, with the other apps.
+- The search field is a Moonstone `SearchInput`: its cross empties the term, the results and the
+  selection, and keeps the filters for the next search.
 - Language dropdown based on site active languages. It starts on the language of jContent's language
   switcher, and follows the switcher when it changes.
 - A filter bar above the results table, a copy of the Moonstone `CollectionBar`

@@ -8,7 +8,6 @@
     "searchPlaceholder": "Entrez le texte à rechercher...",
     "searchLanguage": "Langue : {{language}}",
     "searchButton": "Rechercher",
-    "clear": "Effacer la Recherche",
     "clearFilters": "Effacer les Filtres",
     "nodeType": "Type de contenu",
     "selectNodeType": "Sélectionner un type de contenu...",
