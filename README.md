@@ -114,7 +114,9 @@ It provides:
 - A Replace button above the results table, at its right edge, whenever results show. It is greyed out
   until a row is selected; then its label counts the selected properties, such as "Replace in 3
   properties".
-- Replace modal with a preview per item of the selected properties.
+- Replace modal, 800 px wide, with a preview per item of the selected properties. The preview step
+  fills the screen but for a 32 px margin. Each item is folded: its header names the item and counts
+  the properties that change, and a click unfolds it, with each value before and after side by side.
 
 ## 3. Architecture
 

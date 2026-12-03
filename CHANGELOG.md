@@ -40,6 +40,10 @@
 - A Match case box sits next to the search field, off by default. Checked, the search finds the term in
   its case only, a chip says so, and the preview and the replacement keep that case: "Acme" changes
   "Acme Corp" and leaves "ACME CORP" as it is.
+- The replace dialog is larger: 800 px wide instead of 600 px, and its preview step fills the screen
+  but for a 32 px margin. The preview folds each item: its header names the item and counts the
+  properties that change, such as "Globex page: 2 properties change". A click unfolds it, with each
+  value before and after side by side.
 
 ### API
 

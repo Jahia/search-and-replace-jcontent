@@ -7,6 +7,7 @@ import {
     Input,
     Typography,
     Chip,
+    Collapsible,
     Loader,
     Modal,
     ModalBody,
@@ -102,6 +103,18 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
         const row = selectedRows.find(item => item.uuid === preview.nodeUuid);
         return row?.displayName || row?.name || preview.nodePath || preview.nodeUuid;
     }, [selectedRows]);
+
+    // The header of a folded result: the name of the item and how many of its properties change
+    const itemHeader = useCallback((preview: NodePreview) => {
+        const name = nodeLabel(preview);
+        if (preview.error) {
+            return t('label.previewItemError', {name, interpolation: {escapeValue: false}});
+        }
+
+        // One key per form, as the other counts of the screen: the i18next of jContent takes no plural suffix
+        const count = (preview.propertyPreviews || []).length;
+        return t(count === 1 ? 'label.previewItemOneProperty' : 'label.previewItemProperties', {name, count, interpolation: {escapeValue: false}});
+    }, [nodeLabel, t]);
 
     const renderPreviewValue = useCallback((value: string | null | undefined, highlightTerm: string, valueClassName: string) => {
         if (isHtmlContent(value)) {
@@ -206,10 +219,15 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                                 {!previewLoading && previews
                                     .filter(preview => preview.error || (preview.propertyPreviews || []).length > 0)
                                     .map(preview => (
-                                        <div key={preview.nodeUuid} className={styles.modalPreviewNode}>
-                                            <Typography variant="subheading" weight="bold">
-                                                {nodeLabel(preview)}
-                                            </Typography>
+                                        // Folded by default; an item the server could not preview opens on its error
+                                        <Collapsible
+                                            key={preview.nodeUuid}
+                                            id={`snr-preview-${preview.nodeUuid}`}
+                                            data-snr-role="preview-item"
+                                            className={styles.modalPreviewNode}
+                                            label={itemHeader(preview)}
+                                            isDefaultExpanded={Boolean(preview.error)}
+                                        >
                                             {preview.error && (
                                                 <Typography variant="caption" color="danger">{preview.error}</Typography>
                                             )}
@@ -230,7 +248,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                                                     </div>
                                                 </div>
                                             ))}
-                                        </div>
+                                        </Collapsible>
                                     ))}
                             </div>
                         </DialogContent>
@@ -352,8 +370,8 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
     return (
         <Modal
             isOpen={isOpen}
-            size="large"
-            className={styles.replaceModal}
+            size="full"
+            className={step === 'preview' ? `${styles.replaceModal} ${styles.replaceModalPreview}` : styles.replaceModal}
             onOpenChange={(open: boolean) => {
                 // A running replacement cannot be dismissed
                 if (!open && step !== 'progress') {

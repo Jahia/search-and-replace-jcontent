@@ -92,7 +92,13 @@ describe('Search and replace - jContent app', () => {
         cy.contains('button', 'Replace in 1 property').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('Initech');
         cy.contains('button', 'Preview').click();
-        cy.contains('[role=dialog]', 'All about Initech').should('be.visible');
+        // The result is folded: its header names the item and counts the properties that change
+        cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 1)
+            .find('button[aria-expanded]').as('header')
+            .should('have.attr', 'aria-expanded', 'false').and('have.text', 'Globex page: 1 property changes');
+        cy.get('[role=dialog]').contains('All about Initech').should('not.be.visible');
+        cy.get('@header').click();
+        cy.get('[role=dialog]').contains('All about Initech').should('be.visible');
         cy.contains('[role=dialog]', 'Initech page').should('not.exist');
         cy.contains('[role=dialog]', 'Child about').should('not.exist');
         cy.contains('button', 'Execute Replace').click();
@@ -115,11 +121,58 @@ describe('Search and replace - jContent app', () => {
         cy.contains('button', 'Replace in 1 property').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('Pulsar');
         cy.contains('button', 'Preview').click();
-        cy.contains('[role=dialog]', 'Pulsar lights').should('be.visible');
+        cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Quasar lights').click();
+        cy.get('[role=dialog]').contains('Pulsar lights').should('be.visible');
         cy.contains('button', 'Execute Replace').click();
         cy.contains('Replace completed successfully!').should('be.visible');
         readProperty(`/sites/${siteKey}/contents/snr/case-title`, 'text', 'en').its('value').should('eq', 'Pulsar lights');
         readProperty(`/sites/${siteKey}/contents/snr/case-lower`, 'text', 'en').its('value').should('eq', 'a quasar far away');
+    });
+
+    it('opens a larger dialog, a preview close to the size of the screen, and folds each result until a click', () => {
+        cy.viewport(1440, 900);
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').click();
+        cy.contains('tr', 'Zebra wombat').find('input[type=checkbox]').click();
+        cy.contains('button', 'Replace in 2 properties').click();
+        // Wider than the 600 px of a large Moonstone modal
+        cy.get('[role=dialog]').invoke('outerWidth').should('be.closeTo', 800, 1);
+        cy.get('input[placeholder="Enter replacement text..."]').type('numbat');
+        cy.contains('button', 'Preview').click();
+        // 32 px from each edge of the screen
+        cy.get('[role=dialog]').should($dialog => {
+            const dialog = $dialog[0].getBoundingClientRect();
+            expect(dialog.width, 'width').to.be.closeTo(1440 - 64, 1);
+            expect(dialog.height, 'height').to.be.closeTo(900 - 64, 1);
+        });
+        cy.get('[role=dialog] [data-snr-role="preview-item"] button[aria-expanded]').should('have.length', 2).then($headers => {
+            expect([...$headers].map(header => header.textContent)).to.have.members([
+                'Aardvark wombat: 1 property changes',
+                'Zebra wombat: 1 property changes'
+            ]);
+            expect([...$headers].map(header => header.getAttribute('aria-expanded'))).to.deep.equal(['false', 'false']);
+        });
+        cy.get('[role=dialog]').contains('Aardvark numbat').should('not.be.visible');
+        cy.get('[role=dialog]').contains('Zebra numbat').should('not.be.visible');
+        // A click unfolds one result, with its values before and after; the other stays folded
+        cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Aardvark wombat').click();
+        cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Aardvark wombat').should('have.attr', 'aria-expanded', 'true');
+        cy.get('[role=dialog]').contains('Aardvark numbat').should('be.visible');
+        cy.contains('[role=dialog] [data-snr-role="preview-item"]', 'Aardvark wombat').within(() => {
+            cy.contains('Before').should('be.visible');
+            cy.contains('After').should('be.visible');
+        });
+        cy.get('[role=dialog]').contains('Zebra numbat').should('not.be.visible');
+        // A second click folds it again
+        cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Aardvark wombat').click();
+        cy.get('[role=dialog]').contains('Aardvark numbat').should('not.be.visible');
+        cy.contains('button', 'Back').click();
+        cy.contains('button', 'Cancel').click();
+        cy.get('[role=dialog]').should('not.exist');
+        readProperty(`/sites/${siteKey}/contents/snr/sort-aardvark`, 'text', 'en').its('value').should('eq', 'Aardvark wombat');
     });
 
     it('uses the full width of the panel', () => {

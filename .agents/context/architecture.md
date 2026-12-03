@@ -18,7 +18,7 @@
   Header + cards), `FilterBar` (the filters, on the CollectionBar of `vendor/moonstone/`), `ResultsTable`
   (Moonstone DataTable and Pagination, one row per matching property from `utils/rows.utils.ts`, sorted
   and paged on the client), `ReplaceModal` (Moonstone Modal, server preview of the selected
-  properties).
+  properties, one folded Moonstone `Collapsible` per item).
 - `src/javascript/vendor/moonstone/`: a copy of the Moonstone `CollectionBar`, taken from
   browse-content-types. Its README names the source. Delete it once a Moonstone release has
   `CollectionBar`.

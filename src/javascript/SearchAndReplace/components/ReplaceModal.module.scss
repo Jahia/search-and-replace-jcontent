@@ -1,15 +1,26 @@
 @use '../shared' as *;
 
-// Replace dialog (Moonstone Modal, portaled to <body>: every token has a literal fallback)
-.replaceModal {
-    max-height: 90vh;
+// Space left between the dialog and the edges of the screen
+$modal-margin: 32px;
+
+// Replace dialog (Moonstone Modal, portaled to <body>: every token has a literal fallback). Moonstone
+// sizes it with one class; the Moonstone class next to ours outranks it.
+:global(.moonstone-modal).replaceModal {
+    max-width: min(800px, calc(100vw - #{$modal-margin * 2}));
+    max-height: calc(100vh - #{$modal-margin * 2});
+}
+
+// The preview step: close to the size of the screen, whatever the number of results
+:global(.moonstone-modal).replaceModalPreview {
+    max-width: calc(100vw - #{$modal-margin * 2});
+    height: calc(100vh - #{$modal-margin * 2});
 }
 
 .modalShell {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
-    max-height: 85vh;
 
     :global(.moonstone-modalBody) {
         overflow-y: auto;
@@ -30,35 +41,50 @@
     width: 100%;
 }
 
+// One column as wide as the dialog: a long name ends with an ellipsis instead of widening the list
 .modalPreviewSection {
     display: grid;
-    gap: $spacing-unit * 3;
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-unit;
     margin-top: $spacing-unit * 3;
 }
 
-.modalPreviewNode {
-    padding: $spacing-unit * 2;
+// One result, a Moonstone Collapsible: the list sets the space between results, not Moonstone
+.modalPreviewSection > .modalPreviewNode {
+    margin-top: 0;
     border: 1px solid var(--color-gray_light, #dadada);
     border-radius: $spacing-unit;
+
+    // The header shows the name of the item as the editor wrote it, not in capitals
+    :global(.moonstone-collapsible_button .moonstone-typography) {
+        text-transform: none;
+    }
 }
 
-.modalPreviewProperty {
-    margin-top: $spacing-unit * 2;
+.modalPreviewProperty + .modalPreviewProperty {
+    margin-top: $spacing-unit * 3;
 }
 
+// Before and after side by side when the dialog is wide enough
 .modalPreviewValues {
     display: grid;
-    gap: $spacing-unit;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: $spacing-unit * 2;
     margin-top: $spacing-unit;
 }
 
+// The Before or After chip keeps its own width; the value takes the column
 .modalPreviewValueItem {
     display: grid;
+    align-content: start;
+    justify-items: start;
     gap: $spacing-unit;
+    min-width: 0;
 }
 
 .modalOldValue,
 .modalNewValue {
+    justify-self: stretch;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
