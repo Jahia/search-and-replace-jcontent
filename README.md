@@ -87,14 +87,15 @@ It provides:
 ### UI
 - Listed in jContent's Additional accordion, with the other apps.
 - The search field is a Moonstone `SearchInput`: its cross empties the term, the results and the
-  selection, and keeps the filters for the next search.
+  selection, and keeps the filters in the bar for the next search.
 - Language dropdown based on site active languages. It starts on the language of jContent's language
   switcher, and follows the switcher when it changes.
-- A filter bar above the results table, a copy of the Moonstone `CollectionBar`
-  (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). Content type and path are
+- A filter bar in the search card, below the option to find parts of words, a copy of the Moonstone
+  `CollectionBar` (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). It shows
+  before the first search, so a path or a content type can be set first. Content type and path are
   always in the bar, as empty chips until the editor picks a value. Add filter offers created date and
   modified date. A click on a chip changes its filter, its cross clears it, and Clear all clears every
-  filter. The server applies the filters to a new search.
+  filter. The server applies the filters to the search, and runs it again when they change.
   - Content type: one or more of the editorial types of the site and of the types of the results, with
     a search above a long list.
   - Created and modified dates: a first day, a last day, or both.

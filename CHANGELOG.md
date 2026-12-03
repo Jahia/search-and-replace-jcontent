@@ -18,18 +18,19 @@
   little before the first match. The "Show all matches" button is gone.
 - The results table shows 100 rows per page by default instead of 25. The options 25, 50, 100 and 200
   stay.
-- The filters sit in a bar above the results table, as in browse-content-types and site-history.
-  Content type and path are always in the bar, as empty chips until the editor picks a value, and Add
-  filter offers created date and modified date. A chip changes or clears its filter. The Filters button
+- The filters sit in a bar in the search card, below the option to find parts of words, as in
+  browse-content-types and site-history. The bar shows before the first search, so an editor can set a
+  path or a content type first. Content type and path are always in the bar, as empty chips until the
+  editor picks a value, and Add filter offers created date and modified date. A chip changes or clears its filter. The Filters button
   and its panel are gone. The bar is a copy of the Moonstone `CollectionBar`, which no Moonstone release
   has yet.
 - New path filter: the results keep the item at a path and the items below it, such as
   `/sites/digitall/home/news`. A typed path or the jContent picker sets it.
-- The Replace button sits above the results table, at its right edge, next to the filter bar; it was in
-  the header of the screen. It shows whenever results show: greyed out and labelled "Replace" until a
+- The Replace button sits above the results table, at its right edge; it was in the header of the
+  screen. It shows whenever results show: greyed out and labelled "Replace" until a
   row is selected, then enabled with a label that counts the selected properties.
 - The search field is a Moonstone `SearchInput`, as the search fields of jContent. Its cross empties the
-  term, the results and the selection; the filters stay for the next search. The Clear Search button of
+  term, the results and the selection; the filters stay in the bar for the next search. The Clear Search button of
   the header is gone.
 - The results show one row per matching property instead of one per item: a news with the term in its
   title and its body gives two rows. A row shows the item, the property and the matching text, and

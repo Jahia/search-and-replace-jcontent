@@ -151,7 +151,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
         setSelectedRows([]);
     }, []);
 
-    // The cross of the search field empties the term, the results and the selection; the filters stay for the next search
+    // The cross of the search field empties the term, the results and the selection; the filters stay in the bar
     const handleClear = useCallback(() => {
         setSearchTerm('');
         setCurrentSearchTerm('');
@@ -275,6 +275,15 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                             setSelectedRows([]);
                         }}
                     />
+                    {/* Always in view, so an editor can set a path or a content type before the first search */}
+                    <FilterBar
+                        filters={filters}
+                        nodeTypes={nodeTypeOptions}
+                        siteKey={siteKey}
+                        language={selectedLanguage}
+                        locale={uiLanguage}
+                        onChange={handleFiltersChange}
+                    />
                     {currentSearchTerm && (
                         <div className={styles.chips}>
                             <Chip label={t('label.searchingFor', {term: currentSearchTerm})}/>
@@ -298,26 +307,17 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 )}
                             </div>
                         </div>
-                        <div className={styles.tableToolbar}>
-                            <FilterBar
-                                filters={filters}
-                                nodeTypes={nodeTypeOptions}
-                                siteKey={siteKey}
-                                language={selectedLanguage}
-                                locale={uiLanguage}
-                                onChange={handleFiltersChange}
-                            />
-                            {!loading && !error && hasResults && (
+                        {!loading && !error && hasResults && (
+                            <div className={styles.tableToolbar}>
                                 <Button
-                                    className={styles.replaceButton}
                                     label={replaceLabel}
                                     color="accent"
                                     isDisabled={selectedRows.length === 0}
                                     data-snr-role="replace"
                                     onClick={handleReplace}
                                 />
-                            )}
-                        </div>
+                            </div>
+                        )}
 
                         {loading && (
                             <div className={styles.state}>
