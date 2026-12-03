@@ -112,7 +112,7 @@ describe('Search and replace - jContent app', () => {
         });
     });
 
-    it('sorts the results by a column, and shows the Moonstone pagination under the table', () => {
+    it('sorts the results by a column, and shows the Moonstone pagination under the table, 100 rows per page', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
@@ -128,6 +128,8 @@ describe('Search and replace - jContent app', () => {
         cy.contains('table thead th', 'Name').should('not.have.attr', 'aria-sort');
         // The pagination is the next element after the table, not inside it
         cy.get('table').next().should('contain.text', '1-2 of 2').and('contain.text', 'Rows per page');
+        // 100 rows per page by default
+        cy.get('table').next().find('[data-testid="pagination-dropdown-items-per-page"] [role=listbox]').should('have.attr', 'aria-label', '100');
         // No module CSS changes the rows: Moonstone draws them 48 px high
         cy.get('table tbody tr').first().invoke('outerHeight').should('eq', 48);
     });

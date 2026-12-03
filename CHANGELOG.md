@@ -16,6 +16,8 @@
   minimum width.
 - A row shows its matches on one line, which scrolls on hover. A rich text shows as plain text, from a
   little before the first match. The "Show all matches" button is gone.
+- The results table shows 100 rows per page by default instead of 25. The options 25, 50, 100 and 200
+  stay.
 
 ### Build
 

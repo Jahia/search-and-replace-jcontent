@@ -89,7 +89,7 @@ It provides:
   - Each column sorts from its header. The table starts sorted by name.
   - The matches of a row on one line, which scrolls on hover: first those the replacement changes, then
     those it never changes, with the reason.
-  - The Moonstone pagination under the table: 25, 50, 100 or 200 rows per page.
+  - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
 - Replace modal with preview and property selection.
 
 ## 3. Architecture

@@ -9,7 +9,7 @@ import {sortResults} from '../utils/sort.utils.ts';
 import type {ResultSortKey} from '../utils/sort.utils.ts';
 import type {MatchingProperty, SearchNode} from '../SearchAndReplace.types.ts';
 
-const DEFAULT_ITEMS_PER_PAGE = 25;
+const DEFAULT_ITEMS_PER_PAGE = 100;
 const ITEMS_PER_PAGE_OPTIONS = [25, 50, 100, 200];
 // The selection column has a fixed width inside DataTable; the data columns share the rest.
 const DATA_WIDTH = '(100% - 48px)';
