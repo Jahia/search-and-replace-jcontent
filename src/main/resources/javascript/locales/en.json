@@ -105,8 +105,5 @@
     "nothingToReplaceRow": "Nothing in this item can be replaced: it cannot be selected",
     "notUpdatedHeading": "Not updated ({{count}})",
     "notUpdatedDescription": "These matches are shown for information: the replacement does not change them."
-  },
-  "accordion": {
-    "title": "Content Tools"
   }
 }

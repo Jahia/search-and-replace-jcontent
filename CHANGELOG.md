@@ -2,7 +2,20 @@
 
 ## 1.1.1 (unreleased)
 
+### Interface
+
+- The app is listed in jContent's Additional accordion, with the other apps
+  (`/jcontent/<site>/<language>/apps/SearchAndReplaceAction`). The module no longer adds a Content
+  Tools accordion.
+
 ### Build
+
+- Requires jContent 3.8.1 and app-shell 4.0 (`jahia-depends`). The UI builds with Vite and
+  `@jahia/vite-federation-plugin` 0.2.1 instead of webpack; the libraries the app shell provides are
+  peer dependencies.
+- The UI is TypeScript (the build runs the type check), with one CSS module per component; PropTypes are
+  gone.
+- Moonstone 2.21.1.
 
 - The repository moved to the Jahia organisation as `Jahia/search-and-replace-jcontent` (the pom's `scm`
   points there); the module id stays `search-and-replace`.
