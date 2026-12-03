@@ -102,6 +102,8 @@ It provides:
   - The matches of a row on one line, which scrolls on hover: first those the replacement changes, then
     those it never changes, with the reason.
   - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
+- A Replace button above the results table, at its right edge, once a row is selected. Its label counts
+  the selected items, such as "Replace in 3 items".
 - Replace modal with preview and property selection.
 
 ## 3. Architecture

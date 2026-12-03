@@ -165,6 +165,30 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').should('not.exist');
     });
 
+    it('shows the Replace button above the results table, at its right edge, once a row is selected', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('button', /Replace in/).should('not.exist');
+        cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').check({force: true});
+        cy.contains('button', 'Replace in 1 item').should('be.visible');
+        cy.contains('tr', 'Zebra wombat').find('input[type=checkbox]').check({force: true});
+        cy.contains('button', 'Replace in 2 items').then($button => {
+            const button = $button[0].getBoundingClientRect();
+            cy.get('table').should($table => {
+                const table = $table[0].getBoundingClientRect();
+                expect(button.bottom, 'above the table').to.be.at.most(table.top);
+                expect(Math.abs(table.right - button.right), 'at the right edge of the table').to.be.lessThan(2);
+            });
+        });
+        // Not in the header of the screen any more
+        cy.get('.moonstone-header').contains('button', /Replace in/).should('not.exist');
+        cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').uncheck({force: true});
+        cy.contains('tr', 'Zebra wombat').find('input[type=checkbox]').uncheck({force: true});
+        cy.contains('button', /Replace in/).should('not.exist');
+    });
+
     it('shows matches that cannot be replaced apart, and does not let their item be selected', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);

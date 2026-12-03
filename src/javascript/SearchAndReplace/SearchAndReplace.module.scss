@@ -60,3 +60,19 @@
     align-items: center;
     gap: $spacing-unit * 2;
 }
+
+// The filter bar on the left, the Replace button at the right edge of the table
+.tableToolbar {
+    display: flex;
+    align-items: flex-start;
+    gap: $spacing-unit * 2;
+
+    > :first-child {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+}
+
+.replaceButton {
+    flex: none;
+}

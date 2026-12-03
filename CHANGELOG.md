@@ -24,6 +24,8 @@
   Moonstone `CollectionBar`, which no Moonstone release has yet.
 - New path filter: the results keep the item at a path and the items below it, such as
   `/sites/digitall/home/news`. A typed path or the jContent picker sets it.
+- The Replace button sits above the results table, at its right edge, next to the filter bar; it was in
+  the header of the screen. It still shows once a row is selected, and counts the selected items.
 
 ### API
 

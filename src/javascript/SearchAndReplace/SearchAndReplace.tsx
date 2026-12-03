@@ -219,17 +219,6 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                 size="big"
                 onClick={handleClear}
             />
-        ),
-        selectedNodes.length > 0 && (
-            <Button
-                key="replace"
-                label={selectedNodes.length === 1 ?
-                    t('label.replaceInOneNode') :
-                    t('label.replaceInNodes', {count: selectedNodes.length})}
-                color="accent"
-                size="big"
-                onClick={handleReplace}
-            />
         )
     ].filter(Boolean);
 
@@ -312,14 +301,27 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 )}
                             </div>
                         </div>
-                        <FilterBar
-                            filters={filters}
-                            nodeTypes={nodeTypeOptions}
-                            siteKey={siteKey}
-                            language={selectedLanguage}
-                            locale={uiLanguage}
-                            onChange={handleFiltersChange}
-                        />
+                        <div className={styles.tableToolbar}>
+                            <FilterBar
+                                filters={filters}
+                                nodeTypes={nodeTypeOptions}
+                                siteKey={siteKey}
+                                language={selectedLanguage}
+                                locale={uiLanguage}
+                                onChange={handleFiltersChange}
+                            />
+                            {selectedNodes.length > 0 && (
+                                <Button
+                                    className={styles.replaceButton}
+                                    label={selectedNodes.length === 1 ?
+                                        t('label.replaceInOneNode') :
+                                        t('label.replaceInNodes', {count: selectedNodes.length})}
+                                    color="accent"
+                                    data-snr-role="replace"
+                                    onClick={handleReplace}
+                                />
+                            )}
+                        </div>
 
                         {loading && (
                             <div className={styles.state}>
