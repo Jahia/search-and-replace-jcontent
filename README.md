@@ -78,28 +78,39 @@ It provides:
   user ticked. `null` means every text field.
 
 ### UI
-- Language dropdown based on site active languages.
+- Listed in jContent's Additional accordion, with the other apps.
+- Language dropdown based on site active languages. It starts on the language of jContent's language
+  switcher, and follows the switcher when it changes.
 - Content-type dropdown based on editorial types and current result set.
 - Date filters (start/end for created and modified).
-- Result table with:
-  - Full path
-  - Parent container link (page/content-folder)
-  - Match counters (`replaceable / total`)
-  - Expandable row with matching properties preview
+- Result table, the Moonstone DataTable as in jContent's tables:
+  - Name, content type, full path with a link to the parent page or content folder, modification date,
+    and matches.
+  - Each column sorts from its header. The table starts sorted by name.
+  - The matches of a row on one line, which scrolls on hover: first those the replacement changes, then
+    those it never changes, with the reason.
+  - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
 - Replace modal with preview and property selection.
 
 ## 3. Architecture
 
-### Frontend (React + Moonstone)
+### Frontend (React + Moonstone, TypeScript)
+- A UI extension of the app shell 4, built with Vite and `@jahia/vite-federation-plugin`
+  (`vite.config.ts`). `package.json` is the federation manifest: `peerDependencies` are the libraries
+  the app shell provides, `dependencies` are bundled and shared.
 - Registration bootstrap:
-  - `src/javascript/init.js`
-  - `src/javascript/AdminPanel.register.js`
-- Route + app registration:
-  - `src/javascript/AdminPanel/AdminPanel.routes.jsx`
+  - `src/javascript/init.ts`
+  - `src/javascript/AdminPanel.register.ts`
+- Route + app registration (an admin route on `jcontent`, the apps target of jContent's Additional
+  accordion):
+  - `src/javascript/AdminPanel/AdminPanel.routes.tsx`
 - Main feature:
-  - `src/javascript/SearchAndReplace/SearchAndReplace.jsx`
+  - `src/javascript/SearchAndReplace/SearchAndReplace.tsx`
   - `src/javascript/SearchAndReplace/components/*`
-  - `src/javascript/SearchAndReplace/utils/highlight.utils.jsx`
+  - `src/javascript/SearchAndReplace/utils/highlight.utils.tsx`
+- Styles: one CSS module per component (`*.module.scss`), with the spacing unit, the card and the
+  highlight in `src/javascript/SearchAndReplace/_shared.scss`. CSS modules hash the class names: a test
+  selects text, roles or `data-*` attributes, never a class of the module.
 
 ### Backend (GraphQL + OSGi + JCR)
 - GraphQL extensions:
@@ -266,6 +277,7 @@ mutation ReplaceInNodesMutation(
 ## 8. Build and Packaging
 
 ### Prerequisites
+- Jahia with jContent 3.8.1 or later and app-shell 4.0 or later (`jahia-depends` in `pom.xml`).
 - JDK 17 and Maven 3.8, pinned in `mise.toml` (`mise install`). frontend-maven-plugin 2.0.1 needs
   JDK 17 (the classes still target Java 11); Maven 3.9 writes a wrong `Import-Package` while the build
   stays green.
@@ -277,13 +289,13 @@ mvn clean install
 
 This build:
 - Installs Node `v22.21.0` and Yarn `v1.22.22` via `frontend-maven-plugin`.
-- Runs frontend build and produces module assets.
+- Runs `yarn build`: lint, type check (`tsc`), then `vite build` into `src/main/resources/javascript/apps`.
 - Packages OSGi bundle:
   - `target/search-and-replace-1.1.0-SNAPSHOT.jar`
 
 ### Frontend-only build (local)
 ```bash
-node --max_old_space_size=2048 ./node_modules/.bin/webpack --mode=production
+yarn build
 ```
 
 ## 9. Deployment
@@ -296,7 +308,8 @@ node --max_old_space_size=2048 ./node_modules/.bin/webpack --mode=production
 ```bash
 yarn lint
 yarn lint:fix
-yarn dev
+yarn typecheck
+yarn watch
 yarn build
 mvn -q -DskipTests compile
 ```

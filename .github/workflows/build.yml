@@ -52,7 +52,7 @@ jobs:
           mvn -v | head -1
           mvn -v | grep -q "Apache Maven 3\.8\." || { echo "Maven 3.8 expected (see mise.toml)"; exit 1; }
 
-      # lint, webpack, unit tests and the OSGi bundle; no absolute build path in the manifest
+      # lint, type check, Vite, unit tests and the OSGi bundle; no absolute build path in the manifest
       - name: Build
         run: mvn -B -ntp clean install
         env:

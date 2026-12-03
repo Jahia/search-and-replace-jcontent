@@ -1,0 +1,52 @@
+@use '../shared' as *;
+
+// The table keeps Moonstone's look. Only the checkbox of a row with nothing to replace changes: it is
+// greyed out and does not respond, since DataTable cannot disable one row.
+.resultsTable :global(tbody tr[data-snr-replaceable='false'] td:first-child) {
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+// The path, and under it the link to its parent: two caption lines fit a 48 px row
+.pathCell {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.parentLink {
+    color: var(--color-accent, #00a0e3);
+    font-size: 12px;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+        text-decoration: underline;
+    }
+}
+
+// The matches of a row on one line; the cell scrolls on hover
+.matches {
+    display: inline-flex;
+    gap: $spacing-unit * 2;
+    align-items: center;
+}
+
+.match {
+    display: inline-flex;
+    gap: $spacing-unit;
+    align-items: baseline;
+}
+
+.highlight {
+    @include highlight;
+}
+
+// Matches the replacement never changes: muted, after the others
+.readOnly {
+    color: var(--color-gray_dark, #6b6b6b);
+
+    .highlight {
+        background-color: var(--color-gray_light, #dadada);
+    }
+}
