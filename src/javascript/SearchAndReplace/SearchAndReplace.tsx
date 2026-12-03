@@ -1,0 +1,396 @@
+import {useState, useCallback, useMemo, useEffect} from 'react';
+import type {ChangeEvent, KeyboardEvent} from 'react';
+import {useTranslation} from 'react-i18next';
+import {useQuery} from '@apollo/client';
+import {
+    Header,
+    LayoutContent,
+    Typography,
+    SearchInput,
+    Dropdown,
+    Button,
+    Chip,
+    CheckboxItem,
+    Loader
+} from '@jahia/moonstone';
+import {GET_SITE_LANGUAGES_QUERY, GET_SITE_NODE_TYPES_QUERY, SEARCH_NODES_QUERY} from './SearchAndReplace.gql-queries.ts';
+import type {SearchFiltersValue, SearchNode, SearchNodesData, SiteLanguagesData, SiteNodeTypesData} from './SearchAndReplace.types.ts';
+import {toResultRows} from './utils/rows.utils.ts';
+import {FilterBar} from './components/FilterBar.tsx';
+import type {NodeTypeOption} from './components/FilterBar.tsx';
+import {ResultsTable} from './components/ResultsTable.tsx';
+import {ReplaceModal} from './components/ReplaceModal.tsx';
+import styles from './SearchAndReplace.module.scss';
+
+// Items asked from the server per search, each with its matching properties: the table shows one row
+// per property, so it can hold more rows. The server caps the items of a replacement at the same size.
+const SEARCH_RESULT_LIMIT = 200;
+
+interface SearchAndReplaceProps {
+    readonly siteKey: string;
+    /** The language jContent edits; the search starts on it and follows it */
+    readonly editedLanguage?: string;
+}
+
+/**
+ * Main Search and Replace Component
+ * Provides a modern UI for searching and replacing text in JCR nodes
+ */
+// eslint-disable-next-line complexity
+export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProps) => {
+    const {t, i18n} = useTranslation('search-and-replace');
+    const uiLanguage = i18n?.language || 'en';
+
+    // State management
+    const [searchTerm, setSearchTerm] = useState('');
+    const [currentSearchTerm, setCurrentSearchTerm] = useState('');
+    const [filters, setFilters] = useState<SearchFiltersValue>({});
+    const [selectedRows, setSelectedRows] = useState<string[]>([]);
+    const [replaceModalOpen, setReplaceModalOpen] = useState(false);
+    const [selectedLanguage, setSelectedLanguage] = useState(editedLanguage || uiLanguage.split('-')[0]);
+    const [deepSearch, setDeepSearch] = useState(false);
+    const [matchCase, setMatchCase] = useState(false);
+
+    const {data: siteLanguagesData} = useQuery<SiteLanguagesData>(GET_SITE_LANGUAGES_QUERY, {
+        variables: {
+            workspace: 'EDIT',
+            scope: `/sites/${siteKey}`
+        },
+        skip: !siteKey,
+        fetchPolicy: 'cache-first'
+    });
+
+    const siteLanguages = useMemo(() => {
+        return siteLanguagesData?.jcr?.nodeByPath?.languages?.values || [];
+    }, [siteLanguagesData]);
+    const languageOptions = useMemo(() => (siteLanguages.length > 0 ? siteLanguages : [selectedLanguage]), [siteLanguages, selectedLanguage]);
+    const languageDisplayNames = useMemo(() => {
+        if (typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') {
+            return null;
+        }
+
+        try {
+            return new Intl.DisplayNames([uiLanguage], {type: 'language'});
+        } catch {
+            return null;
+        }
+    }, [uiLanguage]);
+    const getLanguageLabel = useCallback((language: string) => {
+        if (!language) {
+            return '';
+        }
+
+        const normalizedLanguage = language.replace('_', '-');
+        const lowerCaseCode = normalizedLanguage.toLowerCase();
+        let displayName = normalizedLanguage;
+
+        if (languageDisplayNames) {
+            displayName = languageDisplayNames.of(normalizedLanguage) ||
+                languageDisplayNames.of(normalizedLanguage.split('-')[0]) ||
+                normalizedLanguage;
+        }
+
+        return `${displayName} (${lowerCaseCode})`;
+    }, [languageDisplayNames]);
+    const languageDropdownData = useMemo(() => {
+        return languageOptions.map(language => ({
+            label: getLanguageLabel(language),
+            value: language
+        }));
+    }, [languageOptions, getLanguageLabel]);
+
+    // The switcher wins each time it changes; in between, the editor may pick another language
+    useEffect(() => {
+        if (editedLanguage) {
+            setSelectedLanguage(editedLanguage);
+            setSelectedRows([]);
+        }
+    }, [editedLanguage]);
+
+    useEffect(() => {
+        if (siteLanguages.length === 0) {
+            return;
+        }
+
+        if (!siteLanguages.includes(selectedLanguage)) {
+            setSelectedLanguage(siteLanguages[0]);
+        }
+    }, [siteLanguages, selectedLanguage]);
+
+    // GraphQL query for search
+    const {data, loading, error, refetch} = useQuery<SearchNodesData>(SEARCH_NODES_QUERY, {
+        variables: {
+            termToSearch: currentSearchTerm,
+            siteKey,
+            language: selectedLanguage,
+            filters: Object.keys(filters).length > 0 ? filters : null,
+            limit: SEARCH_RESULT_LIMIT,
+            deepSearch,
+            matchCase
+        },
+        skip: !currentSearchTerm || currentSearchTerm.trim() === '',
+        fetchPolicy: 'network-only'
+    });
+
+    // Search handler
+    const handleSearch = useCallback(() => {
+        if (searchTerm.trim()) {
+            setCurrentSearchTerm(searchTerm);
+            setSelectedRows([]);
+        }
+    }, [searchTerm]);
+
+    // Enter key handler
+    const handleKeyPress = useCallback((event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.key === 'Enter') {
+            handleSearch();
+        }
+    }, [handleSearch]);
+
+    // The filter bar gives filters with no empty value; the server applies them to a new search
+    const handleFiltersChange = useCallback((newFilters: SearchFiltersValue) => {
+        setFilters(newFilters);
+        setSelectedRows([]);
+    }, []);
+
+    // The cross of the search field empties the term, the results and the selection; the filters stay in the bar
+    const handleClear = useCallback(() => {
+        setSearchTerm('');
+        setCurrentSearchTerm('');
+        setSelectedRows([]);
+    }, []);
+
+    // Replace handler
+    const handleReplace = useCallback(() => {
+        if (selectedRows.length > 0) {
+            setReplaceModalOpen(true);
+        }
+    }, [selectedRows]);
+
+    // Replace complete handler
+    const handleReplaceComplete = useCallback(() => {
+        setReplaceModalOpen(false);
+        setSelectedRows([]);
+        refetch();
+    }, [refetch]);
+
+    const searchResults = data?.searchAndReplace?.searchNodes || null;
+    const resultNodes = useMemo(
+        () => (Array.isArray(searchResults?.nodes) ? searchResults.nodes : []).filter((node): node is SearchNode => Boolean(node)),
+        [searchResults]
+    );
+    const resultRows = useMemo(() => toResultRows(resultNodes), [resultNodes]);
+    const hasResults = resultRows.length > 0;
+    const activeFilterCount = Object.keys(filters).length;
+
+    // The content types of the filter: the editorial types of the site, and the types of the results, such as pages
+    const {data: nodeTypesData} = useQuery<SiteNodeTypesData>(GET_SITE_NODE_TYPES_QUERY, {
+        variables: {siteKey, language: uiLanguage.split('-')[0]},
+        skip: !siteKey,
+        fetchPolicy: 'cache-first'
+    });
+    const nodeTypeOptions = useMemo(() => {
+        const options = new Map<string, string>();
+        (nodeTypesData?.jcr?.nodeTypes?.nodes || []).forEach(nodeType => {
+            if (nodeType?.name) {
+                options.set(nodeType.name, nodeType.displayName || nodeType.name);
+            }
+        });
+        resultNodes.forEach(node => {
+            if (node.nodeType && !options.has(node.nodeType)) {
+                options.set(node.nodeType, node.nodeTypeLabel || node.nodeType);
+            }
+        });
+        // Two types with one label, such as two Carousel types, show their names
+        const labels = Array.from(options.values());
+        return Array.from(options, ([value, label]): NodeTypeOption => ({
+            value,
+            label: labels.indexOf(label) === labels.lastIndexOf(label) ? label : `${label} (${value})`
+        })).sort((a, b) => a.label.localeCompare(b.label, uiLanguage));
+    }, [nodeTypesData, resultNodes, uiLanguage]);
+
+    // Greyed out until a row is selected, then it counts the selected properties
+    let replaceLabel = t('label.replaceButton');
+    if (selectedRows.length > 0) {
+        replaceLabel = selectedRows.length === 1 ? t('label.replaceInOneProperty') : t('label.replaceInProperties', {count: selectedRows.length});
+    }
+
+    let resultsHeading = t('label.resultsTable');
+    if (hasResults) {
+        resultsHeading = resultRows.length === 1 ? t('label.oneResult') : t('label.resultCount', {count: resultRows.length});
+    }
+
+    return (
+        <LayoutContent
+            hasPadding
+            className={styles.layout}
+            data-snr-role="panel"
+            header={<Header title={t('label.title', {siteInfo: siteKey})}/>}
+        >
+            <div className={styles.content}>
+                <section className={styles.card} aria-labelledby="snr-search-heading">
+                    <Typography component="h2" variant="heading" id="snr-search-heading">
+                        {t('label.heroTitle')}
+                    </Typography>
+                    <Typography variant="body">{t('label.heroDescription')}</Typography>
+                    <div className={styles.searchBar}>
+                        <SearchInput
+                            autoFocus
+                            className={styles.searchInput}
+                            aria-label={t('label.searchPlaceholder')}
+                            placeholder={t('label.searchPlaceholder')}
+                            value={searchTerm}
+                            size="big"
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
+                            onKeyPress={handleKeyPress}
+                            onClear={handleClear}
+                        />
+                        <CheckboxItem
+                            id="search-and-replace-match-case"
+                            className={styles.matchCase}
+                            value="matchCase"
+                            label={t('label.matchCase')}
+                            checked={matchCase}
+                            onChange={(_event: unknown, _value: unknown, checked: boolean) => {
+                                setMatchCase(checked);
+                                setSelectedRows([]);
+                            }}
+                        />
+                        <Dropdown
+                            className={styles.searchLanguageDropdown}
+                            aria-label={t('label.language')}
+                            data={languageDropdownData}
+                            value={selectedLanguage}
+                            size="medium"
+                            variant="outlined"
+                            onChange={(event, item) => {
+                                if (item?.value) {
+                                    setSelectedLanguage(item.value);
+                                    setSelectedRows([]);
+                                }
+                            }}
+                        />
+                        <Button
+                            label={t('label.searchButton')}
+                            color="accent"
+                            size="big"
+                            isDisabled={!searchTerm.trim()}
+                            onClick={handleSearch}
+                        />
+                    </div>
+                    <CheckboxItem
+                        id="search-and-replace-deep-search"
+                        value="deepSearch"
+                        label={t('label.deepSearch')}
+                        checked={deepSearch}
+                        onChange={(_event: unknown, _value: unknown, checked: boolean) => {
+                            setDeepSearch(checked);
+                            setSelectedRows([]);
+                        }}
+                    />
+                    {/* Always in view, so an editor can set a path or a content type before the first search */}
+                    <FilterBar
+                        filters={filters}
+                        nodeTypes={nodeTypeOptions}
+                        siteKey={siteKey}
+                        language={selectedLanguage}
+                        locale={uiLanguage}
+                        onChange={handleFiltersChange}
+                    />
+                    {currentSearchTerm && (
+                        <div className={styles.chips}>
+                            <Chip label={t('label.searchingFor', {term: currentSearchTerm})}/>
+                            <Chip label={t('label.searchLanguage', {language: getLanguageLabel(selectedLanguage)})}/>
+                            {matchCase && <Chip label={t('label.matchCase')}/>}
+                        </div>
+                    )}
+                </section>
+
+                {currentSearchTerm && (
+                    <section className={styles.card} aria-labelledby="snr-results-heading" aria-busy={loading}>
+                        <div className={styles.resultsHeader}>
+                            <Typography component="h2" variant="heading" id="snr-results-heading">
+                                {resultsHeading}
+                            </Typography>
+                            <div className={styles.chips}>
+                                {searchResults?.truncated && (
+                                    <Chip label={t('label.resultsTruncated')} color="warning"/>
+                                )}
+                                {selectedRows.length > 0 && (
+                                    <Chip label={t('label.selected', {count: selectedRows.length})} color="accent"/>
+                                )}
+                            </div>
+                        </div>
+                        {!loading && !error && hasResults && (
+                            <div className={styles.tableToolbar}>
+                                <Button
+                                    label={replaceLabel}
+                                    color="accent"
+                                    isDisabled={selectedRows.length === 0}
+                                    data-snr-role="replace"
+                                    onClick={handleReplace}
+                                />
+                            </div>
+                        )}
+
+                        {loading && (
+                            <div className={styles.state}>
+                                <Loader size="big"/>
+                                <Typography variant="subheading">{t('label.searching')}</Typography>
+                                <Typography variant="caption">{t('label.searchingDescription')}</Typography>
+                            </div>
+                        )}
+
+                        {error && (
+                            <div className={styles.state} role="alert">
+                                <Typography variant="subheading" color="danger">{t('label.errorTitle')}</Typography>
+                                <Typography variant="body" color="danger">{error.message}</Typography>
+                            </div>
+                        )}
+
+                        {!loading && !error && !hasResults && (
+                            <div className={styles.state} role="status">
+                                <Typography variant="subheading">{t('label.noResultsTitle')}</Typography>
+                                <Typography variant="body">{t('label.noResultsDescription', {term: currentSearchTerm})}</Typography>
+                                {activeFilterCount > 0 && (
+                                    <Button
+                                        label={t('label.clearFilters')}
+                                        variant="outlined"
+                                        onClick={() => handleFiltersChange({})}
+                                    />
+                                )}
+                            </div>
+                        )}
+
+                        {!loading && !error && hasResults && (
+                            <ResultsTable
+                                rows={resultRows}
+                                selectedLanguage={selectedLanguage}
+                                siteKey={siteKey}
+                                searchTerm={currentSearchTerm}
+                                matchCase={matchCase}
+                                selectedRows={selectedRows}
+                                onSelectionChange={setSelectedRows}
+                            />
+                        )}
+                    </section>
+                )}
+
+                {replaceModalOpen && (
+                    <ReplaceModal
+                        isOpen={replaceModalOpen}
+                        selectedLanguage={selectedLanguage}
+                        siteKey={siteKey}
+                        selectedRows={resultRows.filter(row => selectedRows.includes(row.id))}
+                        searchTerm={currentSearchTerm}
+                        matchCase={matchCase}
+                        onClose={() => setReplaceModalOpen(false)}
+                        onReplaceComplete={handleReplaceComplete}
+                    />
+                )}
+            </div>
+        </LayoutContent>
+    );
+};
+
+export default SearchAndReplace;
