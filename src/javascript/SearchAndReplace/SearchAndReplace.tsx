@@ -204,6 +204,12 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
         })).sort((a, b) => a.label.localeCompare(b.label, uiLanguage));
     }, [nodeTypesData, resultNodes, uiLanguage]);
 
+    // Greyed out until a row is selected, then it counts the selected items
+    let replaceLabel = t('label.replaceButton');
+    if (selectedNodes.length > 0) {
+        replaceLabel = selectedNodes.length === 1 ? t('label.replaceInOneNode') : t('label.replaceInNodes', {count: selectedNodes.length});
+    }
+
     let resultsHeading = t('label.resultsTable');
     if (hasResults) {
         resultsHeading = resultNodes.length === 1 ? t('label.oneResult') : t('label.resultCount', {count: resultNodes.length});
@@ -298,13 +304,12 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 locale={uiLanguage}
                                 onChange={handleFiltersChange}
                             />
-                            {selectedNodes.length > 0 && (
+                            {!loading && !error && hasResults && (
                                 <Button
                                     className={styles.replaceButton}
-                                    label={selectedNodes.length === 1 ?
-                                        t('label.replaceInOneNode') :
-                                        t('label.replaceInNodes', {count: selectedNodes.length})}
+                                    label={replaceLabel}
                                     color="accent"
+                                    isDisabled={selectedNodes.length === 0}
                                     data-snr-role="replace"
                                     onClick={handleReplace}
                                 />

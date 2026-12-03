@@ -25,7 +25,8 @@
 - New path filter: the results keep the item at a path and the items below it, such as
   `/sites/digitall/home/news`. A typed path or the jContent picker sets it.
 - The Replace button sits above the results table, at its right edge, next to the filter bar; it was in
-  the header of the screen. It still shows once a row is selected, and counts the selected items.
+  the header of the screen. It shows whenever results show: greyed out and labelled "Replace" until a
+  row is selected, then enabled with a label that counts the selected items.
 - The search field is a Moonstone `SearchInput`, as the search fields of jContent. Its cross empties the
   term, the results and the selection; the filters stay for the next search. The Clear Search button of
   the header is gone.
