@@ -78,6 +78,7 @@ It provides:
   user ticked. `null` means every text field.
 
 ### UI
+- Listed in jContent's Additional accordion, with the other apps.
 - Language dropdown based on site active languages.
 - Content-type dropdown based on editorial types and current result set.
 - Date filters (start/end for created and modified).
@@ -97,7 +98,8 @@ It provides:
 - Registration bootstrap:
   - `src/javascript/init.ts`
   - `src/javascript/AdminPanel.register.ts`
-- Route + app registration:
+- Route + app registration (an admin route on `jcontent`, the apps target of jContent's Additional
+  accordion):
   - `src/javascript/AdminPanel/AdminPanel.routes.tsx`
 - Main feature:
   - `src/javascript/SearchAndReplace/SearchAndReplace.tsx`

@@ -2,6 +2,12 @@
 
 ## 1.1.1 (unreleased)
 
+### Interface
+
+- The app is listed in jContent's Additional accordion, with the other apps
+  (`/jcontent/<site>/<language>/apps/SearchAndReplaceAction`). The module no longer adds a Content
+  Tools accordion.
+
 ### Build
 
 - Requires jContent 3.8.1 and app-shell 4.0 (`jahia-depends`). The UI builds with Vite and
