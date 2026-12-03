@@ -107,10 +107,11 @@ describe('Search and replace - jContent app', () => {
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('Quasar{enter}');
         cy.get('table tbody tr').should('have.length', 2);
-        cy.contains('label', 'Match case').find('input[type=checkbox]').should('not.be.checked').check({force: true});
+        // Clicks as an editor does: no force, so a control that cannot be clicked fails the test
+        cy.contains('label', 'Match case').find('input[type=checkbox]').should('not.be.checked').click();
         cy.contains('[class*=chips]', 'Match case').should('be.visible');
         cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Quasar lights');
-        cy.get('table tbody tr').first().find('input[type=checkbox]').check({force: true});
+        cy.get('table tbody tr').first().find('input[type=checkbox]').click();
         cy.contains('button', 'Replace in 1 property').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('Pulsar');
         cy.contains('button', 'Preview').click();
