@@ -1,9 +1,9 @@
-import {deleteUser} from '@jahia/cypress';
+import {Dropdown, deleteUser, getComponentByAttr} from '@jahia/cypress';
 import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, readProperty} from '../support/snr';
 
 /**
- * The primary flow in the jContent app, as a site administrator: search, select a row, preview on the
- * server, replace, read the result. Kept apart from the API specs: a back-office login takes a licence
+ * The primary flow in the jContent app, as a site administrator: search, select a row (one property of
+ * one item), preview on the server, replace, read the result. Kept apart from the API specs: a back-office login takes a licence
  * seat, and on an instance with no free seat Jahia answers 503 "License terms violation" to this spec
  * only (the API specs, and the mutation check that reads them, are not affected).
  */
@@ -23,7 +23,8 @@ describe('Search and replace - jContent app', () => {
             name: 'snr-page', type: 'jnt:page',
             props: [
                 {name: 'j:templateName', value: 'simple'},
-                {name: 'jcr:title', language: 'en', value: 'Globex page'}
+                {name: 'jcr:title', language: 'en', value: 'Globex page'},
+                {name: 'jcr:description', language: 'en', value: 'All about Globex'}
             ],
             children: [
                 {name: 'snr-child', primaryNodeType: 'jnt:page', properties: [
@@ -36,7 +37,9 @@ describe('Search and replace - jContent app', () => {
             name: 'snr', type: 'jnt:contentFolder',
             children: [
                 {name: 'accent', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Le Café du coin'}]},
-                {name: 'hostile', primaryNodeType: 'jnt:bigText', properties: [{name: 'text', language: 'en', value: HOSTILE_HTML}]}
+                {name: 'hostile', primaryNodeType: 'jnt:bigText', properties: [{name: 'text', language: 'en', value: HOSTILE_HTML}]},
+                {name: 'sort-zebra', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Zebra wombat'}]},
+                {name: 'sort-aardvark', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Aardvark wombat'}]}
             ]
         });
         createTestUser(admin, `/sites/${siteKey}`, ['site-administrator']);
@@ -50,28 +53,59 @@ describe('Search and replace - jContent app', () => {
         deleteTestSite(siteKey);
     });
 
-    it('searches, previews on the server and replaces, without touching sub-pages', () => {
+    it('is listed in the Additional accordion of jContent, and adds no accordion', () => {
         cy.login(admin.username, admin.password);
-        cy.visit(`/jahia/jcontent/${siteKey}/en/contentToolsAccordion/SearchAndReplaceAction`);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible');
+        cy.get('section.moonstone-accordionItem header[aria-controls="apps"]').parent('section')
+            .find('[role="treeitem"][data-sel-role="SearchAndReplaceAction"]')
+            .should('be.visible')
+            .and('contain.text', 'Search & Replace');
+        cy.get('section.moonstone-accordionItem header[aria-controls="contentToolsAccordion"]').should('not.exist');
+    });
+
+    it('starts the search language on the language of the switcher, and follows the switcher', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/fr/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible');
+        cy.get('[aria-label="Content language"]').should('contain.text', '(fr)');
+        getComponentByAttr(Dropdown, 'data-cm-role', 'language-switcher').select('English');
+        cy.get('[aria-label="Content language"]').should('contain.text', '(en)');
+        // The editor can still search another language than the switcher's
+        getComponentByAttr(Dropdown, 'aria-label', 'Content language').select('French (fr)');
+        cy.get('[aria-label="Content language"]').should('contain.text', '(fr)');
+        getComponentByAttr(Dropdown, 'data-cm-role', 'language-switcher').should('contain.text', 'en');
+    });
+
+    it('shows one row per matching property, and replaces the selected property only', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('globex{enter}');
-        cy.contains('tr', 'Globex page').find('input[type=checkbox]').check({force: true});
-        cy.contains('button', 'Replace in 1 item').click();
+        // The page gives a row for its title and one for its description; the sub-page a row of its own
+        cy.get('table tbody tr').should('have.length', 3);
+        cy.contains('table thead th', 'Property').should('be.visible');
+        cy.get('table tbody tr').filter(':contains("Globex page")').should('have.length', 2);
+        cy.contains('tr', 'jcr:description').should('contain.text', 'Globex page').find('input[type=checkbox]').click();
+        cy.contains('3 results').should('be.visible');
+        cy.contains('button', 'Replace in 1 property').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('Initech');
         cy.contains('button', 'Preview').click();
-        cy.contains('[role=dialog]', 'Initech page').should('be.visible');
+        cy.contains('[role=dialog]', 'All about Initech').should('be.visible');
+        cy.contains('[role=dialog]', 'Initech page').should('not.exist');
         cy.contains('[role=dialog]', 'Child about').should('not.exist');
         cy.contains('button', 'Execute Replace').click();
         cy.contains('Replace completed successfully!').should('be.visible');
-        readProperty(pagePath, 'jcr:title', 'en').its('value').should('eq', 'Initech page');
+        readProperty(pagePath, 'jcr:description', 'en').its('value').should('eq', 'All about Initech');
+        readProperty(pagePath, 'jcr:title', 'en').its('value').should('eq', 'Globex page');
         readProperty(childPath, 'jcr:title', 'en').its('value').should('eq', 'Child about Globex');
     });
 
     it('uses the full width of the panel', () => {
         cy.viewport(1900, 1000);
         cy.login(admin.username, admin.password);
-        cy.visit(`/jahia/jcontent/${siteKey}/en/contentToolsAccordion/SearchAndReplaceAction`);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('globex{enter}');
-        // the first test renamed the page; the child page still matches
+        // the title of the page and the child page still match
         cy.get('table tbody tr').should('have.length.greaterThan', 0);
         cy.get('.moonstone-layoutContent').should($area => {
             const area = $area[0].getBoundingClientRect();
@@ -86,27 +120,132 @@ describe('Search and replace - jContent app', () => {
         });
     });
 
-    it('shows matches that cannot be replaced apart, and does not let their item be selected', () => {
+    it('sorts the results by a column, and shows the Moonstone pagination under the table, 100 rows per page', () => {
         cy.login(admin.username, admin.password);
-        cy.visit(`/jahia/jcontent/${siteKey}/en/contentToolsAccordion/SearchAndReplaceAction`);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        // Sorted by name at first; a click on the header reverses the order
+        cy.contains('table thead th', 'Name').should('have.attr', 'aria-sort', 'ascending');
+        cy.get('table tbody tr').first().should('contain.text', 'Aardvark wombat');
+        cy.contains('table thead th', 'Name').click();
+        cy.contains('table thead th', 'Name').should('have.attr', 'aria-sort', 'descending');
+        cy.get('table tbody tr').first().should('contain.text', 'Zebra wombat');
+        cy.contains('table thead th', 'Modified').click();
+        cy.contains('table thead th', 'Modified').should('have.attr', 'aria-sort');
+        cy.contains('table thead th', 'Name').should('not.have.attr', 'aria-sort');
+        // The pagination is the next element after the table, not inside it
+        cy.get('table').next().should('contain.text', '1-2 of 2').and('contain.text', 'Rows per page');
+        // 100 rows per page by default
+        cy.get('table').next().find('[data-testid="pagination-dropdown-items-per-page"] [role=listbox]').should('have.attr', 'aria-label', '100');
+        // No module CSS changes the rows: Moonstone draws them 48 px high
+        cy.get('table tbody tr').first().invoke('outerHeight').should('eq', 48);
+    });
+
+    it('filters the results with the filter bar above the table: a path, then a content type', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('button', /^Filters/).should('not.exist');
+        cy.get('[data-snr-role="filter-bar"]').contains('button', 'Add filter').click();
+        cy.get('.moonstone-collectionBar_addFilterMenu').contains('Path').click();
+        cy.get('[role=dialog][data-filter="path"] input').type(`/sites/${siteKey}/contents/snr/sort-zebra{enter}`);
+        cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Zebra wombat');
+        cy.get('[data-snr-role="filter-bar"] [data-filter="path"]').should('contain.text', `/sites/${siteKey}/contents/snr/sort-zebra`);
+        cy.get('[data-snr-role="filter-bar"] [data-filter="path"] button[aria-label="Clear the Path filter"]').click();
+        cy.get('table tbody tr').should('have.length', 2);
+        // A content type with no match leaves the bar in place, so the filter can change
+        cy.get('[data-snr-role="filter-bar"]').contains('button', 'Add filter').click();
+        cy.get('.moonstone-collectionBar_addFilterMenu').contains('Content type').click();
+        cy.get('[role=dialog][data-filter="contentType"]').within(() => {
+            cy.get('input[value="jnt:bigText"]').check({force: true});
+            cy.contains('button', 'Apply').click();
+        });
+        cy.contains('No Matches Found').should('be.visible');
+        cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').contains('button', 'Content type').click();
+        cy.get('[role=dialog][data-filter="contentType"]').within(() => {
+            cy.get('input[value="jnt:text"]').check({force: true});
+            cy.contains('button', 'Apply').click();
+        });
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.get('[data-snr-role="filter-bar"]').contains('button', 'Clear all').click();
+        cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').should('not.exist');
+    });
+
+    it('shows the Replace button above the results table, at its right edge: greyed out until a row is selected', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.get('[data-snr-role="replace"]').should('be.visible').and('be.disabled').and('have.text', 'Replace');
+        // Clicks as an editor does: no force, so a checkbox that cannot be clicked fails the test
+        cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').click();
+        cy.get('[data-snr-role="replace"]').should('be.enabled').and('have.text', 'Replace in 1 property');
+        cy.contains('tr', 'Zebra wombat').find('input[type=checkbox]').click();
+        cy.get('[data-snr-role="replace"]').should('be.enabled').and('have.text', 'Replace in 2 properties').then($button => {
+            const button = $button[0].getBoundingClientRect();
+            cy.get('table').should($table => {
+                const table = $table[0].getBoundingClientRect();
+                expect(button.bottom, 'above the table').to.be.at.most(table.top);
+                expect(Math.abs(table.right - button.right), 'at the right edge of the table').to.be.lessThan(2);
+            });
+        });
+        // Not in the header of the screen any more
+        cy.get('.moonstone-header').contains('button', /Replace/).should('not.exist');
+        cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').click();
+        cy.contains('tr', 'Zebra wombat').find('input[type=checkbox]').click();
+        cy.get('[data-snr-role="replace"]').should('be.disabled').and('have.text', 'Replace');
+        // Cypress refuses to click a disabled button: a forced click proves that it opens nothing
+        cy.get('[data-snr-role="replace"]').click({force: true});
+        cy.get('input[placeholder="Enter replacement text..."]').should('not.exist');
+    });
+
+    it('empties the term, the results and the selection with the cross of the search field, and keeps the filters', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('[role=search] input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('button', 'Clear Search').should('not.exist');
+        cy.get('[data-snr-role="filter-bar"]').contains('button', 'Add filter').click();
+        cy.get('.moonstone-collectionBar_addFilterMenu').contains('Content type').click();
+        cy.get('[role=dialog][data-filter="contentType"]').within(() => {
+            cy.get('input[value="jnt:text"]').check({force: true});
+            cy.contains('button', 'Apply').click();
+        });
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').click();
+        cy.contains('button', 'Replace in 1 property').should('be.visible');
+        cy.get('[role=search] button[aria-label="Reset"]').click();
+        cy.get('input[placeholder="Enter text to search for..."]').should('have.value', '');
+        cy.get('table').should('not.exist');
+        cy.contains('button', /Replace in/).should('not.exist');
+        // The next search keeps the content type filter, and starts with no row selected
+        cy.get('input[placeholder="Enter text to search for..."]').type('wombat{enter}');
+        cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').should('be.visible');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
+    });
+
+    it('shows a match that cannot be replaced with its reason, and does not let its row be selected', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('cafe{enter}');
         cy.contains('tr', 'Le Café du coin').as('row');
         cy.get('@row').should('have.attr', 'data-snr-replaceable', 'false');
-        cy.get('@row').contains('Nothing to replace').should('be.visible');
-        cy.get('@row').contains('Not replaced (1)').should('be.visible');
         cy.get('@row').contains('only inside markup, with other accents or split by formatting').should('be.visible');
-        cy.get('@row').find('input[type=checkbox]').click({force: true});
-        cy.get('@row').find('input[type=checkbox]').should('not.be.checked');
-        cy.contains('button', /Replace in/).should('not.exist');
+        // The editor cannot tick it: its checkbox takes no click
+        cy.get('@row').find('input[type=checkbox]').should('have.css', 'pointer-events', 'none').and('not.be.checked');
+        cy.get('[data-snr-role="replace"]').should('be.disabled');
     });
 
     it('renders rich text from the repository as text: no handler, link or style survives', () => {
         cy.login(admin.username, admin.password);
-        cy.visit(`/jahia/jcontent/${siteKey}/en/contentToolsAccordion/SearchAndReplaceAction`);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('quokka{enter}');
         cy.contains('tr', 'Quokka').as('row');
         cy.get('@row').find('mark').should('contain.text', 'Quokka');
-        cy.get('@row').find('mark').closest('div').find('img, svg, [style], [onerror], [href]').should('not.exist');
+        cy.get('@row').find('mark').closest('td').find('img, svg, [style], [onerror], [href]').should('not.exist');
         cy.window().its('snrXss').should('be.undefined');
     });
 });
