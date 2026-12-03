@@ -4,9 +4,9 @@ import gql from 'graphql-tag';
  * Query to search for nodes containing a specific term
  */
 export const SEARCH_NODES_QUERY = gql`
-    query SearchNodesQuery($termToSearch: String!, $siteKey: String!, $language: String!, $filters: InputSearchAndReplaceSearchFiltersInput, $limit: Int, $deepSearch: Boolean) {
+    query SearchNodesQuery($termToSearch: String!, $siteKey: String!, $language: String!, $filters: InputSearchAndReplaceSearchFiltersInput, $limit: Int, $deepSearch: Boolean, $matchCase: Boolean) {
         searchAndReplace {
-            searchNodes(termToSearch: $termToSearch, siteKey: $siteKey, language: $language, filters: $filters, limit: $limit, deepSearch: $deepSearch) {
+            searchNodes(termToSearch: $termToSearch, siteKey: $siteKey, language: $language, filters: $filters, limit: $limit, deepSearch: $deepSearch, matchCase: $matchCase) {
                 totalCount
                 truncated
                 nodes {
@@ -101,26 +101,24 @@ export const GET_SITE_LANGUAGES_QUERY = gql`
 `;
 
 /**
- * Mutation to replace text in selected nodes
+ * Mutation to replace text in the selected properties, each named with its item
  */
 export const REPLACE_IN_NODES_MUTATION = gql`
     mutation ReplaceInNodesMutation(
         $siteKey: String!
-        $nodeUuids: [String!]!
+        $properties: [InputSearchAndReplacePropertyRef!]!
         $termToReplace: String!
         $replacementTerm: String!
         $language: String!
-        $propertiesToReplace: [String!]
         $searchMode: SearchAndReplaceSearchMode
     ) {
         searchAndReplace {
             replaceInNodes(
                 siteKey: $siteKey
-                nodeUuids: $nodeUuids
+                properties: $properties
                 termToReplace: $termToReplace
                 replacementTerm: $replacementTerm
                 language: $language
-                propertiesToReplace: $propertiesToReplace
                 searchMode: $searchMode
             ) {
                 successfulNodes
@@ -138,26 +136,24 @@ export const REPLACE_IN_NODES_MUTATION = gql`
 `;
 
 /**
- * Query to preview, without writing, what replaceInNodes would change for each selected node
+ * Query to preview, without writing, what replaceInNodes would change in the selected properties
  */
 export const PREVIEW_REPLACE_QUERY = gql`
     query PreviewReplaceQuery(
         $siteKey: String!
-        $nodeUuids: [String!]!
+        $properties: [InputSearchAndReplacePropertyRef!]!
         $termToReplace: String!
         $replacementTerm: String!
         $language: String!
-        $propertiesToReplace: [String!]
         $searchMode: SearchAndReplaceSearchMode
     ) {
         searchAndReplace {
             previewReplace(
                 siteKey: $siteKey
-                nodeUuids: $nodeUuids
+                properties: $properties
                 termToReplace: $termToReplace
                 replacementTerm: $replacementTerm
                 language: $language
-                propertiesToReplace: $propertiesToReplace
                 searchMode: $searchMode
             ) {
                 nodeUuid

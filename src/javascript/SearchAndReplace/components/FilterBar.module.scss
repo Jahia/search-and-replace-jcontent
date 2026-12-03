@@ -1,0 +1,41 @@
+// The bar sits in the results card, above the table: the card gives the spacing
+.filterBar {
+    padding: 0;
+}
+
+.selectorControl {
+    min-width: 260px;
+}
+
+// The controls of a selector, laid out by the body of the selector around them
+.selectorFields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small);
+    width: 100%;
+}
+
+// A long list of content types scrolls inside the selector, so its footer stays in view
+.choiceOptions {
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.dateRange {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-small);
+}
+
+.pathSelector {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spacing-small);
+    width: 100%;
+    max-width: 420px;
+}
+
+.pathSelector .selectorControl {
+    width: 100%;
+}

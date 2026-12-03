@@ -1,0 +1,85 @@
+@use 'shared' as *;
+
+// Panel root: full width of the jContent panel (LayoutContent's padding is the margin), sized on its
+// container rather than on its widest content, and a stacking context so the DataTable rows cannot
+// paint over the Moonstone Modal portaled to <body>.
+.layout {
+    width: 100%;
+    min-width: 0;
+    contain: inline-size;
+    isolation: isolate;
+}
+
+.content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--moon-spacing-large, 24px);
+    width: 100%;
+    min-width: 0;
+    contain: inline-size;
+}
+
+.card {
+    @include card;
+}
+
+.state {
+    align-items: center;
+    text-align: center;
+}
+
+// Search card
+.searchBar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-unit * 2;
+    align-items: center;
+}
+
+// A small basis keeps the button on the line of the field in a narrow card; the field grows to fill it
+.searchInput {
+    flex: 1 1 160px;
+    min-width: 0;
+}
+
+// Match case sits next to the search field, on its line
+.matchCase {
+    flex: none;
+    margin: 0;
+}
+
+.searchLanguageDropdown {
+    min-width: 160px;
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-unit;
+    align-items: center;
+}
+
+// Results card
+.resultsHeader {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: $spacing-unit * 2;
+}
+
+// The filter bar on the left, the Replace button at the right edge of the table
+.tableToolbar {
+    display: flex;
+    align-items: flex-start;
+    gap: $spacing-unit * 2;
+
+    > :first-child {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+}
+
+.replaceButton {
+    flex: none;
+}
