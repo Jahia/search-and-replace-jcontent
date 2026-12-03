@@ -4,7 +4,7 @@
 
 ```bash
 mise install                      # JDK 17, Maven 3.8, Node 22
-mvn clean install                 # lint, webpack, unit tests, bundle
+mvn clean install                 # lint, type check, Vite, unit tests, bundle
 curl -u root:<password> -F 'script=[{"installAndStartBundle":"search-and-replace-<version>.jar","forceUpdate":true}];type=application/json' \
   -F file=@target/search-and-replace-<version>.jar http://localhost:8080/modules/api/provisioning
 ```
@@ -14,8 +14,8 @@ Enable the module on a site (Site Settings or `j:installedModules`) to see the j
 ## Continuous integration
 
 `.github/workflows/build.yml`: on every pull request (any base branch) and push to `main`, `jdx/mise-action`
-installs `mise.toml`, the job fails unless Maven is 3.8, runs `mvn -B clean install` (lint, webpack, unit
-tests, bundle) and checks that the jar carries `remoteEntry.js`. Cypress is not run in CI: it needs a
+installs `mise.toml`, the job fails unless Maven is 3.8, runs `mvn -B clean install` (lint, type check,
+Vite, unit tests, bundle) and checks that the jar carries `remoteEntry.js`. Cypress is not run in CI: it needs a
 running Jahia and a licence.
 
 ## Cypress (`tests/`)

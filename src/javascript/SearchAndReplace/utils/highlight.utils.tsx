@@ -1,9 +1,8 @@
-import React from 'react';
 import DOMPurify from 'dompurify';
 
-export const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export const isHtmlContent = value => {
+export const isHtmlContent = (value: unknown): value is string => {
     if (!value || typeof value !== 'string') {
         return false;
     }
@@ -56,13 +55,13 @@ export const PREVIEW_HTML_CONFIG = {
 };
 
 /** Sanitizes HTML with the allowlist above; call it on what reaches dangerouslySetInnerHTML. */
-export const sanitizePreviewHtml = html => DOMPurify.sanitize(html || '', PREVIEW_HTML_CONFIG);
+export const sanitizePreviewHtml = (html: string | null | undefined) => DOMPurify.sanitize(html || '', PREVIEW_HTML_CONFIG);
 
 /**
  * Sanitizes rich text with the allowlist, then wraps each occurrence of the term in its text nodes
  * in a mark element. The caller sanitizes the result again where it renders it.
  */
-export const sanitizeAndHighlightHtml = (rawHtml, term, highlightClassName) => {
+export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, term: string | null | undefined, highlightClassName: string) => {
     if (!rawHtml || typeof window === 'undefined') {
         return '';
     }
@@ -76,12 +75,12 @@ export const sanitizeAndHighlightHtml = (rawHtml, term, highlightClassName) => {
     }
 
     const searchTermLower = normalizedTerm.toLowerCase();
-    const textNodes = [];
+    const textNodes: Text[] = [];
     const walker = doc.createTreeWalker(doc.body, window.NodeFilter.SHOW_TEXT);
 
     let currentNode = walker.nextNode();
     while (currentNode) {
-        textNodes.push(currentNode);
+        textNodes.push(currentNode as Text);
         currentNode = walker.nextNode();
     }
 
@@ -123,7 +122,7 @@ export const sanitizeAndHighlightHtml = (rawHtml, term, highlightClassName) => {
     return doc.body.innerHTML;
 };
 
-export const renderHighlightedText = (text, term, highlightClassName, keyPrefix = 'highlight') => {
+export const renderHighlightedText = (text: string | null | undefined, term: string | null | undefined, highlightClassName: string, keyPrefix = 'highlight') => {
     if (!text || !term) {
         return text;
     }

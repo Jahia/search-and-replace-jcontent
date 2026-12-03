@@ -1,0 +1,49 @@
+@use '../shared' as *;
+
+// Filters card
+.searchFiltersPanel {
+    @include card;
+}
+
+.filtersHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.filtersGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: $spacing-unit * 3;
+}
+
+.filterItem {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-unit;
+}
+
+.filterDropdown {
+    width: 100%;
+}
+
+.filterDropdownBottomAligned {
+    margin-top: auto;
+}
+
+.dateRangeInputs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-unit * 2;
+}
+
+.dateField {
+    display: grid;
+    gap: $spacing-unit;
+    flex: 1 1 140px;
+}
+
+.filtersActions {
+    display: flex;
+    justify-content: flex-end;
+}
