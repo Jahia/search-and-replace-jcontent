@@ -93,8 +93,6 @@
     "replaceInOneNode": "Replace in 1 item",
     "oneResult": "1 result",
     "resultCount": "{{count}} results",
-    "showAllMatches": "Show all {{count}} matches",
-    "showFewerMatches": "Show fewer matches",
     "openParentShort": "Open the parent in jContent",
     "itemsPerPage": "Rows per page",
     "of": "of",

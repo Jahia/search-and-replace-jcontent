@@ -36,7 +36,9 @@ describe('Search and replace - jContent app', () => {
             name: 'snr', type: 'jnt:contentFolder',
             children: [
                 {name: 'accent', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Le Café du coin'}]},
-                {name: 'hostile', primaryNodeType: 'jnt:bigText', properties: [{name: 'text', language: 'en', value: HOSTILE_HTML}]}
+                {name: 'hostile', primaryNodeType: 'jnt:bigText', properties: [{name: 'text', language: 'en', value: HOSTILE_HTML}]},
+                {name: 'sort-zebra', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Zebra wombat'}]},
+                {name: 'sort-aardvark', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Aardvark wombat'}]}
             ]
         });
         createTestUser(admin, `/sites/${siteKey}`, ['site-administrator']);
@@ -110,6 +112,26 @@ describe('Search and replace - jContent app', () => {
         });
     });
 
+    it('sorts the results by a column, and shows the Moonstone pagination under the table', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        // Sorted by name at first; a click on the header reverses the order
+        cy.contains('table thead th', 'Name').should('have.attr', 'aria-sort', 'ascending');
+        cy.get('table tbody tr').first().should('contain.text', 'Aardvark wombat');
+        cy.contains('table thead th', 'Name').click();
+        cy.contains('table thead th', 'Name').should('have.attr', 'aria-sort', 'descending');
+        cy.get('table tbody tr').first().should('contain.text', 'Zebra wombat');
+        cy.contains('table thead th', 'Modified').click();
+        cy.contains('table thead th', 'Modified').should('have.attr', 'aria-sort');
+        cy.contains('table thead th', 'Name').should('not.have.attr', 'aria-sort');
+        // The pagination is the next element after the table, not inside it
+        cy.get('table').next().should('contain.text', '1-2 of 2').and('contain.text', 'Rows per page');
+        // No module CSS changes the rows: Moonstone draws them 48 px high
+        cy.get('table tbody tr').first().invoke('outerHeight').should('eq', 48);
+    });
+
     it('shows matches that cannot be replaced apart, and does not let their item be selected', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
@@ -130,7 +152,7 @@ describe('Search and replace - jContent app', () => {
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('quokka{enter}');
         cy.contains('tr', 'Quokka').as('row');
         cy.get('@row').find('mark').should('contain.text', 'Quokka');
-        cy.get('@row').find('mark').closest('div').find('img, svg, [style], [onerror], [href]').should('not.exist');
+        cy.get('@row').find('mark').closest('td').find('img, svg, [style], [onerror], [href]').should('not.exist');
         cy.window().its('snrXss').should('be.undefined');
     });
 });

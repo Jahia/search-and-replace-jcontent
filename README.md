@@ -83,11 +83,13 @@ It provides:
   switcher, and follows the switcher when it changes.
 - Content-type dropdown based on editorial types and current result set.
 - Date filters (start/end for created and modified).
-- Result table with:
-  - Full path
-  - Parent container link (page/content-folder)
-  - Match counters (`replaceable / total`)
-  - Expandable row with matching properties preview
+- Result table, the Moonstone DataTable as in jContent's tables:
+  - Name, content type, full path with a link to the parent page or content folder, modification date,
+    and matches.
+  - Each column sorts from its header. The table starts sorted by name.
+  - The matches of a row on one line, which scrolls on hover: first those the replacement changes, then
+    those it never changes, with the reason.
+  - The Moonstone pagination under the table: 25, 50, 100 or 200 rows per page.
 - Replace modal with preview and property selection.
 
 ## 3. Architecture

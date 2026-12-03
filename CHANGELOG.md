@@ -10,6 +10,12 @@
 - The search language starts on the language of jContent's language switcher, and follows the switcher
   when the editor changes it; it started on the UI language. The editor can still pick another language
   in the list.
+- The results table uses the Moonstone DataTable as jContent's tables and browse-content-types do. Each
+  column sorts from its header, and the table starts sorted by name. The Moonstone pagination sits under
+  the table. The module no longer restyles the table: rows keep Moonstone's height and the table no
+  minimum width.
+- A row shows its matches on one line, which scrolls on hover. A rich text shows as plain text, from a
+  little before the first match. The "Show all matches" button is gone.
 
 ### Build
 

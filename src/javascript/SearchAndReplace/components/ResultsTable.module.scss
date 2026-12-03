@@ -1,52 +1,16 @@
 @use '../shared' as *;
 
-// A wide table scrolls in its own box instead of widening the panel
-.tableBox {
-    overflow-x: auto;
-    min-width: 0;
+// The table keeps Moonstone's look. Only the checkbox of a row with nothing to replace changes: it is
+// greyed out and does not respond, since DataTable cannot disable one row.
+.resultsTable :global(tbody tr[data-snr-replaceable='false'] td:first-child) {
+    opacity: 0.35;
+    pointer-events: none;
 }
 
-.resultsTable {
-    min-width: 960px;
-
-    // Rows are a fixed 48 px and cells clip by default: let rows grow with their content
-    :global(tbody tr) {
-        height: auto;
-        min-height: 48px;
-        align-items: flex-start;
-    }
-
-    :global(tbody td) {
-        height: auto;
-        padding-top: $spacing-unit;
-        padding-bottom: $spacing-unit;
-        align-items: flex-start;
-    }
-
-    // A row with nothing the replacement changes: its checkbox is greyed out and does not respond
-    :global(tbody tr[data-snr-replaceable='false'] td:first-child) {
-        opacity: 0.35;
-        pointer-events: none;
-    }
-}
-
-.wrap {
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
-// The displayable name of a text item is its text: two lines, the rest in the tooltip
-.clamp {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
-
+// The path, and under it the link to its parent: two caption lines fit a 48 px row
 .pathCell {
     display: flex;
     flex-direction: column;
-    gap: 2px;
     min-width: 0;
 }
 
@@ -61,69 +25,28 @@
     }
 }
 
+// The matches of a row on one line; the cell scrolls on hover
 .matches {
-    display: flex;
-    flex-direction: column;
-    gap: $spacing-unit;
-    min-width: 0;
-    white-space: normal;
+    display: inline-flex;
+    gap: $spacing-unit * 2;
+    align-items: center;
 }
 
 .match {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-}
-
-.matchHeader {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    display: inline-flex;
     gap: $spacing-unit;
-}
-
-.matchValue,
-.matchValueHtml {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    font-size: 12px;
-}
-
-.matchValueHtml :global(p) {
-    margin: 0;
+    align-items: baseline;
 }
 
 .highlight {
     @include highlight;
 }
 
-// Matches the replacement never changes: apart, below a rule, muted
-.readOnlyMatches {
-    display: flex;
-    flex-direction: column;
-    gap: $spacing-unit;
-    margin-top: 2px;
-    padding: $spacing-unit;
-    border-top: 1px dashed var(--color-gray, #b4b4b4);
-    border-radius: 2px;
-    background: var(--color-gray_light40, #f5f5f5);
+// Matches the replacement never changes: muted, after the others
+.readOnly {
     color: var(--color-gray_dark, #6b6b6b);
 
     .highlight {
         background-color: var(--color-gray_light, #dadada);
     }
-}
-
-.readOnlyHeading {
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-}
-
-.reason {
-    font-style: italic;
 }

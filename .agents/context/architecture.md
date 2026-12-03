@@ -15,7 +15,7 @@
   search (the `replaceable` flag), preview and replace.
 - `src/main/import/permissions.xml`: `searchAndReplace` under `site-admin`.
 - UI: `AdminPanel` (permission and module gate, `key={siteKey}`), `SearchAndReplace` (LayoutContent +
-  Header + cards), `ResultsTable` (Moonstone DataTable), `ReplaceModal` (Moonstone Modal, server preview).
+  Header + cards), `ResultsTable` (Moonstone DataTable and Pagination, sorted and paged on the client), `ReplaceModal` (Moonstone Modal, server preview).
 
 ## Rules of a replacement
 

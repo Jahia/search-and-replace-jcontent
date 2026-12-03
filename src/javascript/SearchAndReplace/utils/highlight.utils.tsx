@@ -122,6 +122,38 @@ export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, ter
     return doc.body.innerHTML;
 };
 
+// Tags after which a rich text breaks its line: their text is joined with a space
+const BLOCK_TAGS = 'p, div, br, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, th, tr';
+
+/** The text of rich text, on one line: sanitized with the allowlist, parsed inert, tags dropped. */
+export const htmlToText = (html: string | null | undefined) => {
+    if (!html || typeof window === 'undefined') {
+        return '';
+    }
+
+    const doc = new window.DOMParser().parseFromString(sanitizePreviewHtml(html), 'text/html');
+    doc.body.querySelectorAll(BLOCK_TAGS).forEach(element => element.after(' '));
+
+    return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
+};
+
+// Characters kept before the first match, and the most an excerpt shows
+const EXCERPT_LEAD = 30;
+const EXCERPT_LENGTH = 160;
+
+/**
+ * The part of a text a one-line cell shows: from a little before the first match of the term, cut
+ * at EXCERPT_LENGTH. Example: "…the editor of the Jahia site" for "Jahia" in a long text.
+ */
+export const excerptAround = (text: string, term: string | null | undefined) => {
+    const value = text.replace(/\s+/g, ' ').trim();
+    const index = term ? value.toLowerCase().indexOf(term.trim().toLowerCase()) : -1;
+    const start = index > EXCERPT_LEAD ? index - EXCERPT_LEAD : 0;
+    const end = start + EXCERPT_LENGTH;
+
+    return `${start > 0 ? '…' : ''}${value.slice(start, end)}${end < value.length ? '…' : ''}`;
+};
+
 export const renderHighlightedText = (text: string | null | undefined, term: string | null | undefined, highlightClassName: string, keyPrefix = 'highlight') => {
     if (!text || !term) {
         return text;

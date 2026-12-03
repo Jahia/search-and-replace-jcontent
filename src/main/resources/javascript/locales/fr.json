@@ -93,8 +93,6 @@
     "replaceInOneNode": "Remplacer dans 1 contenu",
     "oneResult": "1 résultat",
     "resultCount": "{{count}} résultats",
-    "showAllMatches": "Afficher les {{count}} correspondances",
-    "showFewerMatches": "Afficher moins de correspondances",
     "openParentShort": "Ouvrir le parent dans jContent",
     "itemsPerPage": "Lignes par page",
     "of": "sur",

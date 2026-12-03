@@ -1,16 +1,16 @@
-/* eslint-disable react/no-danger */
-import {useCallback, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
-import {Button, Chip, DataTable, Typography} from '@jahia/moonstone';
-import type {DataTableColumn} from '@jahia/moonstone/DataTable';
+import {Chip, DataTable, Pagination, Typography} from '@jahia/moonstone';
+import type {DataTableColumn, SortDirection} from '@jahia/moonstone/DataTable';
 import dayjs from 'dayjs';
 import styles from './ResultsTable.module.scss';
-import DOMPurify from 'dompurify';
-import {PREVIEW_HTML_CONFIG, isHtmlContent, renderHighlightedText, sanitizeAndHighlightHtml} from '../utils/highlight.utils.tsx';
+import {excerptAround, htmlToText, isHtmlContent, renderHighlightedText} from '../utils/highlight.utils.tsx';
+import {sortResults} from '../utils/sort.utils.ts';
+import type {ResultSortKey} from '../utils/sort.utils.ts';
 import type {MatchingProperty, SearchNode} from '../SearchAndReplace.types.ts';
 
-// Matches shown in a row before "Show all"
-const VISIBLE_MATCHES = 2;
+const DEFAULT_ITEMS_PER_PAGE = 25;
+const ITEMS_PER_PAGE_OPTIONS = [25, 50, 100, 200];
 // The selection column has a fixed width inside DataTable; the data columns share the rest.
 const DATA_WIDTH = '(100% - 48px)';
 const width = (share: number) => `calc(${DATA_WIDTH} * ${share})`;
@@ -40,23 +40,16 @@ interface MatchValueProps {
     readonly keyPrefix: string;
 }
 
-const MatchValue = ({value, searchTerm, keyPrefix}: MatchValueProps) => (
-    // Rich text from the repository, sanitized with an allowlist before it is rendered:
-    // nosemgrep: jahia-react-dangerouslysetinnerhtml-unsanitized - value passes DOMPurify.sanitize with PREVIEW_HTML_CONFIG (formatting tags only, no attribute but class)
-    isHtmlContent(value) ? (
-        <div
-            dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(sanitizeAndHighlightHtml(value, searchTerm, styles.highlight), PREVIEW_HTML_CONFIG)}}
-            className={styles.matchValueHtml}
-        />
-    ) : (
-        <Typography variant="caption" className={styles.matchValue}>
-            {renderHighlightedText(value, searchTerm, styles.highlight, keyPrefix)}
-        </Typography>
-    )
-);
+/** A matching value on one line, as text, from a little before the first match. */
+const MatchValue = ({value, searchTerm, keyPrefix}: MatchValueProps) => {
+    const text = isHtmlContent(value) ? htmlToText(value) : (value || '');
 
-// Read-only matches shown in a row before "Show all"
-const VISIBLE_READ_ONLY = 1;
+    return (
+        <Typography variant="caption" component="span">
+            {renderHighlightedText(excerptAround(text, searchTerm), searchTerm, styles.highlight, keyPrefix)}
+        </Typography>
+    );
+};
 
 const reasonKey = (match: MatchingProperty) => (match.notReplaceableReason === 'DIFFERENT_SPELLING' ?
     'label.reasonDifferentSpelling' :
@@ -66,8 +59,8 @@ const reasonKey = (match: MatchingProperty) => (match.notReplaceableReason === '
 export const isReplaceableNode = (node: SearchNode | null | undefined) => (node?.matchingProperties || []).some(match => match && match.replaceable);
 
 /**
- * The matching properties of one result: first those the replacement changes, then, apart and
- * muted, those it never changes with the reason. The first ones show, the rest on demand.
+ * The matching properties of one result, on the one line of a table row: first those the replacement
+ * changes, then, muted, those it never changes with the reason. The cell scrolls on hover.
  */
 interface MatchesCellProps {
     readonly node: SearchNode;
@@ -76,61 +69,44 @@ interface MatchesCellProps {
 
 const MatchesCell = ({node, searchTerm}: MatchesCellProps) => {
     const {t} = useTranslation('search-and-replace');
-    const [showAll, setShowAll] = useState(false);
     const matches = (node.matchingProperties || []).filter((match): match is MatchingProperty => Boolean(match && match.name));
     const replaceable = matches.filter(match => match.replaceable);
     const readOnly = matches.filter(match => !match.replaceable);
-    const visibleReplaceable = showAll ? replaceable : replaceable.slice(0, VISIBLE_MATCHES);
-    const visibleReadOnly = showAll ? readOnly : readOnly.slice(0, VISIBLE_READ_ONLY);
-    const hasMore = replaceable.length > VISIBLE_MATCHES || readOnly.length > VISIBLE_READ_ONLY;
 
     return (
-        <div className={styles.matches}>
+        <span className={styles.matches}>
             {replaceable.length === 0 && (
                 <Chip label={t('label.nothingToReplace')} color="warning"/>
             )}
-            {visibleReplaceable.map((match, index) => (
+            {replaceable.map((match, index) => (
                 // eslint-disable-next-line react/no-array-index-key
-                <div key={`r-${match.label}-${index}`} className={styles.match}>
-                    <Typography variant="caption" weight="bold">{match.label || match.name}</Typography>
+                <span key={`r-${match.label}-${index}`} className={styles.match}>
+                    <Typography variant="caption" weight="bold" component="span">{match.label || match.name}</Typography>
                     <MatchValue value={match.value} searchTerm={searchTerm} keyPrefix={`${node.uuid}-r${index}`}/>
-                </div>
+                </span>
             ))}
             {readOnly.length > 0 && (
-                <div className={styles.readOnlyMatches} role="group" aria-label={t('label.notReplacedHeading', {count: readOnly.length})}>
-                    <Typography variant="caption" weight="bold" className={styles.readOnlyHeading}>
+                <span className={`${styles.matches} ${styles.readOnly}`} role="group" aria-label={t('label.notReplacedHeading', {count: readOnly.length})}>
+                    <Typography isUpperCase variant="caption" weight="bold" component="span">
                         {t('label.notReplacedHeading', {count: readOnly.length})}
                     </Typography>
-                    {visibleReadOnly.map((match, index) => (
+                    {readOnly.map((match, index) => (
                         // eslint-disable-next-line react/no-array-index-key
-                        <div key={`o-${match.label}-${index}`} className={styles.match}>
-                            <div className={styles.matchHeader}>
-                                <Typography variant="caption" weight="bold">{match.label || match.name}</Typography>
-                                <Typography variant="caption" className={styles.reason}>{t(reasonKey(match))}</Typography>
-                            </div>
+                        <span key={`o-${match.label}-${index}`} className={styles.match}>
+                            <Typography variant="caption" weight="bold" component="span">{match.label || match.name}</Typography>
+                            <Typography isItalic variant="caption" component="span">{t(reasonKey(match))}</Typography>
                             <MatchValue value={match.value} searchTerm={searchTerm} keyPrefix={`${node.uuid}-o${index}`}/>
-                        </div>
+                        </span>
                     ))}
-                </div>
+                </span>
             )}
-            {hasMore && (
-                <Button
-                    variant="ghost"
-                    size="small"
-                    label={showAll ?
-                        t('label.showFewerMatches') :
-                        t('label.showAllMatches', {count: matches.length})}
-                    aria-expanded={showAll}
-                    onClick={() => setShowAll(!showAll)}
-                />
-            )}
-        </div>
+        </span>
     );
 };
 
 /**
- * Results of a search, in a Moonstone DataTable: selection, pagination, and the matching properties
- * of each node in its row.
+ * Results of a search, in a Moonstone DataTable as jContent's tables: selection, sortable columns, and
+ * the Moonstone Pagination under the table. The table sorts and pages on the client.
  */
 interface ResultsTableProps {
     readonly nodes: SearchNode[];
@@ -143,8 +119,30 @@ interface ResultsTableProps {
 
 export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, selectedNodes, onSelectionChange}: ResultsTableProps) => {
     const {t} = useTranslation('search-and-replace');
+    const [sortBy, setSortBy] = useState<ResultSortKey>('displayName');
+    const [sortDirection, setSortDirection] = useState<SortDirection>('ascending');
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(DEFAULT_ITEMS_PER_PAGE);
+    const collator = useMemo(() => new Intl.Collator(selectedLanguage?.replace('_', '-'), {numeric: true, sensitivity: 'base'}), [selectedLanguage]);
     const rows = useMemo(() => nodes.filter(node => node && node.uuid), [nodes]);
+    const sortedRows = useMemo(() => sortResults(rows, sortBy, sortDirection, collator), [rows, sortBy, sortDirection, collator]);
+    // A page past the end, once the rows shrank, shows the last page
+    const page = Math.min(currentPage, Math.max(1, Math.ceil(sortedRows.length / itemsPerPage)));
+    const pageRows = useMemo(() => sortedRows.slice((page - 1) * itemsPerPage, page * itemsPerPage), [sortedRows, page, itemsPerPage]);
     const replaceableIds = useMemo(() => new Set(rows.filter(isReplaceableNode).map(node => node.uuid)), [rows]);
+
+    // A new search or filter starts on the first page
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [rows]);
+
+    // A new order starts on the first page: page 3 of one order says nothing about page 3 of another
+    const handleSortChange = useCallback((key: ResultSortKey, direction: SortDirection) => {
+        setSortBy(key);
+        setSortDirection(direction);
+        setCurrentPage(1);
+    }, []);
+
     // DataTable cannot disable one checkbox: a row with nothing to replace is greyed out and dropped here
     const handleSelectionChange = useCallback(
         (selection: string[]) => onSelectionChange(selection.filter(id => replaceableIds.has(id))),
@@ -157,8 +155,9 @@ export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, sele
             key: 'displayName',
             label: t('label.name'),
             width: width(0.22),
+            isSortable: true,
             render: ({data}) => (
-                <Typography variant="body" weight="bold" className={`${styles.wrap} ${styles.clamp}`} title={data.displayName || data.name}>
+                <Typography isNowrap variant="body" weight="bold" title={data.displayName || data.name}>
                     {data.displayName || data.name}
                 </Typography>
             )
@@ -167,8 +166,9 @@ export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, sele
             key: 'nodeTypeLabel',
             label: t('label.contentType'),
             width: width(0.13),
+            isSortable: true,
             render: ({data}) => (
-                <Typography variant="caption" className={styles.wrap} title={data.nodeType}>
+                <Typography isNowrap variant="caption" title={data.nodeType}>
                     {data.nodeTypeLabel || data.nodeType}
                 </Typography>
             )
@@ -177,9 +177,10 @@ export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, sele
             key: 'path',
             label: t('label.path'),
             width: width(0.24),
+            isSortable: true,
             render: ({data}) => (
                 <div className={styles.pathCell}>
-                    <Typography variant="caption" className={styles.wrap}>{data.path}</Typography>
+                    <Typography isNowrap variant="caption" title={data.path}>{data.path}</Typography>
                     {data.parentContainerPath && (
                         <a
                             href={buildParentLink(data.parentContainerPath, siteKey, selectedLanguage)}
@@ -197,36 +198,53 @@ export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, sele
             key: 'lastModified',
             label: t('label.modified'),
             width: width(0.11),
+            isSortable: true,
             render: ({data}) => <Typography variant="caption">{formatDate(data.lastModified)}</Typography>
         },
         {
             key: 'matchingProperties',
             label: t('label.matches'),
             width: width(0.30),
+            isSortable: true,
+            isScrollable: true,
             render: ({data}) => <MatchesCell node={data} searchTerm={searchTerm}/>
         }
     ], [t, siteKey, selectedLanguage, searchTerm, formatDate]);
 
+    // The Moonstone Pagination under the table, apart from it, as in jContent and browse-content-types
     return (
-        <div className={styles.tableBox}>
+        <>
             <DataTable
                 enableSelection
-                enablePagination
+                enableSorting
+                enablePagination={false}
                 className={styles.resultsTable}
                 aria-label={t('label.resultsTable')}
                 primaryKey="uuid"
-                data={rows}
+                data={pageRows}
                 columns={columns}
                 selection={selectedNodes}
-                defaultItemsPerPage={25}
-                itemsPerPageOptions={[25, 50, 100, 200]}
-                i18n={{itemsPerPage: t('label.itemsPerPage'), of: t('label.of')}}
+                sortBy={sortBy}
+                sortDirection={sortDirection}
                 rowProps={({data}) => (replaceableIds.has(data.uuid) ?
                     {} :
                     {'data-snr-replaceable': 'false', title: t('label.nothingToReplaceRow')})}
+                onSortChange={(key, direction) => handleSortChange(key as ResultSortKey, direction)}
                 onChangeSelection={handleSelectionChange}
             />
-        </div>
+            <Pagination
+                currentPage={page}
+                itemsPerPage={itemsPerPage}
+                itemsPerPageOptions={ITEMS_PER_PAGE_OPTIONS}
+                totalOfItems={sortedRows.length}
+                i18n={{itemsPerPage: t('label.itemsPerPage'), of: t('label.of')}}
+                onPageChange={setCurrentPage}
+                onItemsPerPageChange={size => {
+                    setItemsPerPage(size);
+                    setCurrentPage(1);
+                }}
+            />
+        </>
     );
 };
 
