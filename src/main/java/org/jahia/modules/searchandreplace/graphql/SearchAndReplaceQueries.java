@@ -79,8 +79,13 @@ public class SearchAndReplaceQueries {
             return new GqlSearchNodesResult(new ArrayList<>(), 0, false);
         }
 
+        String scopePath = InputValidation.resolveSearchScope(safeFilters, validatedSiteKey);
+        if (!nodeExists(session, scopePath)) {
+            throw InputValidation.invalid("The path filter names no item of the site: " + scopePath);
+        }
+
         QueryManager qm = session.getWorkspace().getQueryManager();
-        Query indexedQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, validatedSiteKey, safeFilters, true);
+        Query indexedQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, scopePath, safeFilters, true);
 
         QueryResult queryResult;
         try {
@@ -99,7 +104,7 @@ public class SearchAndReplaceQueries {
 
         // The scan reads every node of the site: only on request, and only when the index found nothing.
         if (resultNodes.isEmpty() && processedNodeIds.isEmpty() && Boolean.TRUE.equals(deepSearch)) {
-            Query fallbackQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, validatedSiteKey, safeFilters, false);
+            Query fallbackQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, scopePath, safeFilters, false);
             QueryResult fallbackResult;
             try {
                 logger.debug("Indexed query returned no results, running fallback scan query: {}", fallbackQuery.getStatement());
@@ -250,16 +255,43 @@ public class SearchAndReplaceQueries {
         return nodes.hasNext() || counters[1] >= MAX_SCAN_CANDIDATES;
     }
 
-    private Query buildSearchQuery(QueryManager queryManager, ValueFactory valueFactory, String termToSearch,
-                                   String siteKey, GqlSearchFiltersInput filters, boolean withFullText) throws RepositoryException {
-        QueryObjectModelFactory qom = queryManager.getQOMFactory();
-        String selectorType = "nt:base";
-        if (filters != null && StringUtils.isNotBlank(filters.getNodeType())) {
-            selectorType = filters.getNodeType();
+    /** Whether the node is of one of the types, or the filter names no type. */
+    private static boolean isOfType(JCRNodeWrapper node, List<String> nodeTypes) throws RepositoryException {
+        if (nodeTypes == null || nodeTypes.isEmpty()) {
+            return true;
         }
-        Selector selector = qom.selector(selectorType, "s");
+        for (String nodeType : nodeTypes) {
+            if (node.isNodeType(nodeType)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
-        Constraint constraint = qom.descendantNode("s", "/sites/" + siteKey);
+    /** Whether the session reads a node at this path; a malformed path reads none. */
+    private static boolean nodeExists(JCRSessionWrapper session, String path) {
+        try {
+            return session.nodeExists(path);
+        } catch (RepositoryException e) {
+            logger.debug("Cannot read the path filter {}: {}", path, e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * The query of the nodes below {@code scopePath}, the site or the path filter. The path filter
+     * also keeps the node at that path. The type filter applies to each result, not to the query: an
+     * i18n match is a hit on the translation node, whose type is jnt:translation.
+     */
+    private Query buildSearchQuery(QueryManager queryManager, ValueFactory valueFactory, String termToSearch,
+                                   String scopePath, GqlSearchFiltersInput filters, boolean withFullText) throws RepositoryException {
+        QueryObjectModelFactory qom = queryManager.getQOMFactory();
+        Selector selector = qom.selector("nt:base", "s");
+
+        Constraint constraint = qom.descendantNode("s", scopePath);
+        if (filters != null && filters.getPath() != null) {
+            constraint = qom.or(qom.sameNode("s", scopePath), constraint);
+        }
         if (withFullText) {
             // Use QOM fullTextSearch with null property to search across all indexed properties.
             String fullTextExpression = buildFullTextSearchExpression(termToSearch);
@@ -290,7 +322,7 @@ public class SearchAndReplaceQueries {
                 return null;
             }
 
-            if (filters != null && StringUtils.isNotBlank(filters.getNodeType()) && !node.isNodeType(filters.getNodeType())) {
+            if (filters != null && !isOfType(node, filters.getNodeTypes())) {
                 return null;
             }
 
