@@ -23,6 +23,8 @@ final class InputValidation {
 
     private static final int MAX_SEARCH_TERM_LENGTH = 512;
     private static final int MAX_FILTER_PROPERTIES = 500;
+    private static final int MAX_PATH_LENGTH = 2048;
+    private static final int MAX_FILTER_NODE_TYPES = 100;
     private static final Pattern SITE_KEY_PATTERN = Pattern.compile("^[A-Za-z0-9_-]+$");
     private static final Pattern LANGUAGE_PATTERN = Pattern.compile("^[A-Za-z]{2,8}([_-][A-Za-z0-9]{2,8})*$");
     static final Pattern NODE_TYPE_PATTERN = Pattern.compile("^[A-Za-z][A-Za-z0-9:_-]*$");
@@ -83,31 +85,77 @@ final class InputValidation {
             return null;
         }
 
-        GqlSearchFiltersInput sanitized = new GqlSearchFiltersInput();
-        String nodeType = StringUtils.trimToNull(filters.getNodeType());
-        if (nodeType != null) {
-            if (!NODE_TYPE_PATTERN.matcher(nodeType).matches()) {
-                throw invalid("Invalid nodeType filter");
-            }
-            sanitized.setNodeType(nodeType);
-        }
+        List<String> nodeTypes = sanitizeNodeTypes(filters.getNodeType(), filters.getNodeTypes());
+        String createdBefore = StringUtils.trimToNull(filters.getCreatedBefore());
+        String createdAfter = StringUtils.trimToNull(filters.getCreatedAfter());
+        String modifiedBefore = StringUtils.trimToNull(filters.getModifiedBefore());
+        String modifiedAfter = StringUtils.trimToNull(filters.getModifiedAfter());
+        List<String> properties = sanitizePropertyNames(filters.getProperties());
+        String path = normalizePath(filters.getPath());
 
-        sanitized.setCreatedAfter(StringUtils.trimToNull(filters.getCreatedAfter()));
-        sanitized.setCreatedBefore(StringUtils.trimToNull(filters.getCreatedBefore()));
-        sanitized.setModifiedAfter(StringUtils.trimToNull(filters.getModifiedAfter()));
-        sanitized.setModifiedBefore(StringUtils.trimToNull(filters.getModifiedBefore()));
-        sanitized.setProperties(sanitizePropertyNames(filters.getProperties()));
-
-        if (StringUtils.isBlank(sanitized.getNodeType()) &&
-                StringUtils.isBlank(sanitized.getCreatedAfter()) &&
-                StringUtils.isBlank(sanitized.getCreatedBefore()) &&
-                StringUtils.isBlank(sanitized.getModifiedAfter()) &&
-                StringUtils.isBlank(sanitized.getModifiedBefore()) &&
-                (sanitized.getProperties() == null || sanitized.getProperties().isEmpty())) {
+        if (nodeTypes == null && createdBefore == null && createdAfter == null && modifiedBefore == null
+                && modifiedAfter == null && properties == null && path == null) {
             return null;
         }
 
-        return sanitized;
+        return new GqlSearchFiltersInput(null, nodeTypes, createdBefore, createdAfter, modifiedBefore, modifiedAfter, properties, path);
+    }
+
+    /** The types of nodeType and nodeTypes in one list, or null when there is none. */
+    private static List<String> sanitizeNodeTypes(String nodeType, List<String> nodeTypes) {
+        List<String> candidates = new ArrayList<>();
+        candidates.add(nodeType);
+        if (nodeTypes != null) {
+            candidates.addAll(nodeTypes);
+        }
+        List<String> sanitized = new ArrayList<>();
+        for (String candidate : candidates) {
+            String trimmed = StringUtils.trimToNull(candidate);
+            if (trimmed == null || sanitized.contains(trimmed)) {
+                continue;
+            }
+            if (!NODE_TYPE_PATTERN.matcher(trimmed).matches()) {
+                throw invalid("Invalid nodeType filter");
+            }
+            if (sanitized.size() >= MAX_FILTER_NODE_TYPES) {
+                throw invalid("At most " + MAX_FILTER_NODE_TYPES + " node types per filter");
+            }
+            sanitized.add(trimmed);
+        }
+        return sanitized.isEmpty() ? null : sanitized;
+    }
+
+    private static String normalizePath(String path) {
+        String trimmed = StringUtils.trimToNull(path);
+        if (trimmed == null) {
+            return null;
+        }
+        if (trimmed.length() > MAX_PATH_LENGTH) {
+            throw invalid("The path filter is too long. Maximum length is " + MAX_PATH_LENGTH);
+        }
+        String normalized = StringUtils.stripEnd(trimmed, "/");
+        return normalized.isEmpty() ? "/" : normalized;
+    }
+
+    /**
+     * The path that bounds a search: the site, or the path of the path filter. That path must be the
+     * site or below it, with no empty, "." or ".." segment.
+     */
+    static String resolveSearchScope(GqlSearchFiltersInput filters, String siteKey) {
+        String sitePath = "/sites/" + siteKey;
+        String path = filters == null ? null : filters.getPath();
+        if (path == null) {
+            return sitePath;
+        }
+        if (!path.equals(sitePath) && !path.startsWith(sitePath + "/")) {
+            throw invalid("The path filter must be in the site " + siteKey);
+        }
+        for (String segment : path.substring(1).split("/", -1)) {
+            if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) {
+                throw invalid("Invalid path filter");
+            }
+        }
+        return path;
     }
 
     static List<String> sanitizePropertyNames(List<String> propertyNames) {

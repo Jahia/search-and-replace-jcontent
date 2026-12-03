@@ -85,10 +85,10 @@ export function assertRefusedByField(body: GqlBody, field: string): void {
 }
 
 export const SEARCH = `query Search($siteKey: String!, $term: String!, $language: String!, $limit: Int, $offset: Int,
-        $deepSearch: Boolean) {
+        $deepSearch: Boolean, $filters: InputSearchAndReplaceSearchFiltersInput) {
     searchAndReplace {
         searchNodes(termToSearch: $term, siteKey: $siteKey, language: $language, limit: $limit, offset: $offset,
-                deepSearch: $deepSearch) {
+                deepSearch: $deepSearch, filters: $filters) {
             totalCount truncated
             nodes { uuid path matchingProperties { name label value replaceable notReplaceableReason } }
         }

@@ -2,7 +2,52 @@
 
 ## 1.1.1 (unreleased)
 
+### Interface
+
+- The app is listed in jContent's Additional accordion, with the other apps
+  (`/jcontent/<site>/<language>/apps/SearchAndReplaceAction`). The module no longer adds a Content
+  Tools accordion.
+- The search language starts on the language of jContent's language switcher, and follows the switcher
+  when the editor changes it; it started on the UI language. The editor can still pick another language
+  in the list.
+- The results table uses the Moonstone DataTable as jContent's tables and browse-content-types do. Each
+  column sorts from its header, and the table starts sorted by name. The Moonstone pagination sits under
+  the table. The module no longer restyles the table: rows keep Moonstone's height and the table no
+  minimum width.
+- A row shows its matches on one line, which scrolls on hover. A rich text shows as plain text, from a
+  little before the first match. The "Show all matches" button is gone.
+- The results table shows 100 rows per page by default instead of 25. The options 25, 50, 100 and 200
+  stay.
+- The filters sit in a bar above the results table, as in browse-content-types and site-history: Add
+  filter offers content type, created date, modified date and path, and each active filter is a chip
+  that changes or clears it. The Filters button and its panel are gone. The bar is a copy of the
+  Moonstone `CollectionBar`, which no Moonstone release has yet.
+- New path filter: the results keep the item at a path and the items below it, such as
+  `/sites/digitall/home/news`. A typed path or the jContent picker sets it.
+- The Replace button sits above the results table, at its right edge, next to the filter bar; it was in
+  the header of the screen. It still shows once a row is selected, and counts the selected items.
+
+### API
+
+- The server applies the filters. graphql-java-annotations built `SearchAndReplaceSearchFiltersInput`
+  through its no-argument constructor, so every filter reached `searchNodes` empty; the screen only
+  filtered the 200 rows it held. The input now has one constructor with a parameter per field.
+- The content type filter applies to each result, not to the query: an i18n match counts for the type of
+  its item. Before, a type filter on the query dropped every i18n match.
+- `SearchAndReplaceSearchFiltersInput` has `nodeTypes`, a list: a result of any of the types is kept.
+  `nodeType` stays.
+- `SearchAndReplaceSearchFiltersInput` has a `path`. The search returns the item at that path and its
+  descendants. A path outside the site, or with no item the user can read, is refused.
+
 ### Build
+
+- Requires jContent 3.8.1 and app-shell 4.0 (`jahia-depends`). The UI builds with Vite and
+  `@jahia/vite-federation-plugin` 0.2.1 instead of webpack; the libraries the app shell provides are
+  peer dependencies.
+- The UI is TypeScript (the build runs the type check), with one CSS module per component; PropTypes are
+  gone.
+- Moonstone 2.21.1.
+- `@floating-ui/react` and `clsx`, which the copied `CollectionBar` imports.
 
 - The repository moved to the Jahia organisation as `Jahia/search-and-replace-jcontent` (the pom's `scm`
   points there); the module id stays `search-and-replace`.
