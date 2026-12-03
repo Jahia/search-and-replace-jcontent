@@ -36,9 +36,16 @@
     align-items: center;
 }
 
+// A small basis keeps the button on the line of the field in a narrow card; the field grows to fill it
 .searchInput {
-    flex: 1 1 320px;
+    flex: 1 1 160px;
     min-width: 0;
+}
+
+// Match case sits next to the search field, on its line
+.matchCase {
+    flex: none;
+    margin: 0;
 }
 
 .searchLanguageDropdown {

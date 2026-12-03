@@ -38,6 +38,9 @@
   property the replacement never changes shows its reason, and its row cannot be selected. A match in
   the content of a page's area is a row of that content, not of the page. The Replace button counts the
   selected properties, and the replace dialog no longer asks which properties to change.
+- A Match case box sits next to the search field, off by default. Checked, the search finds the term in
+  its case only, a chip says so, and the preview and the replacement keep that case: "Acme" changes
+  "Acme Corp" and leaves "ACME CORP" as it is.
 
 ### API
 
@@ -59,6 +62,8 @@
   those of its content down to the next page; `label` is the property name. The values of a multiple
   property that match make one match. Hidden properties, such as `j:fullpath` and `j:nodename`, are no
   longer listed. The limit still counts items.
+- `searchNodes` takes `matchCase`, off by default: on, a value matches only when it holds the term in
+  its case. Accents and markup still fold.
 
 ### Build
 

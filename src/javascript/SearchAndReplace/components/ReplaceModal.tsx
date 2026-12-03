@@ -37,6 +37,8 @@ interface ReplaceModalProps {
     /** The selected rows: each names one property of one item */
     readonly selectedRows: ResultRow[];
     readonly searchTerm: string;
+    /** Match case of the search: the preview and the replacement keep it */
+    readonly matchCase: boolean;
     readonly onReplaceComplete: () => void;
 }
 
@@ -44,7 +46,7 @@ interface ReplaceModalProps {
  * Replace Modal Component
  * Replaces the term in the selected properties, after a preview, and reports the result per item
  */
-export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, selectedRows, searchTerm, onReplaceComplete}: ReplaceModalProps) => {
+export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, selectedRows, searchTerm, matchCase, onReplaceComplete}: ReplaceModalProps) => {
     const {t} = useTranslation('search-and-replace');
     const [replacementTerm, setReplacementTerm] = useState('');
     const [step, setStep] = useState<Step>('input');
@@ -83,8 +85,8 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
         termToReplace: searchTerm,
         replacementTerm,
         language: selectedLanguage,
-        searchMode: 'CASE_INSENSITIVE'
-    }), [siteKey, properties, searchTerm, replacementTerm, selectedLanguage]);
+        searchMode: matchCase ? 'EXACT_MATCH' : 'CASE_INSENSITIVE'
+    }), [siteKey, properties, searchTerm, replacementTerm, selectedLanguage, matchCase]);
 
     const handleExecuteReplace = useCallback(() => {
         setStep('progress');
@@ -108,7 +110,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
             return (
                 <div
                     /* eslint-disable-next-line react/no-danger */
-                    dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(sanitizeAndHighlightHtml(value, highlightTerm, styles.highlight), PREVIEW_HTML_CONFIG)}}
+                    dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(sanitizeAndHighlightHtml(value, highlightTerm, styles.highlight, matchCase), PREVIEW_HTML_CONFIG)}}
                     className={`${valueClassName} ${styles.modalPreviewHtml}`}
                 />
             );
@@ -116,10 +118,10 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
 
         return (
             <Typography variant="body" className={valueClassName}>
-                {renderHighlightedText(value, highlightTerm, styles.highlight, 'preview')}
+                {renderHighlightedText(value, highlightTerm, styles.highlight, 'preview', matchCase)}
             </Typography>
         );
-    }, []);
+    }, [matchCase]);
 
     // Complete and close
     const handleComplete = useCallback(() => {

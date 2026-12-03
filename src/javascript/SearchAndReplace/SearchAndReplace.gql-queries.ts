@@ -4,9 +4,9 @@ import gql from 'graphql-tag';
  * Query to search for nodes containing a specific term
  */
 export const SEARCH_NODES_QUERY = gql`
-    query SearchNodesQuery($termToSearch: String!, $siteKey: String!, $language: String!, $filters: InputSearchAndReplaceSearchFiltersInput, $limit: Int, $deepSearch: Boolean) {
+    query SearchNodesQuery($termToSearch: String!, $siteKey: String!, $language: String!, $filters: InputSearchAndReplaceSearchFiltersInput, $limit: Int, $deepSearch: Boolean, $matchCase: Boolean) {
         searchAndReplace {
-            searchNodes(termToSearch: $termToSearch, siteKey: $siteKey, language: $language, filters: $filters, limit: $limit, deepSearch: $deepSearch) {
+            searchNodes(termToSearch: $termToSearch, siteKey: $siteKey, language: $language, filters: $filters, limit: $limit, deepSearch: $deepSearch, matchCase: $matchCase) {
                 totalCount
                 truncated
                 nodes {

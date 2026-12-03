@@ -46,6 +46,9 @@
 - Search stays accent- and markup-insensitive while replace is not: such matches are shown read-only
   rather than replaced with a guess.
 - The full scan of a site runs only on request (`deepSearch`).
+- 2026-12-03: Match case (Jahia/search-and-replace-jcontent#16) is a `matchCase` flag of `searchNodes`,
+  not a `searchMode`: the search still folds accents and markup and has no regular expression. The UI
+  maps it to `EXACT_MATCH` for the preview and the replacement, so a row shown is a row replaced.
 - 2026-12-03: the server applies every filter (Jahia/search-and-replace-jcontent#13); the UI no longer
   filters the rows it holds. The path filter bounds the query itself, so a narrow path also narrows the
   200 rows.
