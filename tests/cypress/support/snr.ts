@@ -85,32 +85,39 @@ export function assertRefusedByField(body: GqlBody, field: string): void {
 }
 
 export const SEARCH = `query Search($siteKey: String!, $term: String!, $language: String!, $limit: Int, $offset: Int,
-        $deepSearch: Boolean) {
+        $deepSearch: Boolean, $filters: InputSearchAndReplaceSearchFiltersInput) {
     searchAndReplace {
         searchNodes(termToSearch: $term, siteKey: $siteKey, language: $language, limit: $limit, offset: $offset,
-                deepSearch: $deepSearch) {
+                deepSearch: $deepSearch, filters: $filters) {
             totalCount truncated
             nodes { uuid path matchingProperties { name label value replaceable notReplaceableReason } }
         }
     }
 }`;
 
-export const REPLACE = `mutation Replace($siteKey: String!, $uuids: [String!]!, $term: String!, $replacement: String!,
-        $language: String!, $properties: [String!], $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE) {
+export type PropertyRef = {nodeUuid: string; name: string};
+
+/** The properties `names` of the item `nodeUuid`, as previewReplace and replaceInNodes take them. */
+export function props(nodeUuid: string, ...names: string[]): PropertyRef[] {
+    return names.map(name => ({nodeUuid, name}));
+}
+
+export const REPLACE = `mutation Replace($siteKey: String!, $properties: [InputSearchAndReplacePropertyRef!]!, $term: String!,
+        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE) {
     searchAndReplace {
-        replaceInNodes(siteKey: $siteKey, nodeUuids: $uuids, termToReplace: $term, replacementTerm: $replacement,
-                language: $language, propertiesToReplace: $properties, searchMode: $mode) {
+        replaceInNodes(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
+                language: $language, searchMode: $mode) {
             successfulNodes unchangedNodes failedNodes totalPropertiesUpdated errors { nodeUuid nodePath message }
         }
     }
 }`;
 
-export const PREVIEW = `query Preview($siteKey: String!, $uuids: [String!]!, $term: String!, $replacement: String!,
-        $language: String!) {
+export const PREVIEW = `query Preview($siteKey: String!, $properties: [InputSearchAndReplacePropertyRef!]!, $term: String!,
+        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE) {
     searchAndReplace {
-        previewReplace(siteKey: $siteKey, nodeUuids: $uuids, termToReplace: $term, replacementTerm: $replacement,
-                language: $language) {
-            nodeUuid nodePath error propertyPreviews { label currentValue newValue }
+        previewReplace(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
+                language: $language, searchMode: $mode) {
+            nodeUuid nodePath error propertyPreviews { name currentValue newValue }
         }
     }
 }`;
