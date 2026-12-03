@@ -18,10 +18,11 @@
   little before the first match. The "Show all matches" button is gone.
 - The results table shows 100 rows per page by default instead of 25. The options 25, 50, 100 and 200
   stay.
-- The filters sit in a bar above the results table, as in browse-content-types and site-history: Add
-  filter offers content type, created date, modified date and path, and each active filter is a chip
-  that changes or clears it. The Filters button and its panel are gone. The bar is a copy of the
-  Moonstone `CollectionBar`, which no Moonstone release has yet.
+- The filters sit in a bar above the results table, as in browse-content-types and site-history.
+  Content type and path are always in the bar, as empty chips until the editor picks a value, and Add
+  filter offers created date and modified date. A chip changes or clears its filter. The Filters button
+  and its panel are gone. The bar is a copy of the Moonstone `CollectionBar`, which no Moonstone release
+  has yet.
 - New path filter: the results keep the item at a path and the items below it, such as
   `/sites/digitall/home/news`. A typed path or the jContent picker sets it.
 - The Replace button sits above the results table, at its right edge, next to the filter bar; it was in
