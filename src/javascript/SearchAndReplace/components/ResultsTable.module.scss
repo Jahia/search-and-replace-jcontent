@@ -25,13 +25,7 @@
     }
 }
 
-// The matches of a row on one line; the cell scrolls on hover
-.matches {
-    display: inline-flex;
-    gap: $spacing-unit * 2;
-    align-items: center;
-}
-
+// The reason and the text of a match the replacement never changes, on one line; the cell scrolls on hover
 .match {
     display: inline-flex;
     gap: $spacing-unit;
@@ -42,7 +36,7 @@
     @include highlight;
 }
 
-// Matches the replacement never changes: muted, after the others
+// A match the replacement never changes: muted
 .readOnly {
     color: var(--color-gray_dark, #6b6b6b);
 

@@ -1,4 +1,4 @@
-import {useState, useCallback, useEffect, useMemo} from 'react';
+import {useState, useCallback, useMemo} from 'react';
 import type {ChangeEvent, ReactNode} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useLazyQuery, useMutation} from '@apollo/client';
@@ -6,7 +6,6 @@ import {
     Button,
     Input,
     Typography,
-    CheckboxItem,
     Chip,
     Loader,
     Modal,
@@ -15,7 +14,8 @@ import {
     ModalHeader
 } from '@jahia/moonstone';
 import {PREVIEW_REPLACE_QUERY, REPLACE_IN_NODES_MUTATION} from '../SearchAndReplace.gql-queries.ts';
-import type {MatchingProperty, NodePreview, PreviewReplaceData, ReplaceInNodesData, ReplaceResult, SearchNode} from '../SearchAndReplace.types.ts';
+import type {NodePreview, PreviewReplaceData, ReplaceInNodesData, ReplaceResult, ResultRow} from '../SearchAndReplace.types.ts';
+import {toPropertyRefs} from '../utils/rows.utils.ts';
 import styles from './ReplaceModal.module.scss';
 import DOMPurify from 'dompurify';
 import {PREVIEW_HTML_CONFIG, isHtmlContent, renderHighlightedText, sanitizeAndHighlightHtml} from '../utils/highlight.utils.tsx';
@@ -34,21 +34,19 @@ interface ReplaceModalProps {
     readonly onClose: () => void;
     readonly siteKey: string;
     readonly selectedLanguage: string;
-    readonly selectedNodes: string[];
-    readonly selectedNodeData?: SearchNode[];
+    /** The selected rows: each names one property of one item */
+    readonly selectedRows: ResultRow[];
     readonly searchTerm: string;
     readonly onReplaceComplete: () => void;
 }
 
 /**
  * Replace Modal Component
- * Handles the replacement operation with preview and progress
+ * Replaces the term in the selected properties, after a preview, and reports the result per item
  */
-export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, selectedNodes, selectedNodeData, searchTerm, onReplaceComplete}: ReplaceModalProps) => {
+export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, selectedRows, searchTerm, onReplaceComplete}: ReplaceModalProps) => {
     const {t} = useTranslation('search-and-replace');
     const [replacementTerm, setReplacementTerm] = useState('');
-    const [selectedProperties, setSelectedProperties] = useState<Set<string>>(new Set());
-    const [selectAllProps, setSelectAllProps] = useState(true);
     const [step, setStep] = useState<Step>('input');
     const [replaceResult, setReplaceResult] = useState<ReplaceResult | null>(null);
 
@@ -67,7 +65,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
             console.error('Replace error:', error);
             setReplaceResult({
                 successfulNodes: [],
-                failedNodes: selectedNodes,
+                failedNodes: Array.from(new Set(selectedRows.map(row => row.uuid))),
                 totalPropertiesUpdated: 0,
                 errors: [{message: error.message}]
             });
@@ -75,105 +73,33 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
         }
     });
 
-    // The selected rows, as the search returned them
-    const nodesData = useMemo(() => (selectedNodeData || []).filter(node => node && node.uuid), [selectedNodeData]);
+    const properties = useMemo(() => toPropertyRefs(selectedRows), [selectedRows]);
     const previews = previewResult?.searchAndReplace?.previewReplace || [];
     const hasChanges = previews.some(preview => (preview.propertyPreviews || []).length > 0);
 
-    // Collect all unique properties
-    const allProperties = useMemo(() => {
-        const propsMap = new Map<string, string>();
-        nodesData.forEach(node => {
-            (node.matchingProperties || []).filter((prop): prop is MatchingProperty => Boolean(prop && prop.name)).forEach(prop => {
-                if (prop.replaceable) {
-                    if (!propsMap.has(prop.name)) {
-                        propsMap.set(prop.name, prop.label || prop.name);
-                    }
-                }
-            });
-        });
-        return Array.from(propsMap.entries()).map(([name, label]) => ({name, label}));
-    }, [nodesData]);
+    const variables = useMemo(() => ({
+        siteKey,
+        properties,
+        termToReplace: searchTerm,
+        replacementTerm,
+        language: selectedLanguage,
+        searchMode: 'CASE_INSENSITIVE'
+    }), [siteKey, properties, searchTerm, replacementTerm, selectedLanguage]);
 
-    // Matches the replacement never changes, listed apart and never selectable
-    const readOnlyMatches = useMemo(() => nodesData.flatMap(node => (node.matchingProperties || [])
-        .filter((prop): prop is MatchingProperty => Boolean(prop && prop.name && !prop.replaceable))
-        .map(prop => ({
-            key: `${node.uuid}-${prop.label}`,
-            node: node.displayName || node.name,
-            label: prop.label || prop.name,
-            reason: prop.notReplaceableReason === 'DIFFERENT_SPELLING' ?
-                'label.reasonDifferentSpelling' :
-                'label.reasonNotATextField'
-        }))), [nodesData]);
-
-    // Initialize selected properties
-    useEffect(() => {
-        if (selectAllProps) {
-            setSelectedProperties(new Set(allProperties.map(property => property.name)));
-        }
-    }, [allProperties, selectAllProps]);
-
-    // Handle property selection
-    const handlePropertyToggle = useCallback((propName: string, checked: boolean) => {
-        setSelectedProperties(prev => {
-            const newSet = new Set(prev);
-            if (checked) {
-                newSet.add(propName);
-            } else {
-                newSet.delete(propName);
-                setSelectAllProps(false);
-            }
-
-            return newSet;
-        });
-    }, []);
-
-    // Handle select all properties
-    const handleSelectAllProps = useCallback((checked: boolean) => {
-        setSelectAllProps(checked);
-        if (checked) {
-            setSelectedProperties(new Set(allProperties.map(property => property.name)));
-        } else {
-            setSelectedProperties(new Set());
-        }
-    }, [allProperties]);
-
-    // Execute replace
     const handleExecuteReplace = useCallback(() => {
         setStep('progress');
-        replaceInNodes({
-            variables: {
-                siteKey,
-                nodeUuids: selectedNodes,
-                termToReplace: searchTerm,
-                replacementTerm,
-                language: selectedLanguage,
-                propertiesToReplace: Array.from(selectedProperties),
-                searchMode: 'CASE_INSENSITIVE'
-            }
-        });
-    }, [siteKey, selectedNodes, searchTerm, replacementTerm, selectedLanguage, selectedProperties, replaceInNodes]);
+        replaceInNodes({variables});
+    }, [variables, replaceInNodes]);
 
     const handlePreview = useCallback(() => {
-        loadPreview({
-            variables: {
-                siteKey,
-                nodeUuids: selectedNodes,
-                termToReplace: searchTerm,
-                replacementTerm,
-                language: selectedLanguage,
-                propertiesToReplace: Array.from(selectedProperties),
-                searchMode: 'CASE_INSENSITIVE'
-            }
-        });
+        loadPreview({variables});
         setStep('preview');
-    }, [loadPreview, siteKey, selectedNodes, searchTerm, replacementTerm, selectedLanguage, selectedProperties]);
+    }, [loadPreview, variables]);
 
     const nodeLabel = useCallback((preview: NodePreview) => {
-        const node = nodesData.find(item => item.uuid === preview.nodeUuid);
-        return node?.displayName || node?.name || preview.nodePath || preview.nodeUuid;
-    }, [nodesData]);
+        const row = selectedRows.find(item => item.uuid === preview.nodeUuid);
+        return row?.displayName || row?.name || preview.nodePath || preview.nodeUuid;
+    }, [selectedRows]);
 
     const renderPreviewValue = useCallback((value: string | null | undefined, highlightTerm: string, valueClassName: string) => {
         if (isHtmlContent(value)) {
@@ -212,7 +138,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                             <DialogContentText>
                                 <Typography variant="body">
                                     {t('label.replaceDescription', {
-                                        count: selectedNodes.length,
+                                        count: selectedRows.length,
                                         term: searchTerm
                                     })}
                                 </Typography>
@@ -240,50 +166,6 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                                 />
                             </div>
 
-                            <div className={styles.modalPropertiesSelection}>
-                                <div className={styles.modalPropertiesHeader}>
-                                    <Typography variant="subheading" weight="bold">
-                                        {t('label.selectPropertiesToReplace')}
-                                    </Typography>
-                                    <CheckboxItem
-                                        id="replace-all-properties"
-                                        value="__all__"
-                                        label={t('label.selectAll')}
-                                        checked={selectAllProps}
-                                        onChange={(_event: unknown, _value: unknown, checked: boolean) => handleSelectAllProps(checked)}
-                                    />
-                                </div>
-                                <div className={styles.modalPropertiesList}>
-                                    {allProperties.map(property => (
-                                        <CheckboxItem
-                                            key={property.name}
-                                            id={`replace-property-${property.name}`}
-                                            value={property.name}
-                                            label={property.label}
-                                            checked={selectedProperties.has(property.name)}
-                                            isDisabled={selectAllProps}
-                                            onChange={(_event: unknown, value: string, checked: boolean) => handlePropertyToggle(value, checked)}
-                                        />
-                                    ))}
-                                </div>
-                            </div>
-                            {readOnlyMatches.length > 0 && (
-                                <div className={styles.modalReadOnly} role="group" aria-labelledby="snr-not-updated-heading">
-                                    <Typography variant="subheading" weight="bold" id="snr-not-updated-heading">
-                                        {t('label.notUpdatedHeading', {count: readOnlyMatches.length})}
-                                    </Typography>
-                                    <Typography variant="caption">{t('label.notUpdatedDescription')}</Typography>
-                                    <ul className={styles.modalReadOnlyList}>
-                                        {readOnlyMatches.map(item => (
-                                            <li key={item.key}>
-                                                <Typography variant="caption">
-                                                    <strong>{item.label}</strong>{' - '}{item.node}{' - '}<em>{t(item.reason)}</em>
-                                                </Typography>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            )}
                         </DialogContent>
                         <DialogActions>
                             <Button
@@ -294,7 +176,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                             <Button
                                 label={t('label.preview')}
                                 color="accent"
-                                isDisabled={!replacementTerm.trim() || selectedProperties.size === 0}
+                                isDisabled={!replacementTerm.trim() || properties.length === 0}
                                 onClick={handlePreview}
                             />
                         </DialogActions>

@@ -2,6 +2,7 @@ package org.jahia.modules.searchandreplace.graphql;
 
 import org.apache.commons.lang.StringUtils;
 import org.jahia.modules.graphql.provider.dxm.BaseGqlClientException;
+import org.jahia.modules.searchandreplace.graphql.model.GqlPropertyRefInput;
 import org.jahia.modules.searchandreplace.graphql.model.GqlSearchFiltersInput;
 import org.jahia.modules.searchandreplace.graphql.model.GqlSearchMode;
 import org.jahia.modules.searchandreplace.service.TextReplacer;
@@ -10,7 +11,11 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -45,6 +50,7 @@ final class InputValidation {
     static final int DEFAULT_LIMIT = 200;
     static final int MAX_LIMIT = 1000;
     static final int MAX_NODES_PER_REPLACE = 200;
+    static final int MAX_PROPERTIES_PER_REPLACE = 2000;
 
     static int resolveLimit(Integer limit) {
         if (limit == null || limit <= 0) {
@@ -180,6 +186,38 @@ final class InputValidation {
         }
 
         return sanitized.isEmpty() ? null : sanitized;
+    }
+
+    /**
+     * Groups the properties of a preview or a replacement by content item, in the order of the list,
+     * each name once. Refuses a missing identifier, an invalid name, more than
+     * {@value #MAX_NODES_PER_REPLACE} items or more than {@value #MAX_PROPERTIES_PER_REPLACE} properties.
+     *
+     * @return the property names of each item, by item identifier
+     */
+    static Map<String, Set<String>> groupProperties(List<GqlPropertyRefInput> properties) {
+        Map<String, Set<String>> byNode = new LinkedHashMap<>();
+        if (properties == null) {
+            return byNode;
+        }
+        if (properties.size() > MAX_PROPERTIES_PER_REPLACE) {
+            throw invalid("At most " + MAX_PROPERTIES_PER_REPLACE + " properties per call");
+        }
+        for (GqlPropertyRefInput property : properties) {
+            String nodeUuid = property == null ? null : StringUtils.trimToNull(property.getNodeUuid());
+            String name = property == null ? null : StringUtils.trimToNull(property.getName());
+            if (nodeUuid == null) {
+                throw invalid("Each property needs the nodeUuid of its item");
+            }
+            if (name == null || !PROPERTY_NAME_PATTERN.matcher(name).matches()) {
+                throw invalid("Invalid property name");
+            }
+            byNode.computeIfAbsent(nodeUuid, uuid -> new LinkedHashSet<>()).add(name);
+        }
+        if (byNode.size() > MAX_NODES_PER_REPLACE) {
+            throw invalid("At most " + MAX_NODES_PER_REPLACE + " nodes per call");
+        }
+        return byNode;
     }
 
     static TextReplacer.Mode toMode(GqlSearchMode searchMode, String term) {
