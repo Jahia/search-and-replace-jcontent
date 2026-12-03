@@ -39,7 +39,9 @@ describe('Search and replace - jContent app', () => {
                 {name: 'accent', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Le Café du coin'}]},
                 {name: 'hostile', primaryNodeType: 'jnt:bigText', properties: [{name: 'text', language: 'en', value: HOSTILE_HTML}]},
                 {name: 'sort-zebra', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Zebra wombat'}]},
-                {name: 'sort-aardvark', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Aardvark wombat'}]}
+                {name: 'sort-aardvark', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Aardvark wombat'}]},
+                {name: 'case-title', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Quasar lights'}]},
+                {name: 'case-lower', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a quasar far away'}]}
             ]
         });
         createTestUser(admin, `/sites/${siteKey}`, ['site-administrator']);
@@ -98,6 +100,25 @@ describe('Search and replace - jContent app', () => {
         readProperty(pagePath, 'jcr:description', 'en').its('value').should('eq', 'All about Initech');
         readProperty(pagePath, 'jcr:title', 'en').its('value').should('eq', 'Globex page');
         readProperty(childPath, 'jcr:title', 'en').its('value').should('eq', 'Child about Globex');
+    });
+
+    it('finds and replaces the term in its case only once Match case is checked', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('Quasar{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('label', 'Match case').find('input[type=checkbox]').should('not.be.checked').check({force: true});
+        cy.contains('[class*=chips]', 'Match case').should('be.visible');
+        cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Quasar lights');
+        cy.get('table tbody tr').first().find('input[type=checkbox]').check({force: true});
+        cy.contains('button', 'Replace in 1 property').click();
+        cy.get('input[placeholder="Enter replacement text..."]').type('Pulsar');
+        cy.contains('button', 'Preview').click();
+        cy.contains('[role=dialog]', 'Pulsar lights').should('be.visible');
+        cy.contains('button', 'Execute Replace').click();
+        cy.contains('Replace completed successfully!').should('be.visible');
+        readProperty(`/sites/${siteKey}/contents/snr/case-title`, 'text', 'en').its('value').should('eq', 'Pulsar lights');
+        readProperty(`/sites/${siteKey}/contents/snr/case-lower`, 'text', 'en').its('value').should('eq', 'a quasar far away');
     });
 
     it('uses the full width of the panel', () => {

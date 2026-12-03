@@ -72,6 +72,7 @@
     "errors": "Erreurs",
     "noPermission": "Vous n'avez pas la permission d'utiliser Rechercher et remplacer sur ce site. Demandez la permission \"searchAndReplace\" à un administrateur du site.",
     "deepSearch": "Trouver aussi des parties de mots (plus lent : lit tous les contenus du site quand l'index ne trouve rien)",
+    "matchCase": "Respecter la casse",
     "previewNothing": "Rien ne changera : le terme n'apparaît qu'à des endroits qui ne sont pas remplacés (propriétés en lecture seule, autres accents ou mots coupés par la mise en forme).",
     "unchanged": "Inchangés",
     "replaceNothing": "Rien n'a été remplacé",

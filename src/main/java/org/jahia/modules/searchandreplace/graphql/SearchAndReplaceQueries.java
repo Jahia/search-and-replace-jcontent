@@ -55,7 +55,8 @@ public class SearchAndReplaceQueries {
     @GraphQLDescription("Search for nodes containing a specific term, through the full-text index. "
             + "Returns at most `limit` rows (default 200, maximum 1000) after skipping `offset` rows; `truncated` "
             + "tells that more rows exist. `deepSearch` also scans every node of the site when the index finds "
-            + "nothing (finds parts of words, slow on large sites). Requires the searchAndReplace permission on the site.")
+            + "nothing (finds parts of words, slow on large sites). `matchCase` keeps only the matches in the case of the term "
+            + "(default false: any case). Requires the searchAndReplace permission on the site.")
     public GqlSearchNodesResult searchNodes(
             @GraphQLName("termToSearch") @GraphQLNonNull String termToSearch,
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
@@ -63,7 +64,8 @@ public class SearchAndReplaceQueries {
             @GraphQLName("filters") GqlSearchFiltersInput filters,
             @GraphQLName("limit") Integer limit,
             @GraphQLName("offset") Integer offset,
-            @GraphQLName("deepSearch") Boolean deepSearch
+            @GraphQLName("deepSearch") Boolean deepSearch,
+            @GraphQLName("matchCase") Boolean matchCase
     ) throws RepositoryException {
         String normalizedSearchTerm = InputValidation.normalizeSearchTerm(termToSearch);
         String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
@@ -71,6 +73,7 @@ public class SearchAndReplaceQueries {
         GqlSearchFiltersInput safeFilters = InputValidation.sanitizeFilters(filters);
         int maxResults = InputValidation.resolveLimit(limit);
         int skip = offset != null && offset > 0 ? offset : 0;
+        TextReplacer.Mode mode = Boolean.TRUE.equals(matchCase) ? TextReplacer.Mode.EXACT_MATCH : TextReplacer.Mode.CASE_INSENSITIVE;
 
         JCRSessionWrapper session = SiteAccess.openEditSession(normalizedLanguage);
         SiteAccess.requirePermission(session, validatedSiteKey);
@@ -99,7 +102,7 @@ public class SearchAndReplaceQueries {
         List<GqlSearchResultNode> resultNodes = new ArrayList<>();
         Set<String> processedNodeIds = new HashSet<>();
         int[] counters = {0, 0, skip};
-        boolean truncated = collectResults(session, queryResult.getNodes(), normalizedSearchTerm, safeFilters,
+        boolean truncated = collectResults(session, queryResult.getNodes(), normalizedSearchTerm, mode, safeFilters,
                 normalizedLanguage, maxResults, resultNodes, processedNodeIds, counters);
 
         // The scan reads every node of the site: only on request, and only when the index found nothing.
@@ -113,7 +116,7 @@ public class SearchAndReplaceQueries {
                 logger.error("Fallback scan query failed for siteKey={} term='{}': {}", validatedSiteKey, normalizedSearchTerm, e.getMessage(), e);
                 throw e;
             }
-            truncated = collectResults(session, fallbackResult.getNodes(), normalizedSearchTerm, safeFilters,
+            truncated = collectResults(session, fallbackResult.getNodes(), normalizedSearchTerm, mode, safeFilters,
                     normalizedLanguage, maxResults, resultNodes, processedNodeIds, counters) || truncated;
         }
 
@@ -224,7 +227,7 @@ public class SearchAndReplaceQueries {
      * {@code counters[0]} counts returned rows, {@code counters[1]} scanned candidates,
      * {@code counters[2]} rows still to skip for the offset.
      */
-    private boolean collectResults(JCRSessionWrapper session, NodeIterator nodes, String searchTerm,
+    private boolean collectResults(JCRSessionWrapper session, NodeIterator nodes, String searchTerm, TextReplacer.Mode mode,
                                    GqlSearchFiltersInput filters, String language, int maxResults,
                                    List<GqlSearchResultNode> resultNodes, Set<String> processedNodeIds,
                                    int[] counters) throws RepositoryException {
@@ -237,7 +240,7 @@ public class SearchAndReplaceQueries {
                 continue;
             }
 
-            GqlSearchResultNode resultNode = createSearchResultNode(searchableNode, searchTerm, filters, language);
+            GqlSearchResultNode resultNode = createSearchResultNode(searchableNode, searchTerm, mode, filters, language);
             if (resultNode != null) {
                 processedNodeIds.add(searchableNode.getIdentifier());
                 if (counters[2] > 0) {
@@ -311,7 +314,7 @@ public class SearchAndReplaceQueries {
         return "\"" + escapedRaw + "\"";
     }
 
-    private GqlSearchResultNode createSearchResultNode(JCRNodeWrapper node, String searchTerm,
+    private GqlSearchResultNode createSearchResultNode(JCRNodeWrapper node, String searchTerm, TextReplacer.Mode mode,
                                                        GqlSearchFiltersInput filters, String language) {
         try {
             if (node.getName() != null && node.getName().startsWith("j:translation_")) {
@@ -343,9 +346,9 @@ public class SearchAndReplaceQueries {
             List<String> propertyFilter = filters != null ? filters.getProperties() : null;
             Map<String, GqlPropertyMatch> matches = new LinkedHashMap<>();
             if (translationNode != null) {
-                collectMatchingProperties(translationNode, node, searchTerm, propertyFilter, matches);
+                collectMatchingProperties(translationNode, node, searchTerm, mode, propertyFilter, matches);
             }
-            collectMatchingProperties(node, node, searchTerm, propertyFilter, matches);
+            collectMatchingProperties(node, node, searchTerm, mode, propertyFilter, matches);
             List<GqlPropertyMatch> matchingProperties = new ArrayList<>(matches.values());
             if (matchingProperties.isEmpty()) {
                 return null;
@@ -363,12 +366,14 @@ public class SearchAndReplaceQueries {
      * Adds, once per property name, the string properties of {@code sourceNode} that contain the term.
      * A match is replaceable when the property is a text field of {@code ownerNode} ({@link TextFields});
      * for a translation node, the owner is the translated node. The values of a multiple property that
-     * contain the term make one match, joined with a line break. A hidden property, such as
+     * contain the term make one match, joined with a line break. With {@code EXACT_MATCH}, only the case of
+     * the term matches; accents and markup are ignored in both modes. A hidden property, such as
      * {@code j:fullpath}, is left out: an editor never sees it, and it would add a row to every item.
      */
     private void collectMatchingProperties(JCRNodeWrapper sourceNode,
                                            JCRNodeWrapper ownerNode,
                                            String searchTerm,
+                                           TextReplacer.Mode mode,
                                            List<String> propertyFilter,
                                            Map<String, GqlPropertyMatch> matches) {
         try {
@@ -387,14 +392,14 @@ public class SearchAndReplaceQueries {
                 List<String> matchingValues = new ArrayList<>();
                 for (Value value : property.isMultiple() ? property.getValues() : new Value[]{property.getValue()}) {
                     String raw = value != null ? value.getString() : null;
-                    if (containsIgnoreCase(raw, searchTerm)) {
+                    if (contains(raw, searchTerm, mode)) {
                         matchingValues.add(raw);
                     }
                 }
                 if (!matchingValues.isEmpty()) {
                     String raw = String.join("\n", matchingValues);
                     TextFields.Kind kind = TextFields.kindOf(ownerNode, propName);
-                    matches.put(propName, new GqlPropertyMatch(propName, raw, propName, notReplaceableReason(raw, searchTerm, kind)));
+                    matches.put(propName, new GqlPropertyMatch(propName, raw, propName, notReplaceableReason(raw, searchTerm, mode, kind)));
                 }
             }
         } catch (RepositoryException e) {
@@ -418,34 +423,36 @@ public class SearchAndReplaceQueries {
     }
 
     /**
-     * Tells why the replacement the UI runs (case-insensitive, text only) would not change the value,
-     * or {@code null} when it would. Search also finds a term written with other accents or split by
+     * Tells why the replacement the UI runs (in the case mode of the search, text only) would not change
+     * the value, or {@code null} when it would. Search also finds a term written with other accents or split by
      * markup ("Caf&eacute;", "Ac&lt;em&gt;me"); such a match is shown but is not replaceable.
      */
-    private GqlNotReplaceableReason notReplaceableReason(String value, String searchTerm, TextFields.Kind kind) {
+    private GqlNotReplaceableReason notReplaceableReason(String value, String searchTerm, TextReplacer.Mode mode, TextFields.Kind kind) {
         if (kind == null) {
             return GqlNotReplaceableReason.NOT_A_TEXT_FIELD;
         }
-        if (value == null || value.equals(TextReplacer.replace(value, searchTerm, "\u0000", TextReplacer.Mode.CASE_INSENSITIVE, kind))) {
+        if (value == null || value.equals(TextReplacer.replace(value, searchTerm, "\u0000", mode, kind))) {
             return GqlNotReplaceableReason.DIFFERENT_SPELLING;
         }
         return null;
     }
 
-    private boolean containsIgnoreCase(String value, String searchTerm) {
+    /** Whether the value contains the term, with other accents or markup too; in any case unless {@code EXACT_MATCH}. */
+    private boolean contains(String value, String searchTerm, TextReplacer.Mode mode) {
         if (value == null || searchTerm == null) {
             return false;
         }
 
-        String valueLower = value.toLowerCase(Locale.ROOT);
-        String normalizedValue = normalizeTextForSearch(valueLower);
-        String termLower = searchTerm.toLowerCase(Locale.ROOT);
-        String normalizedTerm = normalizeTextForSearch(termLower);
+        boolean ignoreCase = mode != TextReplacer.Mode.EXACT_MATCH;
+        String valueCased = ignoreCase ? value.toLowerCase(Locale.ROOT) : value;
+        String normalizedValue = normalizeTextForSearch(valueCased);
+        String termCased = ignoreCase ? searchTerm.toLowerCase(Locale.ROOT) : searchTerm;
+        String normalizedTerm = normalizeTextForSearch(termCased);
 
-        if (valueLower.contains(termLower)) {
+        if (valueCased.contains(termCased)) {
             return true;
         }
-        if (stripDiacritics(valueLower).contains(stripDiacritics(termLower))) {
+        if (stripDiacritics(valueCased).contains(stripDiacritics(termCased))) {
             return true;
         }
         if (normalizedValue.contains(normalizedTerm)) {

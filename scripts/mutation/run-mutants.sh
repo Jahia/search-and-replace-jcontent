@@ -77,6 +77,8 @@ run_mutant path-filter-dot-segments "$JAVA/graphql/InputValidation.java" search-
   's/if \(segment\.isEmpty\(\) \|\| "\."\.equals\(segment\) \|\| "\.\."\.equals\(segment\)\)/if (false)/'
 run_mutant every-text-match-replaceable "$JAVA/graphql/SearchAndReplaceQueries.java" search-and-batch.spec.ts \
   's/return GqlNotReplaceableReason\.DIFFERENT_SPELLING;/return null;/'
+run_mutant match-case-ignored "$JAVA/graphql/SearchAndReplaceQueries.java" search-and-batch.spec.ts \
+  's/boolean ignoreCase = mode != TextReplacer\.Mode\.EXACT_MATCH;/boolean ignoreCase = true;/'
 
 echo "Restoring the original module"
 deploy

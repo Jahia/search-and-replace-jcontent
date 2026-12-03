@@ -33,7 +33,8 @@ It provides:
   descendants.
 - Language: selected in UI, mapped to translation node `j:translation_<language>`.
 - Matching:
-  - Case-insensitive matching.
+  - Case-insensitive matching, unless `matchCase` is set (the "Match case" box next to the search
+    field, off by default): then "Acme" finds "Acme Corp" but not "ACME CORP".
   - Accent/diacritics tolerant matching.
   - HTML-aware text normalization (richtext content is searchable).
 - Property types scanned:
@@ -64,7 +65,9 @@ It provides:
   selected.
 
 ### Replace
-- Supports `EXACT_MATCH`, `CASE_INSENSITIVE`, and `REGEX`.
+- Supports `EXACT_MATCH`, `CASE_INSENSITIVE`, and `REGEX`. The UI sends `EXACT_MATCH` when Match case
+  is checked and `CASE_INSENSITIVE` otherwise, so the preview and the replacement keep the case of the
+  search.
 - **Selected properties only:** the caller names each property with its item (`properties`, pairs of
   `nodeUuid` and `name`), as the search lists them. Nothing else of the item changes, and nothing below
   it: not the content of a page's areas, not a sub-page. Example: a news with "Jahia" in its title and
@@ -155,7 +158,7 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
 `nodeTypeProperties`.
 
 ### Query operations
-- `searchNodes(termToSearch, siteKey, language, filters, limit, offset, deepSearch)`
+- `searchNodes(termToSearch, siteKey, language, filters, limit, offset, deepSearch, matchCase)`
 - `nodeTypes(siteKey)`
 - `nodeTypeProperties(nodeType)`
 - `previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`:

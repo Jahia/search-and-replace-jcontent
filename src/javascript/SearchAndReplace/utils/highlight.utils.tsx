@@ -57,11 +57,15 @@ export const PREVIEW_HTML_CONFIG = {
 /** Sanitizes HTML with the allowlist above; call it on what reaches dangerouslySetInnerHTML. */
 export const sanitizePreviewHtml = (html: string | null | undefined) => DOMPurify.sanitize(html || '', PREVIEW_HTML_CONFIG);
 
+// Folds the case of a text unless the search kept it
+const fold = (value: string, matchCase: boolean) => (matchCase ? value : value.toLowerCase());
+
 /**
  * Sanitizes rich text with the allowlist, then wraps each occurrence of the term in its text nodes
- * in a mark element. The caller sanitizes the result again where it renders it.
+ * in a mark element, ignoring case unless matchCase is set. The caller sanitizes the result again
+ * where it renders it.
  */
-export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, term: string | null | undefined, highlightClassName: string) => {
+export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, term: string | null | undefined, highlightClassName: string, matchCase = false) => {
     if (!rawHtml || typeof window === 'undefined') {
         return '';
     }
@@ -74,7 +78,7 @@ export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, ter
         return doc.body.innerHTML;
     }
 
-    const searchTermLower = normalizedTerm.toLowerCase();
+    const foldedTerm = fold(normalizedTerm, matchCase);
     const textNodes: Text[] = [];
     const walker = doc.createTreeWalker(doc.body, window.NodeFilter.SHOW_TEXT);
 
@@ -86,14 +90,14 @@ export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, ter
 
     textNodes.forEach(textNode => {
         const textContent = textNode.nodeValue || '';
-        const lowerText = textContent.toLowerCase();
-        if (!lowerText.includes(searchTermLower)) {
+        const foldedText = fold(textContent, matchCase);
+        if (!foldedText.includes(foldedTerm)) {
             return;
         }
 
         const fragment = doc.createDocumentFragment();
         let cursor = 0;
-        let matchIndex = lowerText.indexOf(searchTermLower, cursor);
+        let matchIndex = foldedText.indexOf(foldedTerm, cursor);
 
         while (matchIndex !== -1) {
             if (matchIndex > cursor) {
@@ -107,7 +111,7 @@ export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, ter
             fragment.appendChild(markElement);
 
             cursor = matchIndex + normalizedTerm.length;
-            matchIndex = lowerText.indexOf(searchTermLower, cursor);
+            matchIndex = foldedText.indexOf(foldedTerm, cursor);
         }
 
         if (cursor < textContent.length) {
@@ -145,28 +149,28 @@ const EXCERPT_LENGTH = 160;
  * The part of a text a one-line cell shows: from a little before the first match of the term, cut
  * at EXCERPT_LENGTH. Example: "…the editor of the Jahia site" for "Jahia" in a long text.
  */
-export const excerptAround = (text: string, term: string | null | undefined) => {
+export const excerptAround = (text: string, term: string | null | undefined, matchCase = false) => {
     const value = text.replace(/\s+/g, ' ').trim();
-    const index = term ? value.toLowerCase().indexOf(term.trim().toLowerCase()) : -1;
+    const index = term ? fold(value, matchCase).indexOf(fold(term.trim(), matchCase)) : -1;
     const start = index > EXCERPT_LEAD ? index - EXCERPT_LEAD : 0;
     const end = start + EXCERPT_LENGTH;
 
     return `${start > 0 ? '…' : ''}${value.slice(start, end)}${end < value.length ? '…' : ''}`;
 };
 
-export const renderHighlightedText = (text: string | null | undefined, term: string | null | undefined, highlightClassName: string, keyPrefix = 'highlight') => {
+export const renderHighlightedText = (text: string | null | undefined, term: string | null | undefined, highlightClassName: string, keyPrefix = 'highlight', matchCase = false) => {
     if (!text || !term) {
         return text;
     }
 
-    const regex = new RegExp(`(${escapeRegExp(term)})`, 'gi');
+    const regex = new RegExp(`(${escapeRegExp(term)})`, matchCase ? 'g' : 'gi');
     const parts = text.split(regex);
 
     return (
         <span>
             {/* eslint-disable react/no-array-index-key */}
             {parts.map((part, index) =>
-                part.toLowerCase() === term.toLowerCase() ?
+                fold(part, matchCase) === fold(term, matchCase) ?
                     <mark key={`${keyPrefix}-${index}`} className={highlightClassName}>{part}</mark> :
                     <span key={`text-${keyPrefix}-${index}`}>{part}</span>
             )}

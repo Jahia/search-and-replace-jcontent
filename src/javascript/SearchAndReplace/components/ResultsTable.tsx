@@ -37,16 +37,17 @@ const buildParentLink = (parentContainerPath: string | null | undefined, siteKey
 interface MatchValueProps {
     readonly value?: string | null;
     readonly searchTerm: string;
+    readonly matchCase: boolean;
     readonly keyPrefix: string;
 }
 
 /** A matching value on one line, as text, from a little before the first match. */
-const MatchValue = ({value, searchTerm, keyPrefix}: MatchValueProps) => {
+const MatchValue = ({value, searchTerm, matchCase, keyPrefix}: MatchValueProps) => {
     const text = isHtmlContent(value) ? htmlToText(value) : (value || '');
 
     return (
         <Typography variant="caption" component="span">
-            {renderHighlightedText(excerptAround(text, searchTerm), searchTerm, styles.highlight, keyPrefix)}
+            {renderHighlightedText(excerptAround(text, searchTerm, matchCase), searchTerm, styles.highlight, keyPrefix, matchCase)}
         </Typography>
     );
 };
@@ -62,19 +63,20 @@ const reasonKey = (row: ResultRow) => (row.notReplaceableReason === 'DIFFERENT_S
 interface MatchCellProps {
     readonly row: ResultRow;
     readonly searchTerm: string;
+    readonly matchCase: boolean;
 }
 
-const MatchCell = ({row, searchTerm}: MatchCellProps) => {
+const MatchCell = ({row, searchTerm, matchCase}: MatchCellProps) => {
     const {t} = useTranslation('search-and-replace');
 
     if (row.replaceable) {
-        return <MatchValue value={row.value} searchTerm={searchTerm} keyPrefix={row.id}/>;
+        return <MatchValue value={row.value} searchTerm={searchTerm} matchCase={matchCase} keyPrefix={row.id}/>;
     }
 
     return (
         <span className={`${styles.match} ${styles.readOnly}`}>
             <Typography isItalic variant="caption" component="span">{t(reasonKey(row))}</Typography>
-            <MatchValue value={row.value} searchTerm={searchTerm} keyPrefix={row.id}/>
+            <MatchValue value={row.value} searchTerm={searchTerm} matchCase={matchCase} keyPrefix={row.id}/>
         </span>
     );
 };
@@ -87,13 +89,15 @@ const MatchCell = ({row, searchTerm}: MatchCellProps) => {
 interface ResultsTableProps {
     readonly rows: ResultRow[];
     readonly searchTerm: string;
+    /** Whether the search kept the case of the term: the highlight follows it */
+    readonly matchCase: boolean;
     readonly selectedLanguage?: string;
     readonly siteKey?: string;
     readonly selectedRows: string[];
     readonly onSelectionChange: (selection: string[]) => void;
 }
 
-export const ResultsTable = ({rows, searchTerm, selectedLanguage, siteKey, selectedRows, onSelectionChange}: ResultsTableProps) => {
+export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, siteKey, selectedRows, onSelectionChange}: ResultsTableProps) => {
     const {t} = useTranslation('search-and-replace');
     const [sortBy, setSortBy] = useState<ResultSortKey>('displayName');
     const [sortDirection, setSortDirection] = useState<SortDirection>('ascending');
@@ -192,9 +196,9 @@ export const ResultsTable = ({rows, searchTerm, selectedLanguage, siteKey, selec
             label: t('label.match'),
             width: width(0.28),
             isScrollable: true,
-            render: ({data}) => <MatchCell row={data} searchTerm={searchTerm}/>
+            render: ({data}) => <MatchCell row={data} searchTerm={searchTerm} matchCase={matchCase}/>
         }
-    ], [t, siteKey, selectedLanguage, searchTerm, formatDate]);
+    ], [t, siteKey, selectedLanguage, searchTerm, matchCase, formatDate]);
 
     // The Moonstone Pagination under the table, apart from it, as in jContent and browse-content-types
     return (

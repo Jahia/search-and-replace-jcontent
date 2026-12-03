@@ -49,6 +49,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     const [replaceModalOpen, setReplaceModalOpen] = useState(false);
     const [selectedLanguage, setSelectedLanguage] = useState(editedLanguage || uiLanguage.split('-')[0]);
     const [deepSearch, setDeepSearch] = useState(false);
+    const [matchCase, setMatchCase] = useState(false);
 
     const {data: siteLanguagesData} = useQuery<SiteLanguagesData>(GET_SITE_LANGUAGES_QUERY, {
         variables: {
@@ -124,7 +125,8 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
             language: selectedLanguage,
             filters: Object.keys(filters).length > 0 ? filters : null,
             limit: SEARCH_RESULT_LIMIT,
-            deepSearch
+            deepSearch,
+            matchCase
         },
         skip: !currentSearchTerm || currentSearchTerm.trim() === '',
         fetchPolicy: 'network-only'
@@ -237,6 +239,17 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                             onKeyPress={handleKeyPress}
                             onClear={handleClear}
                         />
+                        <CheckboxItem
+                            id="search-and-replace-match-case"
+                            className={styles.matchCase}
+                            value="matchCase"
+                            label={t('label.matchCase')}
+                            checked={matchCase}
+                            onChange={(_event: unknown, _value: unknown, checked: boolean) => {
+                                setMatchCase(checked);
+                                setSelectedRows([]);
+                            }}
+                        />
                         <Dropdown
                             className={styles.searchLanguageDropdown}
                             aria-label={t('label.language')}
@@ -273,6 +286,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                         <div className={styles.chips}>
                             <Chip label={t('label.searchingFor', {term: currentSearchTerm})}/>
                             <Chip label={t('label.searchLanguage', {language: getLanguageLabel(selectedLanguage)})}/>
+                            {matchCase && <Chip label={t('label.matchCase')}/>}
                         </div>
                     )}
                 </section>
@@ -349,6 +363,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 selectedLanguage={selectedLanguage}
                                 siteKey={siteKey}
                                 searchTerm={currentSearchTerm}
+                                matchCase={matchCase}
                                 selectedRows={selectedRows}
                                 onSelectionChange={setSelectedRows}
                             />
@@ -363,6 +378,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                         siteKey={siteKey}
                         selectedRows={resultRows.filter(row => selectedRows.includes(row.id))}
                         searchTerm={currentSearchTerm}
+                        matchCase={matchCase}
                         onClose={() => setReplaceModalOpen(false)}
                         onReplaceComplete={handleReplaceComplete}
                     />

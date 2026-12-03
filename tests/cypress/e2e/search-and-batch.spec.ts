@@ -17,9 +17,9 @@ import {
 
 /**
  * What a search costs and what a batch replacement promises: bounded result pages, a deep scan only
- * on request, matches that replace would not change shown as such, one save per item (a failing item
- * leaves nothing behind and does not stop the others), a regular expression time limit, and a cap on
- * the batch size.
+ * on request, the case of the term kept on request, matches that replace would not change shown as
+ * such, one save per item (a failing item leaves nothing behind and does not stop the others), a
+ * regular expression time limit, and a cap on the batch size.
  */
 describe('Search and replace - search bounds and batches', () => {
     const siteKey = 'snr-batch';
@@ -43,6 +43,9 @@ describe('Search and replace - search bounds and batches', () => {
                 text('accent', 'Le Café du coin'),
                 text('partial', 'Megazorblaxian'),
                 text('quick', 'xaab'),
+                text('case-exact', 'Acme Corp'),
+                text('case-upper', 'ACME CORP'),
+                text('case-both', 'Acme and ACME'),
                 text('nomatch', 'nothing here')
             ]
         });
@@ -85,6 +88,24 @@ describe('Search and replace - search bounds and batches', () => {
         gqlOk(admin, SEARCH, {siteKey, term: 'zorblax', language: 'en', deepSearch: true})
             .its('searchAndReplace.searchNodes.nodes')
             .should(nodes => expect(nodes.map((n: {path: string}) => n.path)).to.deep.eq([`${folder}/partial`]));
+    });
+
+    it('keeps the case of the term when matchCase is asked: in the search, the preview and the replacement', () => {
+        const pathsOf = (matchCase?: boolean) => gqlOk(admin, SEARCH, {siteKey, term: 'Acme', language: 'en', matchCase})
+            .its('searchAndReplace.searchNodes.nodes')
+            .then((nodes: Array<{path: string}>) => nodes.map(node => node.path).sort());
+        const anyCase = [`${folder}/case-both`, `${folder}/case-exact`, `${folder}/case-upper`];
+        pathsOf().should('deep.eq', anyCase);
+        pathsOf(false).should('deep.eq', anyCase);
+        pathsOf(true).should('deep.eq', [`${folder}/case-both`, `${folder}/case-exact`]);
+        uuidOf(`${folder}/case-both`).then(uuid => {
+            const variables = {siteKey, properties: props(uuid, 'text'), term: 'Acme', replacement: 'Initech', language: 'en', mode: 'EXACT_MATCH'};
+            gqlOk(admin, PREVIEW, variables)
+                .its('searchAndReplace.previewReplace.0.propertyPreviews.0.newValue').should('eq', 'Initech and ACME');
+            gqlOk(admin, REPLACE, variables)
+                .its('searchAndReplace.replaceInNodes.successfulNodes').should('deep.eq', [uuid]);
+        });
+        readProperty(`${folder}/case-both`, 'text', 'en').its('value').should('eq', 'Initech and ACME');
     });
 
     it('applies the content type and date filters on the server, to i18n matches too', () => {
