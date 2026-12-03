@@ -7,6 +7,9 @@
 - The app is listed in jContent's Additional accordion, with the other apps
   (`/jcontent/<site>/<language>/apps/SearchAndReplaceAction`). The module no longer adds a Content
   Tools accordion.
+- The search language starts on the language of jContent's language switcher, and follows the switcher
+  when the editor changes it; it started on the UI language. The editor can still pick another language
+  in the list.
 
 ### Build
 

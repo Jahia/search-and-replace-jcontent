@@ -79,7 +79,8 @@ It provides:
 
 ### UI
 - Listed in jContent's Additional accordion, with the other apps.
-- Language dropdown based on site active languages.
+- Language dropdown based on site active languages. It starts on the language of jContent's language
+  switcher, and follows the switcher when it changes.
 - Content-type dropdown based on editorial types and current result set.
 - Date filters (start/end for created and modified).
 - Result table with:

@@ -25,6 +25,8 @@ const SEARCH_RESULT_LIMIT = 200;
 
 interface SearchAndReplaceProps {
     readonly siteKey: string;
+    /** The language jContent edits; the search starts on it and follows it */
+    readonly editedLanguage?: string;
 }
 
 /**
@@ -32,7 +34,7 @@ interface SearchAndReplaceProps {
  * Provides a modern UI for searching and replacing text in JCR nodes
  */
 // eslint-disable-next-line complexity
-export const SearchAndReplace = ({siteKey}: SearchAndReplaceProps) => {
+export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProps) => {
     const {t, i18n} = useTranslation('search-and-replace');
     const uiLanguage = i18n?.language || 'en';
 
@@ -43,7 +45,7 @@ export const SearchAndReplace = ({siteKey}: SearchAndReplaceProps) => {
     const [showFilters, setShowFilters] = useState(false);
     const [selectedNodes, setSelectedNodes] = useState<string[]>([]);
     const [replaceModalOpen, setReplaceModalOpen] = useState(false);
-    const [selectedLanguage, setSelectedLanguage] = useState((i18n?.language || 'en').split('-')[0]);
+    const [selectedLanguage, setSelectedLanguage] = useState(editedLanguage || uiLanguage.split('-')[0]);
     const [deepSearch, setDeepSearch] = useState(false);
 
     const sanitizeFiltersPayload = useCallback((rawFilters: SearchFiltersValue | null | undefined): SearchFiltersValue => {
@@ -123,6 +125,14 @@ export const SearchAndReplace = ({siteKey}: SearchAndReplaceProps) => {
             value: language
         }));
     }, [languageOptions, getLanguageLabel]);
+
+    // The switcher wins each time it changes; in between, the editor may pick another language
+    useEffect(() => {
+        if (editedLanguage) {
+            setSelectedLanguage(editedLanguage);
+            setSelectedNodes([]);
+        }
+    }, [editedLanguage]);
 
     useEffect(() => {
         if (siteLanguages.length === 0) {

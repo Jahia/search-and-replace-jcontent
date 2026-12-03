@@ -1,4 +1,4 @@
-import {deleteUser} from '@jahia/cypress';
+import {Dropdown, deleteUser, getComponentByAttr} from '@jahia/cypress';
 import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, readProperty} from '../support/snr';
 
 /**
@@ -59,6 +59,19 @@ describe('Search and replace - jContent app', () => {
             .should('be.visible')
             .and('contain.text', 'Search & Replace');
         cy.get('section.moonstone-accordionItem header[aria-controls="contentToolsAccordion"]').should('not.exist');
+    });
+
+    it('starts the search language on the language of the switcher, and follows the switcher', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/fr/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible');
+        cy.get('[aria-label="Content language"]').should('contain.text', '(fr)');
+        getComponentByAttr(Dropdown, 'data-cm-role', 'language-switcher').select('English');
+        cy.get('[aria-label="Content language"]').should('contain.text', '(en)');
+        // The editor can still search another language than the switcher's
+        getComponentByAttr(Dropdown, 'aria-label', 'Content language').select('French (fr)');
+        cy.get('[aria-label="Content language"]').should('contain.text', '(fr)');
+        getComponentByAttr(Dropdown, 'data-cm-role', 'language-switcher').should('contain.text', 'en');
     });
 
     it('searches, previews on the server and replaces, without touching sub-pages', () => {
