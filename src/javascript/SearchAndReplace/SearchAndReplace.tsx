@@ -1,4 +1,5 @@
-import React, {useState, useCallback, useMemo, useEffect} from 'react';
+import {useState, useCallback, useMemo, useEffect} from 'react';
+import type {ChangeEvent, KeyboardEvent} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useQuery} from '@apollo/client';
 import {
@@ -12,41 +13,47 @@ import {
     CheckboxItem,
     Loader
 } from '@jahia/moonstone';
-import PropTypes from 'prop-types';
-import {GET_SITE_LANGUAGES_QUERY, SEARCH_NODES_QUERY} from './SearchAndReplace.gql-queries';
-import {SearchFilters} from './components/SearchFilters';
-import {ResultsTable} from './components/ResultsTable';
-import {ReplaceModal} from './components/ReplaceModal';
-import styles from './SearchAndReplace.scss';
+import {GET_SITE_LANGUAGES_QUERY, SEARCH_NODES_QUERY} from './SearchAndReplace.gql-queries.ts';
+import type {SearchFiltersValue, SearchNode, SearchNodesData, SiteLanguagesData} from './SearchAndReplace.types.ts';
+import {SearchFilters} from './components/SearchFilters.tsx';
+import {ResultsTable} from './components/ResultsTable.tsx';
+import {ReplaceModal} from './components/ReplaceModal.tsx';
+import styles from './SearchAndReplace.module.scss';
 
 // Rows asked from the server per search; the server caps the batch of a replacement at the same size.
 const SEARCH_RESULT_LIMIT = 200;
+
+interface SearchAndReplaceProps {
+    readonly siteKey: string;
+    /** The language jContent edits; the search starts on it and follows it */
+    readonly editedLanguage?: string;
+}
 
 /**
  * Main Search and Replace Component
  * Provides a modern UI for searching and replacing text in JCR nodes
  */
 // eslint-disable-next-line complexity
-export const SearchAndReplace = ({siteKey}) => {
+export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProps) => {
     const {t, i18n} = useTranslation('search-and-replace');
     const uiLanguage = i18n?.language || 'en';
 
     // State management
     const [searchTerm, setSearchTerm] = useState('');
     const [currentSearchTerm, setCurrentSearchTerm] = useState('');
-    const [filters, setFilters] = useState({});
+    const [filters, setFilters] = useState<SearchFiltersValue>({});
     const [showFilters, setShowFilters] = useState(false);
-    const [selectedNodes, setSelectedNodes] = useState([]);
+    const [selectedNodes, setSelectedNodes] = useState<string[]>([]);
     const [replaceModalOpen, setReplaceModalOpen] = useState(false);
-    const [selectedLanguage, setSelectedLanguage] = useState((i18n?.language || 'en').split('-')[0]);
+    const [selectedLanguage, setSelectedLanguage] = useState(editedLanguage || uiLanguage.split('-')[0]);
     const [deepSearch, setDeepSearch] = useState(false);
 
-    const sanitizeFiltersPayload = useCallback(rawFilters => {
+    const sanitizeFiltersPayload = useCallback((rawFilters: SearchFiltersValue | null | undefined): SearchFiltersValue => {
         if (!rawFilters || typeof rawFilters !== 'object') {
             return {};
         }
 
-        return Object.entries(rawFilters).reduce((acc, [key, value]) => {
+        return Object.entries(rawFilters).reduce<Record<string, unknown>>((acc, [key, value]) => {
             if (value === null || value === undefined) {
                 return acc;
             }
@@ -66,12 +73,12 @@ export const SearchAndReplace = ({siteKey}) => {
 
             acc[key] = normalizedValue;
             return acc;
-        }, {});
+        }, {}) as SearchFiltersValue;
     }, []);
 
     const normalizedFilters = useMemo(() => sanitizeFiltersPayload(filters), [filters, sanitizeFiltersPayload]);
 
-    const {data: siteLanguagesData} = useQuery(GET_SITE_LANGUAGES_QUERY, {
+    const {data: siteLanguagesData} = useQuery<SiteLanguagesData>(GET_SITE_LANGUAGES_QUERY, {
         variables: {
             workspace: 'EDIT',
             scope: `/sites/${siteKey}`
@@ -83,7 +90,7 @@ export const SearchAndReplace = ({siteKey}) => {
     const siteLanguages = useMemo(() => {
         return siteLanguagesData?.jcr?.nodeByPath?.languages?.values || [];
     }, [siteLanguagesData]);
-    const languageOptions = siteLanguages.length > 0 ? siteLanguages : [selectedLanguage];
+    const languageOptions = useMemo(() => (siteLanguages.length > 0 ? siteLanguages : [selectedLanguage]), [siteLanguages, selectedLanguage]);
     const languageDisplayNames = useMemo(() => {
         if (typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') {
             return null;
@@ -91,11 +98,11 @@ export const SearchAndReplace = ({siteKey}) => {
 
         try {
             return new Intl.DisplayNames([uiLanguage], {type: 'language'});
-        } catch (_) {
+        } catch {
             return null;
         }
     }, [uiLanguage]);
-    const getLanguageLabel = useCallback(language => {
+    const getLanguageLabel = useCallback((language: string) => {
         if (!language) {
             return '';
         }
@@ -119,6 +126,14 @@ export const SearchAndReplace = ({siteKey}) => {
         }));
     }, [languageOptions, getLanguageLabel]);
 
+    // The switcher wins each time it changes; in between, the editor may pick another language
+    useEffect(() => {
+        if (editedLanguage) {
+            setSelectedLanguage(editedLanguage);
+            setSelectedNodes([]);
+        }
+    }, [editedLanguage]);
+
     useEffect(() => {
         if (siteLanguages.length === 0) {
             return;
@@ -130,7 +145,7 @@ export const SearchAndReplace = ({siteKey}) => {
     }, [siteLanguages, selectedLanguage]);
 
     // GraphQL query for search
-    const {data, loading, error, refetch} = useQuery(SEARCH_NODES_QUERY, {
+    const {data, loading, error, refetch} = useQuery<SearchNodesData>(SEARCH_NODES_QUERY, {
         variables: {
             termToSearch: currentSearchTerm,
             siteKey,
@@ -152,14 +167,14 @@ export const SearchAndReplace = ({siteKey}) => {
     }, [searchTerm]);
 
     // Enter key handler
-    const handleKeyPress = useCallback(event => {
+    const handleKeyPress = useCallback((event: KeyboardEvent<HTMLInputElement>) => {
         if (event.key === 'Enter') {
             handleSearch();
         }
     }, [handleSearch]);
 
     // Filter change handler
-    const handleFiltersChange = useCallback(newFilters => {
+    const handleFiltersChange = useCallback((newFilters: SearchFiltersValue) => {
         setFilters(sanitizeFiltersPayload(newFilters));
         setSelectedNodes([]);
     }, [sanitizeFiltersPayload]);
@@ -187,10 +202,10 @@ export const SearchAndReplace = ({siteKey}) => {
     }, [refetch]);
 
     const searchResults = data?.searchAndReplace?.searchNodes || null;
-    const rawNodes = Array.isArray(searchResults?.nodes) ? searchResults.nodes : [];
+    const rawNodes = useMemo(() => (Array.isArray(searchResults?.nodes) ? searchResults.nodes : []), [searchResults]);
     const selectedContentType = normalizedFilters.nodeType;
     const filteredNodes = useMemo(() => {
-        const parseBoundary = (dateValue, endOfDay = false) => {
+        const parseBoundary = (dateValue: string | undefined, endOfDay = false) => {
             if (!dateValue || typeof dateValue !== 'string') {
                 return null;
             }
@@ -203,8 +218,8 @@ export const SearchAndReplace = ({siteKey}) => {
             let isoDate = normalizedDate;
             const slashDateMatch = normalizedDate.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
             const dashDateMatch = normalizedDate.match(/^(\d{2})-(\d{2})-(\d{4})$/);
-            if (slashDateMatch || dashDateMatch) {
-                const dateMatch = slashDateMatch || dashDateMatch;
+            const dateMatch = slashDateMatch || dashDateMatch;
+            if (dateMatch) {
                 isoDate = `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`;
             }
 
@@ -212,7 +227,7 @@ export const SearchAndReplace = ({siteKey}) => {
             return Number.isNaN(parsedDate.getTime()) ? null : parsedDate;
         };
 
-        const matchesDateRange = (nodeDateValue, startDate, endDate) => {
+        const matchesDateRange = (nodeDateValue: string | null | undefined, startDate: Date | null, endDate: Date | null) => {
             if (!startDate && !endDate) {
                 return true;
             }
@@ -238,7 +253,7 @@ export const SearchAndReplace = ({siteKey}) => {
         const modifiedAfterDate = parseBoundary(normalizedFilters.modifiedAfter, false);
         const modifiedBeforeDate = parseBoundary(normalizedFilters.modifiedBefore, true);
 
-        return rawNodes.filter(node => {
+        return rawNodes.filter((node): node is SearchNode => {
             if (!node) {
                 return false;
             }
@@ -256,7 +271,7 @@ export const SearchAndReplace = ({siteKey}) => {
     }, [rawNodes, selectedContentType, normalizedFilters]);
     const hasResults = filteredNodes.length > 0;
     const availableNodeTypes = useMemo(() => {
-        const types = new Set();
+        const types = new Set<string>();
         rawNodes.forEach(node => {
             if (node?.nodeType) {
                 types.add(node.nodeType);
@@ -320,7 +335,7 @@ export const SearchAndReplace = ({siteKey}) => {
                             placeholder={t('label.searchPlaceholder')}
                             value={searchTerm}
                             size="big"
-                            onChange={e => setSearchTerm(e.target.value)}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
                             onKeyPress={handleKeyPress}
                         />
                         <Dropdown
@@ -350,7 +365,7 @@ export const SearchAndReplace = ({siteKey}) => {
                         value="deepSearch"
                         label={t('label.deepSearch')}
                         checked={deepSearch}
-                        onChange={(event, value, checked) => {
+                        onChange={(_event: unknown, _value: unknown, checked: boolean) => {
                             setDeepSearch(checked);
                             setSelectedNodes([]);
                         }}
@@ -448,10 +463,6 @@ export const SearchAndReplace = ({siteKey}) => {
             </div>
         </LayoutContent>
     );
-};
-
-SearchAndReplace.propTypes = {
-    siteKey: PropTypes.string.isRequired
 };
 
 export default SearchAndReplace;

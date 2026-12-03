@@ -1,4 +1,5 @@
-import React, {useState, useCallback, useEffect, useMemo} from 'react';
+import {useState, useCallback, useEffect, useMemo} from 'react';
+import type {ChangeEvent} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useQuery} from '@apollo/client';
 import {
@@ -8,20 +9,28 @@ import {
     Dropdown
 } from '@jahia/moonstone';
 import {Close} from '@jahia/moonstone';
-import PropTypes from 'prop-types';
-import {GET_SITE_NODE_TYPES_QUERY} from '../SearchAndReplace.gql-queries';
-import styles from '../SearchAndReplace.scss';
+import {GET_SITE_NODE_TYPES_QUERY} from '../SearchAndReplace.gql-queries.ts';
+import type {SearchFiltersValue, SiteNodeTypesData} from '../SearchAndReplace.types.ts';
+import styles from './SearchFilters.module.scss';
+
+interface SearchFiltersProps {
+    readonly availableNodeTypes?: string[];
+    readonly filters: SearchFiltersValue;
+    readonly onFiltersChange: (filters: SearchFiltersValue) => void;
+    readonly selectedLanguage?: string;
+    readonly siteKey?: string;
+}
 
 /**
  * Search Filters Component
  * Provides advanced filtering options for search results
  */
-export const SearchFilters = ({availableNodeTypes, filters, onFiltersChange, selectedLanguage, siteKey}) => {
+export const SearchFilters = ({availableNodeTypes, filters, onFiltersChange, selectedLanguage, siteKey}: SearchFiltersProps) => {
     const {t, i18n} = useTranslation('search-and-replace');
-    const [localFilters, setLocalFilters] = useState(filters);
+    const [localFilters, setLocalFilters] = useState<SearchFiltersValue>(filters);
     const currentLanguage = (i18n?.language || 'en').split('-')[0];
 
-    const {data: nodeTypesData, loading: nodeTypesLoading} = useQuery(GET_SITE_NODE_TYPES_QUERY, {
+    const {data: nodeTypesData, loading: nodeTypesLoading} = useQuery<SiteNodeTypesData>(GET_SITE_NODE_TYPES_QUERY, {
         variables: {
             siteKey,
             language: selectedLanguage || currentLanguage
@@ -37,7 +46,7 @@ export const SearchFilters = ({availableNodeTypes, filters, onFiltersChange, sel
     const nodeTypeOptions = useMemo(() => {
         const rawNodes = nodeTypesData?.jcr?.nodeTypes?.nodes || [];
         let options = rawNodes
-            .filter(nodeType => nodeType && nodeType.name)
+            .filter((nodeType): nodeType is {name: string; displayName?: string | null} => Boolean(nodeType && nodeType.name))
             .map(nodeType => ({
                 value: nodeType.name,
                 label: nodeType.displayName || nodeType.name
@@ -67,7 +76,7 @@ export const SearchFilters = ({availableNodeTypes, filters, onFiltersChange, sel
     }, [nodeTypeOptions, nodeTypesLoading, t]);
 
     // Handle filter change
-    const handleFilterChange = useCallback((key, value) => {
+    const handleFilterChange = useCallback((key: keyof SearchFiltersValue, value: string) => {
         setLocalFilters(prev => ({
             ...prev,
             [key]: value
@@ -85,7 +94,7 @@ export const SearchFilters = ({availableNodeTypes, filters, onFiltersChange, sel
         onFiltersChange({});
     }, [onFiltersChange]);
 
-    const hasActiveFilters = Object.keys(localFilters).some(key => localFilters[key]);
+    const hasActiveFilters = Object.values(localFilters).some(Boolean);
 
     return (
         <div className={styles.searchFiltersPanel}>
@@ -132,7 +141,7 @@ export const SearchFilters = ({availableNodeTypes, filters, onFiltersChange, sel
                                 type="date"
                                 placeholder={t('label.from')}
                                 value={localFilters.createdAfter || ''}
-                                onChange={e => handleFilterChange('createdAfter', e.target.value)}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) => handleFilterChange('createdAfter', e.target.value)}
                             />
                         </div>
                         <div className={styles.dateField}>
@@ -141,7 +150,7 @@ export const SearchFilters = ({availableNodeTypes, filters, onFiltersChange, sel
                                 type="date"
                                 placeholder={t('label.to')}
                                 value={localFilters.createdBefore || ''}
-                                onChange={e => handleFilterChange('createdBefore', e.target.value)}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) => handleFilterChange('createdBefore', e.target.value)}
                             />
                         </div>
                     </div>
@@ -158,7 +167,7 @@ export const SearchFilters = ({availableNodeTypes, filters, onFiltersChange, sel
                                 type="date"
                                 placeholder={t('label.from')}
                                 value={localFilters.modifiedAfter || ''}
-                                onChange={e => handleFilterChange('modifiedAfter', e.target.value)}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) => handleFilterChange('modifiedAfter', e.target.value)}
                             />
                         </div>
                         <div className={styles.dateField}>
@@ -167,7 +176,7 @@ export const SearchFilters = ({availableNodeTypes, filters, onFiltersChange, sel
                                 type="date"
                                 placeholder={t('label.to')}
                                 value={localFilters.modifiedBefore || ''}
-                                onChange={e => handleFilterChange('modifiedBefore', e.target.value)}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) => handleFilterChange('modifiedBefore', e.target.value)}
                             />
                         </div>
                     </div>
@@ -183,14 +192,6 @@ export const SearchFilters = ({availableNodeTypes, filters, onFiltersChange, sel
             </div>
         </div>
     );
-};
-
-SearchFilters.propTypes = {
-    availableNodeTypes: PropTypes.array,
-    filters: PropTypes.object.isRequired,
-    onFiltersChange: PropTypes.func.isRequired,
-    selectedLanguage: PropTypes.string,
-    siteKey: PropTypes.string
 };
 
 export default SearchFilters;

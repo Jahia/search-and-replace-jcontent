@@ -1,4 +1,5 @@
-import React, {useState, useCallback, useEffect} from 'react';
+import {useState, useCallback, useEffect, useMemo} from 'react';
+import type {ChangeEvent, ReactNode} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useLazyQuery, useMutation} from '@apollo/client';
 import {
@@ -13,47 +14,51 @@ import {
     ModalFooter,
     ModalHeader
 } from '@jahia/moonstone';
-import PropTypes from 'prop-types';
-import {PREVIEW_REPLACE_QUERY, REPLACE_IN_NODES_MUTATION} from '../SearchAndReplace.gql-queries';
-import styles from '../SearchAndReplace.scss';
+import {PREVIEW_REPLACE_QUERY, REPLACE_IN_NODES_MUTATION} from '../SearchAndReplace.gql-queries.ts';
+import type {MatchingProperty, NodePreview, PreviewReplaceData, ReplaceInNodesData, ReplaceResult, SearchNode} from '../SearchAndReplace.types.ts';
+import styles from './ReplaceModal.module.scss';
 import DOMPurify from 'dompurify';
-import {PREVIEW_HTML_CONFIG, isHtmlContent, renderHighlightedText, sanitizeAndHighlightHtml} from '../utils/highlight.utils';
+import {PREVIEW_HTML_CONFIG, isHtmlContent, renderHighlightedText, sanitizeAndHighlightHtml} from '../utils/highlight.utils.tsx';
 
 // Body and footer of the Moonstone Modal; the modal itself gives the title, Escape, focus and the portal.
-const DialogContent = ({children}) => <ModalBody>{children}</ModalBody>;
-DialogContent.propTypes = {
-    children: PropTypes.node
-};
+const DialogContent = ({children}: {readonly children?: ReactNode}) => <ModalBody>{children}</ModalBody>;
 
-const DialogContentText = ({children}) => <div>{children}</div>;
-DialogContentText.propTypes = {
-    children: PropTypes.node
-};
+const DialogContentText = ({children}: {readonly children?: ReactNode}) => <div>{children}</div>;
 
-const DialogActions = ({children}) => <ModalFooter>{children}</ModalFooter>;
-DialogActions.propTypes = {
-    children: PropTypes.node
-};
+const DialogActions = ({children}: {readonly children?: ReactNode}) => <ModalFooter>{children}</ModalFooter>;
+
+type Step = 'input' | 'preview' | 'progress' | 'complete';
+
+interface ReplaceModalProps {
+    readonly isOpen: boolean;
+    readonly onClose: () => void;
+    readonly siteKey: string;
+    readonly selectedLanguage: string;
+    readonly selectedNodes: string[];
+    readonly selectedNodeData?: SearchNode[];
+    readonly searchTerm: string;
+    readonly onReplaceComplete: () => void;
+}
 
 /**
  * Replace Modal Component
  * Handles the replacement operation with preview and progress
  */
-export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, selectedNodes, selectedNodeData, searchTerm, onReplaceComplete}) => {
+export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, selectedNodes, selectedNodeData, searchTerm, onReplaceComplete}: ReplaceModalProps) => {
     const {t} = useTranslation('search-and-replace');
     const [replacementTerm, setReplacementTerm] = useState('');
-    const [selectedProperties, setSelectedProperties] = useState(new Set());
+    const [selectedProperties, setSelectedProperties] = useState<Set<string>>(new Set());
     const [selectAllProps, setSelectAllProps] = useState(true);
-    const [step, setStep] = useState('input'); // Input, preview, progress, complete
-    const [replaceResult, setReplaceResult] = useState(null);
+    const [step, setStep] = useState<Step>('input');
+    const [replaceResult, setReplaceResult] = useState<ReplaceResult | null>(null);
 
     // The server computes the preview with the same rules as the replacement
-    const [loadPreview, {data: previewResult, loading: previewLoading, error: previewError}] = useLazyQuery(PREVIEW_REPLACE_QUERY, {
+    const [loadPreview, {data: previewResult, loading: previewLoading, error: previewError}] = useLazyQuery<PreviewReplaceData>(PREVIEW_REPLACE_QUERY, {
         fetchPolicy: 'network-only'
     });
 
     // Replace mutation
-    const [replaceInNodes] = useMutation(REPLACE_IN_NODES_MUTATION, {
+    const [replaceInNodes] = useMutation<ReplaceInNodesData>(REPLACE_IN_NODES_MUTATION, {
         onCompleted: data => {
             setReplaceResult(data.searchAndReplace.replaceInNodes);
             setStep('complete');
@@ -71,15 +76,15 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
     });
 
     // The selected rows, as the search returned them
-    const nodesData = React.useMemo(() => (selectedNodeData || []).filter(node => node && node.uuid), [selectedNodeData]);
+    const nodesData = useMemo(() => (selectedNodeData || []).filter(node => node && node.uuid), [selectedNodeData]);
     const previews = previewResult?.searchAndReplace?.previewReplace || [];
     const hasChanges = previews.some(preview => (preview.propertyPreviews || []).length > 0);
 
     // Collect all unique properties
-    const allProperties = React.useMemo(() => {
-        const propsMap = new Map();
+    const allProperties = useMemo(() => {
+        const propsMap = new Map<string, string>();
         nodesData.forEach(node => {
-            (node.matchingProperties || []).filter(prop => prop && prop.name).forEach(prop => {
+            (node.matchingProperties || []).filter((prop): prop is MatchingProperty => Boolean(prop && prop.name)).forEach(prop => {
                 if (prop.replaceable) {
                     if (!propsMap.has(prop.name)) {
                         propsMap.set(prop.name, prop.label || prop.name);
@@ -91,8 +96,8 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
     }, [nodesData]);
 
     // Matches the replacement never changes, listed apart and never selectable
-    const readOnlyMatches = React.useMemo(() => nodesData.flatMap(node => (node.matchingProperties || [])
-        .filter(prop => prop && prop.name && !prop.replaceable)
+    const readOnlyMatches = useMemo(() => nodesData.flatMap(node => (node.matchingProperties || [])
+        .filter((prop): prop is MatchingProperty => Boolean(prop && prop.name && !prop.replaceable))
         .map(prop => ({
             key: `${node.uuid}-${prop.label}`,
             node: node.displayName || node.name,
@@ -110,7 +115,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
     }, [allProperties, selectAllProps]);
 
     // Handle property selection
-    const handlePropertyToggle = useCallback((propName, checked) => {
+    const handlePropertyToggle = useCallback((propName: string, checked: boolean) => {
         setSelectedProperties(prev => {
             const newSet = new Set(prev);
             if (checked) {
@@ -125,7 +130,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
     }, []);
 
     // Handle select all properties
-    const handleSelectAllProps = useCallback(checked => {
+    const handleSelectAllProps = useCallback((checked: boolean) => {
         setSelectAllProps(checked);
         if (checked) {
             setSelectedProperties(new Set(allProperties.map(property => property.name)));
@@ -165,12 +170,12 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
         setStep('preview');
     }, [loadPreview, siteKey, selectedNodes, searchTerm, replacementTerm, selectedLanguage, selectedProperties]);
 
-    const nodeLabel = useCallback(preview => {
+    const nodeLabel = useCallback((preview: NodePreview) => {
         const node = nodesData.find(item => item.uuid === preview.nodeUuid);
         return node?.displayName || node?.name || preview.nodePath || preview.nodeUuid;
     }, [nodesData]);
 
-    const renderPreviewValue = useCallback((value, highlightTerm, valueClassName) => {
+    const renderPreviewValue = useCallback((value: string | null | undefined, highlightTerm: string, valueClassName: string) => {
         if (isHtmlContent(value)) {
             // Rich text from the repository, sanitized with an allowlist before it is rendered:
             // nosemgrep: jahia-react-dangerouslysetinnerhtml-unsanitized - value passes DOMPurify.sanitize with PREVIEW_HTML_CONFIG (formatting tags only, no attribute but class)
@@ -231,7 +236,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                                     value={replacementTerm}
                                     placeholder={t('label.enterReplacementTerm')}
                                     className={styles.modalReplaceInput}
-                                    onChange={e => setReplacementTerm(e.target.value)}
+                                    onChange={(e: ChangeEvent<HTMLInputElement>) => setReplacementTerm(e.target.value)}
                                 />
                             </div>
 
@@ -245,7 +250,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                                         value="__all__"
                                         label={t('label.selectAll')}
                                         checked={selectAllProps}
-                                        onChange={(event, value, checked) => handleSelectAllProps(checked)}
+                                        onChange={(_event: unknown, _value: unknown, checked: boolean) => handleSelectAllProps(checked)}
                                     />
                                 </div>
                                 <div className={styles.modalPropertiesList}>
@@ -257,7 +262,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                                             label={property.label}
                                             checked={selectedProperties.has(property.name)}
                                             isDisabled={selectAllProps}
-                                            onChange={(event, value, checked) => handlePropertyToggle(value, checked)}
+                                            onChange={(_event: unknown, value: string, checked: boolean) => handlePropertyToggle(value, checked)}
                                         />
                                     ))}
                                 </div>
@@ -331,11 +336,11 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                                                     </Typography>
                                                     <div className={styles.modalPreviewValues}>
                                                         <div className={styles.modalPreviewValueItem}>
-                                                            <Chip label={t('label.before')} size="small"/>
+                                                            <Chip label={t('label.before')}/>
                                                             {renderPreviewValue(prop.currentValue, searchTerm, styles.modalOldValue)}
                                                         </div>
                                                         <div className={styles.modalPreviewValueItem}>
-                                                            <Chip label={t('label.after')} size="small" color="accent"/>
+                                                            <Chip label={t('label.after')} color="accent"/>
                                                             {renderPreviewValue(prop.newValue, replacementTerm || searchTerm, styles.modalNewValue)}
                                                         </div>
                                                     </div>
@@ -363,17 +368,15 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
 
             case 'progress':
                 return (
-                    <>
-                        <DialogContent>
-                            <div className={styles.modalProgressSection}>
-                                <Loader size="big"/>
-                                <Typography variant="body">
-                                    {t('label.replacingInProgress')}
-                                </Typography>
-                                <Loader size="small" className={styles.modalProgressBar}/>
-                            </div>
-                        </DialogContent>
-                    </>
+                    <DialogContent>
+                        <div className={styles.modalProgressSection}>
+                            <Loader size="big"/>
+                            <Typography variant="body">
+                                {t('label.replacingInProgress')}
+                            </Typography>
+                            <Loader size="small" className={styles.modalProgressBar}/>
+                        </div>
+                    </DialogContent>
                 );
 
             case 'complete': {
@@ -383,7 +386,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                 const errors = replaceResult?.errors || [];
                 const hasErrors = failedNodes.length > 0;
                 const allSuccess = !hasErrors && successfulNodes.length > 0;
-                let headline = {label: t('label.replaceNothing'), color: 'default'};
+                let headline: {label: string; color: 'default' | 'success' | 'warning' | 'danger'} = {label: t('label.replaceNothing'), color: 'default'};
                 if (allSuccess) {
                     headline = {label: t('label.replaceSuccess'), color: 'success'};
                 } else if (hasErrors && successfulNodes.length > 0) {
@@ -467,7 +470,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
             isOpen={isOpen}
             size="large"
             className={styles.replaceModal}
-            onOpenChange={open => {
+            onOpenChange={(open: boolean) => {
                 // A running replacement cannot be dismissed
                 if (!open && step !== 'progress') {
                     onClose();
@@ -480,17 +483,6 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
             </div>
         </Modal>
     );
-};
-
-ReplaceModal.propTypes = {
-    isOpen: PropTypes.bool.isRequired,
-    onClose: PropTypes.func.isRequired,
-    siteKey: PropTypes.string.isRequired,
-    selectedLanguage: PropTypes.string.isRequired,
-    selectedNodes: PropTypes.array.isRequired,
-    selectedNodeData: PropTypes.array,
-    searchTerm: PropTypes.string.isRequired,
-    onReplaceComplete: PropTypes.func.isRequired
 };
 
 export default ReplaceModal;

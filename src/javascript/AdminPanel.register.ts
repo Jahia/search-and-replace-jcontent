@@ -1,7 +1,8 @@
-import {registerRoutes} from './AdminPanel/AdminPanel.routes';
+import {registerRoutes} from './AdminPanel/AdminPanel.routes.tsx';
+import {jahiaGlobals} from './jahiaGlobals.ts';
 
 export default function () {
-    window.jahia.i18n.loadNamespaces('search-and-replace');
+    jahiaGlobals().i18n.loadNamespaces('search-and-replace');
 
     try {
         registerRoutes();

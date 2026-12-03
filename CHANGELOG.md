@@ -2,7 +2,29 @@
 
 ## 1.1.1 (unreleased)
 
+### Interface
+
+- The app is listed in jContent's Additional accordion, with the other apps
+  (`/jcontent/<site>/<language>/apps/SearchAndReplaceAction`). The module no longer adds a Content
+  Tools accordion.
+- The search language starts on the language of jContent's language switcher, and follows the switcher
+  when the editor changes it; it started on the UI language. The editor can still pick another language
+  in the list.
+- The results table uses the Moonstone DataTable as jContent's tables and browse-content-types do. Each
+  column sorts from its header, and the table starts sorted by name. The Moonstone pagination sits under
+  the table. The module no longer restyles the table: rows keep Moonstone's height and the table no
+  minimum width.
+- A row shows its matches on one line, which scrolls on hover. A rich text shows as plain text, from a
+  little before the first match. The "Show all matches" button is gone.
+
 ### Build
+
+- Requires jContent 3.8.1 and app-shell 4.0 (`jahia-depends`). The UI builds with Vite and
+  `@jahia/vite-federation-plugin` 0.2.1 instead of webpack; the libraries the app shell provides are
+  peer dependencies.
+- The UI is TypeScript (the build runs the type check), with one CSS module per component; PropTypes are
+  gone.
+- Moonstone 2.21.1.
 
 - The repository moved to the Jahia organisation as `Jahia/search-and-replace-jcontent` (the pom's `scm`
   points there); the module id stays `search-and-replace`.

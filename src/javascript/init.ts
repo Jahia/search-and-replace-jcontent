@@ -1,5 +1,5 @@
 import {registry} from '@jahia/ui-extender';
-import register from './AdminPanel.register';
+import register from './AdminPanel.register.ts';
 
 export default function () {
     const existingCallback = registry.get('callback', 'search-and-replace');
