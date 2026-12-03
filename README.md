@@ -94,10 +94,10 @@ It provides:
 - Language dropdown based on site active languages. It starts on the language of jContent's language
   switcher, and follows the switcher when it changes.
 - A filter bar above the results table, a copy of the Moonstone `CollectionBar`
-  (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). Add filter offers content
-  type, created date, modified date and path. Each active filter shows as a chip: a click changes it,
-  its cross removes it, and Clear all removes every filter. The server applies the filters to a new
-  search.
+  (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). Content type and path are
+  always in the bar, as empty chips until the editor picks a value. Add filter offers created date and
+  modified date. A click on a chip changes its filter, its cross clears it, and Clear all clears every
+  filter. The server applies the filters to a new search.
   - Content type: one or more of the editorial types of the site and of the types of the results, with
     a search above a long list.
   - Created and modified dates: a first day, a last day, or both.
@@ -111,8 +111,9 @@ It provides:
   - The matching text on one line, which scrolls on hover. A property the replacement never changes
     shows its reason before the text.
   - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
-- A Replace button above the results table, at its right edge, once a row is selected. Its label counts
-  the selected properties, such as "Replace in 3 properties".
+- A Replace button above the results table, at its right edge, whenever results show. It is greyed out
+  until a row is selected; then its label counts the selected properties, such as "Replace in 3
+  properties".
 - Replace modal with a preview per item of the selected properties.
 
 ## 3. Architecture

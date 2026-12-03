@@ -24,6 +24,9 @@ const FIELDS: Record<FilterKey, FilterField[]> = {
     path: ['path']
 };
 
+// The filters always in the bar, as empty chips until the editor picks a value; Add filter adds the others
+const DISPLAYED_BY_DEFAULT: ReadonlyArray<FilterKey> = ['contentType', 'path'];
+
 // From this many content types on, the selector has a search field above the list
 const SEARCH_FROM = 12;
 
@@ -198,9 +201,9 @@ interface FilterBarProps {
 }
 
 /**
- * The filters of the results, on the CollectionBar copied from Moonstone: content type, created date,
- * modified date and path. Each selector edits a draft; Apply and Enter apply it, and the other ways to
- * close the selector discard it.
+ * The filters of the results, on the CollectionBar copied from Moonstone: content type and path always
+ * in the bar, created date and modified date in Add filter. Each selector edits a draft; Apply and Enter
+ * apply it, and the other ways to close the selector discard it.
  */
 export const FilterBar = ({filters, nodeTypes, siteKey, language, locale, onChange}: FilterBarProps) => {
     const {t} = useTranslation('search-and-replace');
@@ -267,6 +270,7 @@ export const FilterBar = ({filters, nodeTypes, siteKey, language, locale, onChan
         label,
         valueLabel,
         selector,
+        isDisplayedByDefault: DISPLAYED_BY_DEFAULT.includes(key),
         onClear: () => {
             setDraft({});
             commit(withFields(key, {}));
@@ -311,9 +315,9 @@ export const FilterBar = ({filters, nodeTypes, siteKey, language, locale, onChan
 
     const collectionFilters = [
         filter('contentType', t('label.filterBar.contentType'), nodeTypesLabel(filters.nodeTypes), contentTypeSelector),
+        filter('path', t('label.filterBar.path'), filters.path || '', pathSelector),
         filter('created', t('label.filterBar.created'), dateRangeLabel(t, filters.createdAfter, filters.createdBefore, locale), createdSelector),
-        filter('modified', t('label.filterBar.modified'), dateRangeLabel(t, filters.modifiedAfter, filters.modifiedBefore, locale), modifiedSelector),
-        filter('path', t('label.filterBar.path'), filters.path || '', pathSelector)
+        filter('modified', t('label.filterBar.modified'), dateRangeLabel(t, filters.modifiedAfter, filters.modifiedBefore, locale), modifiedSelector)
     ];
 
     return (
