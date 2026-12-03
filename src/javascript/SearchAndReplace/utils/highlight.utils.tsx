@@ -1,9 +1,8 @@
-import React from 'react';
 import DOMPurify from 'dompurify';
 
-export const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export const isHtmlContent = value => {
+export const isHtmlContent = (value: unknown): value is string => {
     if (!value || typeof value !== 'string') {
         return false;
     }
@@ -56,13 +55,13 @@ export const PREVIEW_HTML_CONFIG = {
 };
 
 /** Sanitizes HTML with the allowlist above; call it on what reaches dangerouslySetInnerHTML. */
-export const sanitizePreviewHtml = html => DOMPurify.sanitize(html || '', PREVIEW_HTML_CONFIG);
+export const sanitizePreviewHtml = (html: string | null | undefined) => DOMPurify.sanitize(html || '', PREVIEW_HTML_CONFIG);
 
 /**
  * Sanitizes rich text with the allowlist, then wraps each occurrence of the term in its text nodes
  * in a mark element. The caller sanitizes the result again where it renders it.
  */
-export const sanitizeAndHighlightHtml = (rawHtml, term, highlightClassName) => {
+export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, term: string | null | undefined, highlightClassName: string) => {
     if (!rawHtml || typeof window === 'undefined') {
         return '';
     }
@@ -76,12 +75,12 @@ export const sanitizeAndHighlightHtml = (rawHtml, term, highlightClassName) => {
     }
 
     const searchTermLower = normalizedTerm.toLowerCase();
-    const textNodes = [];
+    const textNodes: Text[] = [];
     const walker = doc.createTreeWalker(doc.body, window.NodeFilter.SHOW_TEXT);
 
     let currentNode = walker.nextNode();
     while (currentNode) {
-        textNodes.push(currentNode);
+        textNodes.push(currentNode as Text);
         currentNode = walker.nextNode();
     }
 
@@ -123,7 +122,39 @@ export const sanitizeAndHighlightHtml = (rawHtml, term, highlightClassName) => {
     return doc.body.innerHTML;
 };
 
-export const renderHighlightedText = (text, term, highlightClassName, keyPrefix = 'highlight') => {
+// Tags after which a rich text breaks its line: their text is joined with a space
+const BLOCK_TAGS = 'p, div, br, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, th, tr';
+
+/** The text of rich text, on one line: sanitized with the allowlist, parsed inert, tags dropped. */
+export const htmlToText = (html: string | null | undefined) => {
+    if (!html || typeof window === 'undefined') {
+        return '';
+    }
+
+    const doc = new window.DOMParser().parseFromString(sanitizePreviewHtml(html), 'text/html');
+    doc.body.querySelectorAll(BLOCK_TAGS).forEach(element => element.after(' '));
+
+    return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
+};
+
+// Characters kept before the first match, and the most an excerpt shows
+const EXCERPT_LEAD = 30;
+const EXCERPT_LENGTH = 160;
+
+/**
+ * The part of a text a one-line cell shows: from a little before the first match of the term, cut
+ * at EXCERPT_LENGTH. Example: "…the editor of the Jahia site" for "Jahia" in a long text.
+ */
+export const excerptAround = (text: string, term: string | null | undefined) => {
+    const value = text.replace(/\s+/g, ' ').trim();
+    const index = term ? value.toLowerCase().indexOf(term.trim().toLowerCase()) : -1;
+    const start = index > EXCERPT_LEAD ? index - EXCERPT_LEAD : 0;
+    const end = start + EXCERPT_LENGTH;
+
+    return `${start > 0 ? '…' : ''}${value.slice(start, end)}${end < value.length ? '…' : ''}`;
+};
+
+export const renderHighlightedText = (text: string | null | undefined, term: string | null | undefined, highlightClassName: string, keyPrefix = 'highlight') => {
     if (!text || !term) {
         return text;
     }

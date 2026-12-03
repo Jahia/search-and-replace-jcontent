@@ -1,0 +1,112 @@
+@use '../shared' as *;
+
+// Replace dialog (Moonstone Modal, portaled to <body>: every token has a literal fallback)
+.replaceModal {
+    max-height: 90vh;
+}
+
+.modalShell {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: 85vh;
+
+    :global(.moonstone-modalBody) {
+        overflow-y: auto;
+    }
+}
+
+.highlight {
+    @include highlight;
+}
+
+.modalReplaceInputSection {
+    display: grid;
+    gap: $spacing-unit * 2;
+    margin-top: $spacing-unit * 3;
+}
+
+.modalReplaceInput {
+    width: 100%;
+}
+
+.modalPreviewSection {
+    display: grid;
+    gap: $spacing-unit * 3;
+    margin-top: $spacing-unit * 3;
+}
+
+.modalPreviewNode {
+    padding: $spacing-unit * 2;
+    border: 1px solid var(--color-gray_light, #dadada);
+    border-radius: $spacing-unit;
+}
+
+.modalPreviewProperty {
+    margin-top: $spacing-unit * 2;
+}
+
+.modalPreviewValues {
+    display: grid;
+    gap: $spacing-unit;
+    margin-top: $spacing-unit;
+}
+
+.modalPreviewValueItem {
+    display: grid;
+    gap: $spacing-unit;
+}
+
+.modalOldValue,
+.modalNewValue {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.modalPreviewHtml {
+    white-space: normal;
+    overflow-wrap: anywhere;
+
+    :global(p) {
+        margin: 0 0 $spacing-unit;
+    }
+
+    :global(p:last-child) {
+        margin-bottom: 0;
+    }
+}
+
+.modalProgressSection {
+    display: grid;
+    gap: $spacing-unit * 2;
+    justify-items: center;
+    padding: $spacing-unit * 5 0;
+}
+
+.modalProgressBar {
+    width: 100%;
+}
+
+.modalCompleteSection {
+    display: grid;
+    gap: $spacing-unit * 2;
+    justify-items: center;
+    text-align: center;
+}
+
+.modalResultSummary {
+    display: flex;
+    gap: $spacing-unit;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.modalErrorList {
+    width: 100%;
+    display: grid;
+    gap: $spacing-unit;
+    text-align: left;
+    padding: $spacing-unit * 2;
+    border-radius: $spacing-unit;
+    border: 1px solid var(--color-danger, #e0182d);
+}
