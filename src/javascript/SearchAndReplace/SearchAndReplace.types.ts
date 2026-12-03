@@ -1,0 +1,100 @@
+/** Shapes of the GraphQL results in SearchAndReplace.gql-queries.ts */
+
+export type NotReplaceableReason = 'DIFFERENT_SPELLING' | 'NOT_A_TEXT_FIELD';
+
+export interface MatchingProperty {
+    name: string;
+    value?: string | null;
+    label?: string | null;
+    replaceable: boolean;
+    notReplaceableReason?: NotReplaceableReason | null;
+}
+
+export interface SearchNode {
+    uuid: string;
+    path: string;
+    name: string;
+    displayName?: string | null;
+    nodeType: string;
+    nodeTypeLabel?: string | null;
+    created?: string | null;
+    lastModified?: string | null;
+    parentPath?: string | null;
+    parentContainerPath?: string | null;
+    matchingProperties?: Array<MatchingProperty | null> | null;
+}
+
+export interface SearchNodesData {
+    searchAndReplace?: {
+        searchNodes?: {
+            totalCount: number;
+            truncated: boolean;
+            nodes?: Array<SearchNode | null> | null;
+        } | null;
+    } | null;
+}
+
+export interface SiteLanguagesData {
+    jcr?: {
+        nodeByPath?: {
+            languages?: {values?: string[] | null} | null;
+        } | null;
+    } | null;
+}
+
+export interface SiteNodeTypesData {
+    jcr?: {
+        nodeTypes?: {
+            nodes?: Array<{name: string; displayName?: string | null} | null> | null;
+        } | null;
+    } | null;
+}
+
+export interface PropertyPreview {
+    name: string;
+    currentValue?: string | null;
+    newValue?: string | null;
+    label?: string | null;
+}
+
+export interface NodePreview {
+    nodeUuid: string;
+    nodePath?: string | null;
+    error?: string | null;
+    propertyPreviews?: PropertyPreview[] | null;
+}
+
+export interface PreviewReplaceData {
+    searchAndReplace?: {
+        previewReplace?: NodePreview[] | null;
+    } | null;
+}
+
+export interface ReplaceError {
+    nodeUuid?: string | null;
+    message: string;
+    nodePath?: string | null;
+}
+
+export interface ReplaceResult {
+    successfulNodes: string[];
+    unchangedNodes?: string[];
+    failedNodes: string[];
+    totalPropertiesUpdated: number;
+    errors: ReplaceError[];
+}
+
+export interface ReplaceInNodesData {
+    searchAndReplace: {
+        replaceInNodes: ReplaceResult;
+    };
+}
+
+/** Filters of the search, as the filters panel edits them */
+export interface SearchFiltersValue {
+    nodeType?: string;
+    createdAfter?: string;
+    createdBefore?: string;
+    modifiedAfter?: string;
+    modifiedBefore?: string;
+}

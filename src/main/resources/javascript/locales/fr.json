@@ -105,8 +105,5 @@
     "nothingToReplaceRow": "Rien dans ce contenu ne peut être remplacé : il ne peut pas être sélectionné",
     "notUpdatedHeading": "Non modifié ({{count}})",
     "notUpdatedDescription": "Ces correspondances sont affichées pour information : le remplacement ne les modifie pas."
-  },
-  "accordion": {
-    "title": "Outils de contenu"
   }
 }
