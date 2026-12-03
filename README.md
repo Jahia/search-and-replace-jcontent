@@ -90,16 +90,22 @@ It provides:
 
 ## 3. Architecture
 
-### Frontend (React + Moonstone)
+### Frontend (React + Moonstone, TypeScript)
+- A UI extension of the app shell 4, built with Vite and `@jahia/vite-federation-plugin`
+  (`vite.config.ts`). `package.json` is the federation manifest: `peerDependencies` are the libraries
+  the app shell provides, `dependencies` are bundled and shared.
 - Registration bootstrap:
-  - `src/javascript/init.js`
-  - `src/javascript/AdminPanel.register.js`
+  - `src/javascript/init.ts`
+  - `src/javascript/AdminPanel.register.ts`
 - Route + app registration:
-  - `src/javascript/AdminPanel/AdminPanel.routes.jsx`
+  - `src/javascript/AdminPanel/AdminPanel.routes.tsx`
 - Main feature:
-  - `src/javascript/SearchAndReplace/SearchAndReplace.jsx`
+  - `src/javascript/SearchAndReplace/SearchAndReplace.tsx`
   - `src/javascript/SearchAndReplace/components/*`
-  - `src/javascript/SearchAndReplace/utils/highlight.utils.jsx`
+  - `src/javascript/SearchAndReplace/utils/highlight.utils.tsx`
+- Styles: one CSS module per component (`*.module.scss`), with the spacing unit, the card and the
+  highlight in `src/javascript/SearchAndReplace/_shared.scss`. CSS modules hash the class names: a test
+  selects text, roles or `data-*` attributes, never a class of the module.
 
 ### Backend (GraphQL + OSGi + JCR)
 - GraphQL extensions:
@@ -266,6 +272,7 @@ mutation ReplaceInNodesMutation(
 ## 8. Build and Packaging
 
 ### Prerequisites
+- Jahia with jContent 3.8.1 or later and app-shell 4.0 or later (`jahia-depends` in `pom.xml`).
 - JDK 17 and Maven 3.8, pinned in `mise.toml` (`mise install`). frontend-maven-plugin 2.0.1 needs
   JDK 17 (the classes still target Java 11); Maven 3.9 writes a wrong `Import-Package` while the build
   stays green.
@@ -277,13 +284,13 @@ mvn clean install
 
 This build:
 - Installs Node `v22.21.0` and Yarn `v1.22.22` via `frontend-maven-plugin`.
-- Runs frontend build and produces module assets.
+- Runs `yarn build`: lint, type check (`tsc`), then `vite build` into `src/main/resources/javascript/apps`.
 - Packages OSGi bundle:
   - `target/search-and-replace-1.1.0-SNAPSHOT.jar`
 
 ### Frontend-only build (local)
 ```bash
-node --max_old_space_size=2048 ./node_modules/.bin/webpack --mode=production
+yarn build
 ```
 
 ## 9. Deployment
@@ -296,7 +303,8 @@ node --max_old_space_size=2048 ./node_modules/.bin/webpack --mode=production
 ```bash
 yarn lint
 yarn lint:fix
-yarn dev
+yarn typecheck
+yarn watch
 yarn build
 mvn -q -DskipTests compile
 ```

@@ -1,23 +1,24 @@
 /* eslint-disable react/no-danger */
-import React, {useCallback, useMemo, useState} from 'react';
+import {useCallback, useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {Button, Chip, DataTable, Typography} from '@jahia/moonstone';
-import PropTypes from 'prop-types';
+import type {DataTableColumn} from '@jahia/moonstone/DataTable';
 import dayjs from 'dayjs';
-import styles from '../SearchAndReplace.scss';
+import styles from './ResultsTable.module.scss';
 import DOMPurify from 'dompurify';
-import {PREVIEW_HTML_CONFIG, isHtmlContent, renderHighlightedText, sanitizeAndHighlightHtml} from '../utils/highlight.utils';
+import {PREVIEW_HTML_CONFIG, isHtmlContent, renderHighlightedText, sanitizeAndHighlightHtml} from '../utils/highlight.utils.tsx';
+import type {MatchingProperty, SearchNode} from '../SearchAndReplace.types.ts';
 
 // Matches shown in a row before "Show all"
 const VISIBLE_MATCHES = 2;
 // The selection column has a fixed width inside DataTable; the data columns share the rest.
 const DATA_WIDTH = '(100% - 48px)';
-const width = share => `calc(${DATA_WIDTH} * ${share})`;
+const width = (share: number) => `calc(${DATA_WIDTH} * ${share})`;
 
 /**
  * Builds the URL of the jContent screen that shows the parent page or content folder of a result.
  */
-const buildParentLink = (parentContainerPath, siteKey, language) => {
+const buildParentLink = (parentContainerPath: string | null | undefined, siteKey: string | undefined, language: string | undefined) => {
     if (!parentContainerPath || !siteKey || !language) {
         return '';
     }
@@ -33,7 +34,13 @@ const buildParentLink = (parentContainerPath, siteKey, language) => {
     return `${contextPath}/jahia/jcontent/${siteKey}/${language}/${section}${suffix}`;
 };
 
-const MatchValue = ({value, searchTerm, keyPrefix}) => (
+interface MatchValueProps {
+    readonly value?: string | null;
+    readonly searchTerm: string;
+    readonly keyPrefix: string;
+}
+
+const MatchValue = ({value, searchTerm, keyPrefix}: MatchValueProps) => (
     // Rich text from the repository, sanitized with an allowlist before it is rendered:
     // nosemgrep: jahia-react-dangerouslysetinnerhtml-unsanitized - value passes DOMPurify.sanitize with PREVIEW_HTML_CONFIG (formatting tags only, no attribute but class)
     isHtmlContent(value) ? (
@@ -48,30 +55,29 @@ const MatchValue = ({value, searchTerm, keyPrefix}) => (
     )
 );
 
-MatchValue.propTypes = {
-    value: PropTypes.string,
-    searchTerm: PropTypes.string.isRequired,
-    keyPrefix: PropTypes.string.isRequired
-};
-
 // Read-only matches shown in a row before "Show all"
 const VISIBLE_READ_ONLY = 1;
 
-const reasonKey = match => (match.notReplaceableReason === 'DIFFERENT_SPELLING' ?
+const reasonKey = (match: MatchingProperty) => (match.notReplaceableReason === 'DIFFERENT_SPELLING' ?
     'label.reasonDifferentSpelling' :
     'label.reasonNotATextField');
 
 /** Tells whether a search result holds at least one property the replacement changes. */
-export const isReplaceableNode = node => (node?.matchingProperties || []).some(match => match && match.replaceable);
+export const isReplaceableNode = (node: SearchNode | null | undefined) => (node?.matchingProperties || []).some(match => match && match.replaceable);
 
 /**
  * The matching properties of one result: first those the replacement changes, then, apart and
  * muted, those it never changes with the reason. The first ones show, the rest on demand.
  */
-const MatchesCell = ({node, searchTerm}) => {
+interface MatchesCellProps {
+    readonly node: SearchNode;
+    readonly searchTerm: string;
+}
+
+const MatchesCell = ({node, searchTerm}: MatchesCellProps) => {
     const {t} = useTranslation('search-and-replace');
     const [showAll, setShowAll] = useState(false);
-    const matches = (node.matchingProperties || []).filter(match => match && match.name);
+    const matches = (node.matchingProperties || []).filter((match): match is MatchingProperty => Boolean(match && match.name));
     const replaceable = matches.filter(match => match.replaceable);
     const readOnly = matches.filter(match => !match.replaceable);
     const visibleReplaceable = showAll ? replaceable : replaceable.slice(0, VISIBLE_MATCHES);
@@ -122,27 +128,31 @@ const MatchesCell = ({node, searchTerm}) => {
     );
 };
 
-MatchesCell.propTypes = {
-    node: PropTypes.object.isRequired,
-    searchTerm: PropTypes.string.isRequired
-};
-
 /**
  * Results of a search, in a Moonstone DataTable: selection, pagination, and the matching properties
  * of each node in its row.
  */
-export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, selectedNodes, onSelectionChange}) => {
+interface ResultsTableProps {
+    readonly nodes: SearchNode[];
+    readonly searchTerm: string;
+    readonly selectedLanguage?: string;
+    readonly siteKey?: string;
+    readonly selectedNodes: string[];
+    readonly onSelectionChange: (selection: string[]) => void;
+}
+
+export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, selectedNodes, onSelectionChange}: ResultsTableProps) => {
     const {t} = useTranslation('search-and-replace');
     const rows = useMemo(() => nodes.filter(node => node && node.uuid), [nodes]);
     const replaceableIds = useMemo(() => new Set(rows.filter(isReplaceableNode).map(node => node.uuid)), [rows]);
     // DataTable cannot disable one checkbox: a row with nothing to replace is greyed out and dropped here
     const handleSelectionChange = useCallback(
-        selection => onSelectionChange(selection.filter(id => replaceableIds.has(id))),
+        (selection: string[]) => onSelectionChange(selection.filter(id => replaceableIds.has(id))),
         [onSelectionChange, replaceableIds]
     );
-    const formatDate = useCallback(value => (value ? dayjs(value).format('YYYY-MM-DD HH:mm') : ''), []);
+    const formatDate = useCallback((value: string | null | undefined) => (value ? dayjs(value).format('YYYY-MM-DD HH:mm') : ''), []);
 
-    const columns = useMemo(() => [
+    const columns = useMemo((): Array<DataTableColumn<SearchNode>> => [
         {
             key: 'displayName',
             label: t('label.name'),
@@ -218,15 +228,6 @@ export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, sele
             />
         </div>
     );
-};
-
-ResultsTable.propTypes = {
-    nodes: PropTypes.array.isRequired,
-    searchTerm: PropTypes.string.isRequired,
-    selectedLanguage: PropTypes.string,
-    siteKey: PropTypes.string,
-    selectedNodes: PropTypes.array.isRequired,
-    onSelectionChange: PropTypes.func.isRequired
 };
 
 export default ResultsTable;
