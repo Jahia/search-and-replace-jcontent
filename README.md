@@ -105,8 +105,12 @@ It provides:
   - Path: a typed path, applied on Enter, or a page or content item from the jContent picker, as the
     Path filter of site-history.
 - Result table, the Moonstone DataTable as in jContent's tables, one row per matching property:
-  - Name of the item, property, content type, full path with a link to the parent page or content
-    folder, modification date, and the matching text.
+  - Name of the item, property, content type, full path, modification date, and the matching text.
+  - Three dots at the end of the row, as in browse-content-types, open a menu of three actions: Edit
+    opens the item in Content Editor, in the language of the search; Open parent in jContent opens its
+    parent page or content folder in a new tab; Open in side panel shows the item in jContent's side
+    panel (preview, details, history, usages), with the results beside it. The panel's own button
+    closes it.
   - Selecting a row selects that property of that item.
   - Each column but the matching text sorts from its header. The table starts sorted by name.
   - The matching text on one line, which scrolls on hover. A property the replacement never changes
@@ -134,6 +138,10 @@ It provides:
   - `src/javascript/SearchAndReplace/components/*`
   - `src/javascript/SearchAndReplace/utils/highlight.utils.tsx`
   - `src/javascript/SearchAndReplace/utils/rows.utils.ts` (one row per matching property)
+  - `src/javascript/SearchAndReplace/rowActions/RowActions.register.tsx` (the menu of a row and its
+    actions, in the `@jahia/ui-extender` registry; the menu and Edit are jContent's)
+  - `src/javascript/SearchAndReplace/components/ResultSidePanel.tsx` (jContent's side panel, from
+    `@jahia/jcontent`)
 - Styles: one CSS module per component (`*.module.scss`), with the spacing unit, the card and the
   highlight in `src/javascript/SearchAndReplace/_shared.scss`. CSS modules hash the class names: a test
   selects text, roles or `data-*` attributes, never a class of the module.

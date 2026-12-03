@@ -1,38 +1,27 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
+import type {MouseEvent} from 'react';
 import {useTranslation} from 'react-i18next';
 import {DataTable, Pagination, Typography} from '@jahia/moonstone';
 import type {DataTableColumn, SortDirection} from '@jahia/moonstone/DataTable';
+import {DisplayAction} from '@jahia/ui-extender';
+import {ButtonRendererNoLabel} from '@jahia/jcontent';
 import dayjs from 'dayjs';
 import styles from './ResultsTable.module.scss';
 import {excerptAround, htmlToText, isHtmlContent, renderHighlightedText} from '../utils/highlight.utils.tsx';
+import {buildParentLink} from '../utils/links.utils.ts';
+import {ROW_ACTIONS_MENU} from '../rowActions/RowActions.register.tsx';
 import {sortResults} from '../utils/sort.utils.ts';
 import type {ResultSortKey} from '../utils/sort.utils.ts';
 import type {ResultRow} from '../SearchAndReplace.types.ts';
 
 const DEFAULT_ITEMS_PER_PAGE = 100;
 const ITEMS_PER_PAGE_OPTIONS = [25, 50, 100, 200];
-// The selection column has a fixed width inside DataTable; the data columns share the rest.
-const DATA_WIDTH = '(100% - 48px)';
+// The selection column (48 px inside DataTable) and the actions column have fixed widths; the data columns share the rest.
+const ACTIONS_WIDTH = '60px';
+const DATA_WIDTH = `(100% - 48px - ${ACTIONS_WIDTH})`;
 const width = (share: number) => `calc(${DATA_WIDTH} * ${share})`;
-
-/**
- * Builds the URL of the jContent screen that shows the parent page or content folder of a result.
- */
-const buildParentLink = (parentContainerPath: string | null | undefined, siteKey: string | undefined, language: string | undefined) => {
-    if (!parentContainerPath || !siteKey || !language) {
-        return '';
-    }
-
-    const contextPath = window.contextJsParameters?.contextPath || '';
-    const sitePrefix = `/sites/${siteKey}/`;
-    const relativePath = (parentContainerPath.startsWith(sitePrefix) ?
-        parentContainerPath.substring(sitePrefix.length) :
-        parentContainerPath).replace(/^\/+|\/+$/g, '');
-    const section = relativePath === 'contents' || relativePath.startsWith('contents/') ? 'content-folders' : 'pages';
-    const suffix = relativePath ? `/${relativePath}` : '';
-
-    return `${contextPath}/jahia/jcontent/${siteKey}/${language}/${section}${suffix}`;
-};
+// A click in the actions cell, or in its menu, which React bubbles through the portal, does not select the row
+const stopRowClick = (event: MouseEvent) => event.stopPropagation();
 
 interface MatchValueProps {
     readonly value?: string | null;
@@ -83,8 +72,8 @@ const MatchCell = ({row, searchTerm, matchCase}: MatchCellProps) => {
 
 /**
  * Results of a search, one row per matching property, in a Moonstone DataTable as jContent's tables:
- * selection, sortable columns, and the Moonstone Pagination under the table. The table sorts and pages
- * on the client.
+ * selection, sortable columns, a menu of actions at the end of each row, and the Moonstone Pagination
+ * under the table. The table sorts and pages on the client.
  */
 interface ResultsTableProps {
     readonly rows: ResultRow[];
@@ -94,10 +83,14 @@ interface ResultsTableProps {
     readonly selectedLanguage?: string;
     readonly siteKey?: string;
     readonly selectedRows: string[];
+    /** The item in jContent's side panel: its rows are highlighted */
+    readonly previewedUuid?: string;
     readonly onSelectionChange: (selection: string[]) => void;
+    /** Undefined when jContent does not export its side panel: the menu then has no such action */
+    readonly onOpenSidePanel?: (row: ResultRow) => void;
 }
 
-export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, siteKey, selectedRows, onSelectionChange}: ResultsTableProps) => {
+export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, siteKey, selectedRows, previewedUuid, onSelectionChange, onOpenSidePanel}: ResultsTableProps) => {
     const {t} = useTranslation('search-and-replace');
     const [sortBy, setSortBy] = useState<ResultSortKey>('displayName');
     const [sortDirection, setSortDirection] = useState<SortDirection>('ascending');
@@ -168,21 +161,7 @@ export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, sit
             label: t('label.path'),
             width: width(0.2),
             isSortable: true,
-            render: ({data}) => (
-                <div className={styles.pathCell}>
-                    <Typography isNowrap variant="caption" title={data.path}>{data.path}</Typography>
-                    {data.parentContainerPath && (
-                        <a
-                            href={buildParentLink(data.parentContainerPath, siteKey, selectedLanguage)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className={styles.parentLink}
-                        >
-                            {t('label.openParentShort')}
-                        </a>
-                    )}
-                </div>
-            )
+            render: ({data}) => <Typography isNowrap variant="caption" title={data.path}>{data.path}</Typography>
         },
         {
             key: 'lastModified',
@@ -197,8 +176,27 @@ export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, sit
             width: width(0.28),
             isScrollable: true,
             render: ({data}) => <MatchCell row={data} searchTerm={searchTerm} matchCase={matchCase}/>
+        },
+        {
+            // The three dots of the row. DataTable asks for a key of the row: the id names the row.
+            key: 'id',
+            label: '',
+            width: ACTIONS_WIDTH,
+            cellProps: {onClick: stopRowClick},
+            render: ({data}) => (
+                <DisplayAction
+                    actionKey={ROW_ACTIONS_MENU}
+                    path={data.path}
+                    // Content Editor opens in the language of the search, where the match is
+                    editConfig={{lang: selectedLanguage}}
+                    parentLink={buildParentLink(data.parentContainerPath, siteKey, selectedLanguage)}
+                    openSidePanel={onOpenSidePanel && (() => onOpenSidePanel(data))}
+                    render={ButtonRendererNoLabel}
+                    buttonProps={{variant: 'ghost', size: 'big', 'aria-label': t('label.rowActions.menu'), 'data-snr-role': 'row-actions'}}
+                />
+            )
         }
-    ], [t, siteKey, selectedLanguage, searchTerm, matchCase, formatDate]);
+    ], [t, siteKey, selectedLanguage, searchTerm, matchCase, formatDate, onOpenSidePanel]);
 
     // The Moonstone Pagination under the table, apart from it, as in jContent and browse-content-types
     return (
@@ -215,9 +213,10 @@ export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, sit
                 selection={selectedRows}
                 sortBy={sortBy}
                 sortDirection={sortDirection}
-                rowProps={({data}) => (data.replaceable ?
-                    {} :
-                    {'data-snr-replaceable': 'false', title: t('label.notReplaceableRow', {reason: t(reasonKey(data))})})}
+                rowProps={({data}) => ({
+                    ...(data.uuid === previewedUuid ? {isHighlighted: true, 'data-snr-previewed': 'true'} : {}),
+                    ...(data.replaceable ? {} : {'data-snr-replaceable': 'false', title: t('label.notReplaceableRow', {reason: t(reasonKey(data))})})
+                })}
                 onSortChange={(key, direction) => handleSortChange(key as ResultSortKey, direction)}
                 onChangeSelection={handleSelectionChange}
             />

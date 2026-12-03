@@ -7,24 +7,6 @@
     pointer-events: none;
 }
 
-// The path, and under it the link to its parent: two caption lines fit a 48 px row
-.pathCell {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.parentLink {
-    color: var(--color-accent, #00a0e3);
-    font-size: 12px;
-    text-decoration: none;
-
-    &:hover,
-    &:focus-visible {
-        text-decoration: underline;
-    }
-}
-
 // The reason and the text of a match the replacement never changes, on one line; the cell scrolls on hover
 .match {
     display: inline-flex;

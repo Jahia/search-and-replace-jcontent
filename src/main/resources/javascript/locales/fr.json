@@ -80,12 +80,16 @@
     "replaceInOneProperty": "Remplacer dans 1 propriété",
     "oneResult": "1 résultat",
     "resultCount": "{{count}} résultats",
-    "openParentShort": "Ouvrir le parent dans jContent",
     "itemsPerPage": "Lignes par page",
     "of": "sur",
     "reasonNotATextField": "pas un champ texte (propriété système, lien, valeur de liste)",
     "reasonDifferentSpelling": "seulement dans le balisage, avec d'autres accents ou coupé par la mise en forme",
     "notReplaceableRow": "Cette propriété ne peut pas être remplacée ({{reason}}) : elle ne peut pas être sélectionnée",
+    "rowActions": {
+      "menu": "Plus d'actions",
+      "openParent": "Ouvrir le parent dans jContent",
+      "openInSidePanel": "Ouvrir dans le panneau latéral"
+    },
     "filterBar": {
       "toolbarLabel": "Filtres des résultats",
       "addFilter": "Ajouter un filtre",

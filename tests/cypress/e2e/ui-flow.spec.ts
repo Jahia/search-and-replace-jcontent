@@ -248,6 +248,57 @@ describe('Search and replace - jContent app', () => {
         cy.get('input[placeholder="Enter replacement text..."]').should('not.exist');
     });
 
+    it('ends each row with a menu of three actions: edit, open the parent in jContent, open in the side panel', () => {
+        // The edit action of jContent for a page is another one, with the same label
+        const openMenu = (rowText: string, editAction = 'searchAndReplaceEdit') => {
+            cy.contains('tr', rowText).find('[data-snr-role="row-actions"]').click();
+            cy.get('#menuHolder .moonstone-menuItem').should($items => {
+                expect([...$items].map(item => item.dataset.selRole)).to.deep.equal([editAction, 'searchAndReplaceOpenParent', 'searchAndReplaceOpenInSidePanel']);
+            });
+        };
+
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`, {
+            onBeforeLoad: win => cy.stub(win, 'open').as('windowOpen')
+        });
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        // The Path column holds the path only
+        cy.contains('tr', 'Aardvark wombat').should('contain.text', `/sites/${siteKey}/contents/snr/sort-aardvark`).find('a').should('not.exist');
+
+        // Open the parent: the jContent folder of the item, in a new tab
+        openMenu('Aardvark wombat');
+        cy.get('#menuHolder [data-sel-role="searchAndReplaceOpenParent"]').should('have.text', 'Open parent in jContent').click();
+        cy.get('@windowOpen').should('have.been.calledOnceWith', Cypress.sinon.match(new RegExp(`/jahia/jcontent/${siteKey}/en/content-folders/contents/snr$`)), '_blank', 'noopener');
+        // The menu does not select the row
+        cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
+
+        // Open in the side panel: the results stay beside it, and its own button closes it
+        openMenu('Aardvark wombat');
+        cy.get('#menuHolder [data-sel-role="searchAndReplaceOpenInSidePanel"]').should('have.text', 'Open in side panel').click();
+        cy.get('[data-sel-role="side-panel"]').should('be.visible');
+        cy.get('table').should('be.visible');
+        cy.contains('tr', 'Aardvark wombat').should('have.attr', 'data-snr-previewed', 'true');
+        cy.contains('tr', 'Zebra wombat').should('not.have.attr', 'data-snr-previewed');
+        cy.get('[data-sel-role="side-panel-close"]').click();
+        cy.get('[data-sel-role="side-panel"]').should('not.exist');
+        cy.get('table tbody tr[data-snr-previewed]').should('not.exist');
+
+        // Edit: Content Editor opens on the item
+        openMenu('Aardvark wombat');
+        cy.get('#menuHolder [data-sel-role="searchAndReplaceEdit"]').should('have.text', 'Edit').click();
+        cy.get('#contenteditor-dialog-title').should('be.visible').and('contain.text', 'Aardvark wombat');
+        cy.get('[data-sel-role="backButton"]').click();
+        cy.get('#contenteditor-dialog-title').should('not.exist');
+        cy.get('table').should('be.visible');
+
+        // A page has the same three actions
+        cy.get('[role=search] button[aria-label="Reset"]').click();
+        cy.get('input[placeholder="Enter text to search for..."]').type('globex{enter}');
+        openMenu('Child about Globex', 'searchAndReplaceEditPage');
+        cy.get('#menuHolder [data-sel-role="searchAndReplaceEditPage"]').should('have.text', 'Edit');
+    });
+
     it('empties the term, the results and the selection with the cross of the search field, and keeps the filters', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);

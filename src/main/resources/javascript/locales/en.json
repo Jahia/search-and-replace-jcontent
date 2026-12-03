@@ -80,12 +80,16 @@
     "replaceInOneProperty": "Replace in 1 property",
     "oneResult": "1 result",
     "resultCount": "{{count}} results",
-    "openParentShort": "Open the parent in jContent",
     "itemsPerPage": "Rows per page",
     "of": "of",
     "reasonNotATextField": "not a text field (system property, link, list value)",
     "reasonDifferentSpelling": "only inside markup, with other accents or split by formatting",
     "notReplaceableRow": "This property cannot be replaced ({{reason}}): it cannot be selected",
+    "rowActions": {
+      "menu": "More actions",
+      "openParent": "Open parent in jContent",
+      "openInSidePanel": "Open in side panel"
+    },
     "filterBar": {
       "toolbarLabel": "Result filters",
       "addFilter": "Add filter",

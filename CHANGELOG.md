@@ -41,6 +41,10 @@
 - A Match case box sits next to the search field, off by default. Checked, the search finds the term in
   its case only, a chip says so, and the preview and the replacement keep that case: "Acme" changes
   "Acme Corp" and leaves "ACME CORP" as it is.
+- Each row ends with three dots, as in browse-content-types. Their menu holds Edit, which opens the
+  item in Content Editor in the language of the search; Open parent in jContent, which opens its parent
+  page or content folder in a new tab; and Open in side panel, which shows the item in jContent's side
+  panel while the results stay beside it. The link to the parent is gone from the Path column.
 
 ### API
 

@@ -18,7 +18,12 @@
   Header + cards), `FilterBar` (the filters, on the CollectionBar of `vendor/moonstone/`), `ResultsTable`
   (Moonstone DataTable and Pagination, one row per matching property from `utils/rows.utils.ts`, sorted
   and paged on the client), `ReplaceModal` (Moonstone Modal, server preview of the selected
-  properties).
+  properties), `ResultSidePanel` (jContent's `ContentSidePanel`, opened by a path in
+  `state.jcontent.sidePanelSelection`).
+- `rowActions/RowActions.register.tsx`: the menu of a result row, registered in the `@jahia/ui-extender`
+  registry from jContent's `menuAction`, with jContent's `edit` and `editPage` and two actions of the
+  module. A copy of a jContent action drops its `targets`: composing arrays concatenates them, and the
+  copy would show in jContent's own menus.
 - `src/javascript/vendor/moonstone/`: a copy of the Moonstone `CollectionBar`, taken from
   browse-content-types. Its README names the source. Delete it once a Moonstone release has
   `CollectionBar`.
@@ -57,6 +62,10 @@
   or folder is gone: a match in a page's area is a row of its area content. The search limit still
   counts items, so a search can show more rows than items. Hidden properties (`j:fullpath`,
   `j:nodename`) are left out of the search, since every item would add a row for them.
+- 2026-12-04: the actions of a row sit in a three-dots menu (Jahia/search-and-replace-jcontent#14):
+  exactly Edit, Open parent in jContent and Open in side panel, not jContent's whole content menu.
+  Edit opens in the language of the search, where the match is. The parent opens in a new tab, so the
+  search stays. The side panel is jContent's own, from `@jahia/jcontent` (3.8.0 and later).
 - 2026-10-25: the repository moved to the Jahia org as `Jahia/search-and-replace-jcontent`.
   `Jahia/search-and-replace` (private, 2014-2022) holds the legacy module
   `org.jahia.modules:search-and-replace`: same module id, so the two cannot run on one Jahia.
