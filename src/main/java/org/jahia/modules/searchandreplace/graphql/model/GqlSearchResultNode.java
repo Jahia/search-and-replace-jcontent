@@ -1,5 +1,6 @@
 package org.jahia.modules.searchandreplace.graphql.model;
 
+import graphql.annotations.annotationTypes.GraphQLDescription;
 import graphql.annotations.annotationTypes.GraphQLField;
 import graphql.annotations.annotationTypes.GraphQLName;
 import java.util.List;
@@ -117,6 +118,8 @@ public class GqlSearchResultNode {
     }
 
     @GraphQLField
+    @GraphQLDescription("The properties of this item that contain the term, one match per property. "
+            + "previewReplace and replaceInNodes take this item's uuid with a property name.")
     public List<GqlPropertyMatch> getMatchingProperties() {
         return matchingProperties;
     }

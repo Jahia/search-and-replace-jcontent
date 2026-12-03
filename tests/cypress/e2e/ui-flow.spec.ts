@@ -2,8 +2,8 @@ import {Dropdown, deleteUser, getComponentByAttr} from '@jahia/cypress';
 import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, readProperty} from '../support/snr';
 
 /**
- * The primary flow in the jContent app, as a site administrator: search, select a row, preview on the
- * server, replace, read the result. Kept apart from the API specs: a back-office login takes a licence
+ * The primary flow in the jContent app, as a site administrator: search, select a row (one property of
+ * one item), preview on the server, replace, read the result. Kept apart from the API specs: a back-office login takes a licence
  * seat, and on an instance with no free seat Jahia answers 503 "License terms violation" to this spec
  * only (the API specs, and the mutation check that reads them, are not affected).
  */
@@ -23,7 +23,8 @@ describe('Search and replace - jContent app', () => {
             name: 'snr-page', type: 'jnt:page',
             props: [
                 {name: 'j:templateName', value: 'simple'},
-                {name: 'jcr:title', language: 'en', value: 'Globex page'}
+                {name: 'jcr:title', language: 'en', value: 'Globex page'},
+                {name: 'jcr:description', language: 'en', value: 'All about Globex'}
             ],
             children: [
                 {name: 'snr-child', primaryNodeType: 'jnt:page', properties: [
@@ -76,19 +77,26 @@ describe('Search and replace - jContent app', () => {
         getComponentByAttr(Dropdown, 'data-cm-role', 'language-switcher').should('contain.text', 'en');
     });
 
-    it('searches, previews on the server and replaces, without touching sub-pages', () => {
+    it('shows one row per matching property, and replaces the selected property only', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('globex{enter}');
-        cy.contains('tr', 'Globex page').find('input[type=checkbox]').click();
-        cy.contains('button', 'Replace in 1 item').click();
+        // The page gives a row for its title and one for its description; the sub-page a row of its own
+        cy.get('table tbody tr').should('have.length', 3);
+        cy.contains('table thead th', 'Property').should('be.visible');
+        cy.get('table tbody tr').filter(':contains("Globex page")').should('have.length', 2);
+        cy.contains('tr', 'jcr:description').should('contain.text', 'Globex page').find('input[type=checkbox]').click();
+        cy.contains('3 results').should('be.visible');
+        cy.contains('button', 'Replace in 1 property').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('Initech');
         cy.contains('button', 'Preview').click();
-        cy.contains('[role=dialog]', 'Initech page').should('be.visible');
+        cy.contains('[role=dialog]', 'All about Initech').should('be.visible');
+        cy.contains('[role=dialog]', 'Initech page').should('not.exist');
         cy.contains('[role=dialog]', 'Child about').should('not.exist');
         cy.contains('button', 'Execute Replace').click();
         cy.contains('Replace completed successfully!').should('be.visible');
-        readProperty(pagePath, 'jcr:title', 'en').its('value').should('eq', 'Initech page');
+        readProperty(pagePath, 'jcr:description', 'en').its('value').should('eq', 'All about Initech');
+        readProperty(pagePath, 'jcr:title', 'en').its('value').should('eq', 'Globex page');
         readProperty(childPath, 'jcr:title', 'en').its('value').should('eq', 'Child about Globex');
     });
 
@@ -97,7 +105,7 @@ describe('Search and replace - jContent app', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('globex{enter}');
-        // the first test renamed the page; the child page still matches
+        // the title of the page and the child page still match
         cy.get('table tbody tr').should('have.length.greaterThan', 0);
         cy.get('.moonstone-layoutContent').should($area => {
             const area = $area[0].getBoundingClientRect();
@@ -191,9 +199,9 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-snr-role="replace"]').should('be.visible').and('be.disabled').and('have.text', 'Replace');
         // Clicks as an editor does: no force, so a checkbox that cannot be clicked fails the test
         cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').click();
-        cy.get('[data-snr-role="replace"]').should('be.enabled').and('have.text', 'Replace in 1 item');
+        cy.get('[data-snr-role="replace"]').should('be.enabled').and('have.text', 'Replace in 1 property');
         cy.contains('tr', 'Zebra wombat').find('input[type=checkbox]').click();
-        cy.get('[data-snr-role="replace"]').should('be.enabled').and('have.text', 'Replace in 2 items').then($button => {
+        cy.get('[data-snr-role="replace"]').should('be.enabled').and('have.text', 'Replace in 2 properties').then($button => {
             const button = $button[0].getBoundingClientRect();
             cy.get('table').should($table => {
                 const table = $table[0].getBoundingClientRect();
@@ -224,7 +232,7 @@ describe('Search and replace - jContent app', () => {
         });
         cy.get('table tbody tr').should('have.length', 2);
         cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').click();
-        cy.contains('button', 'Replace in 1 item').should('be.visible');
+        cy.contains('button', 'Replace in 1 property').should('be.visible');
         cy.get('[role=search] button[aria-label="Reset"]').click();
         cy.get('input[placeholder="Enter text to search for..."]').should('have.value', '');
         cy.get('table').should('not.exist');
@@ -236,14 +244,12 @@ describe('Search and replace - jContent app', () => {
         cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
     });
 
-    it('shows matches that cannot be replaced apart, and does not let their item be selected', () => {
+    it('shows a match that cannot be replaced with its reason, and does not let its row be selected', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('cafe{enter}');
         cy.contains('tr', 'Le Café du coin').as('row');
         cy.get('@row').should('have.attr', 'data-snr-replaceable', 'false');
-        cy.get('@row').contains('Nothing to replace').should('be.visible');
-        cy.get('@row').contains('Not replaced (1)').should('be.visible');
         cy.get('@row').contains('only inside markup, with other accents or split by formatting').should('be.visible');
         // The editor cannot tick it: its checkbox takes no click
         cy.get('@row').find('input[type=checkbox]').should('have.css', 'pointer-events', 'none').and('not.be.checked');

@@ -24,6 +24,34 @@ export interface SearchNode {
     matchingProperties?: Array<MatchingProperty | null> | null;
 }
 
+/**
+ * One row of the results table: one matching property of one content item. Selecting the row selects
+ * that property of that item.
+ */
+export interface ResultRow {
+    /** The item uuid and the property name, unique in a search */
+    id: string;
+    uuid: string;
+    name: string;
+    displayName?: string | null;
+    nodeType: string;
+    nodeTypeLabel?: string | null;
+    path: string;
+    parentContainerPath?: string | null;
+    lastModified?: string | null;
+    /** The property name, such as jcr:title */
+    property: string;
+    value?: string | null;
+    replaceable: boolean;
+    notReplaceableReason?: NotReplaceableReason | null;
+}
+
+/** A property of a content item, as previewReplace and replaceInNodes take it */
+export interface PropertyRef {
+    nodeUuid: string;
+    name: string;
+}
+
 export interface SearchNodesData {
     searchAndReplace?: {
         searchNodes?: {

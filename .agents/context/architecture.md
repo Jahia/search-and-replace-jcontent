@@ -9,15 +9,16 @@
 - `graphql/SiteAccess`: the caller's session (`default` workspace, the selected language) and the
   `searchAndReplace` permission check on the site node. Refusals are `BaseGqlClientException` with
   no error type (no graphql-java import; a message GraphQL does not hide).
-- `graphql/InputValidation`: allow-lists for every argument, limits (200 rows by default, 1000 max,
-  200 nodes per replacement).
-- `service/ReplaceScope`, `TextFields`, `TextReplacer`, `ReplaceEngine`: the rules below, shared by
-  search (the `replaceable` flag), preview and replace.
+- `graphql/InputValidation`: allow-lists for every argument, limits (200 items by default, 1000 max,
+  200 items and 2000 properties per replacement).
+- `service/TextFields`, `TextReplacer`, `ReplaceEngine`: the rules below, shared by search (the
+  `replaceable` flag), preview and replace.
 - `src/main/import/permissions.xml`: `searchAndReplace` under `site-admin`.
 - UI: `AdminPanel` (permission and module gate, `key={siteKey}`), `SearchAndReplace` (LayoutContent +
   Header + cards), `FilterBar` (the filters, on the CollectionBar of `vendor/moonstone/`), `ResultsTable`
-  (Moonstone DataTable and Pagination, sorted and paged on the client), `ReplaceModal` (Moonstone Modal,
-  server preview).
+  (Moonstone DataTable and Pagination, one row per matching property from `utils/rows.utils.ts`, sorted
+  and paged on the client), `ReplaceModal` (Moonstone Modal, server preview of the selected
+  properties).
 - `src/javascript/vendor/moonstone/`: a copy of the Moonstone `CollectionBar`, taken from
   browse-content-types. Its README names the source. Delete it once a Moonstone release has
   `CollectionBar`.
@@ -26,14 +27,15 @@
 
 - **Who:** the caller's own session; the `searchAndReplace` permission on the site. Never a system
   session: the repository enforces ACLs, per-language write rights and locks on every node.
-- **Scope:** the selected node and its content down to the next page, main resource or folder. A folder
-  or the site covers only its own properties. Search rows list the same scope.
+- **What:** the properties the editor selected, each named with the item that holds it
+  (`nodeUuid`, `name`). Nothing else of the item, and nothing below it. A search row is one such pair;
+  the search lists the properties of each item, never those of its children, and never a hidden one.
 - **Text fields only:** non-protected `string` properties edited as small text, text area or rich text,
   with no value constraint, outside `jcr:`/`j:`/`wem:`/`rep:`/`mix:`/`nt:` (except `jcr:title` and
   `jcr:description`).
 - **Rich text:** only the text between tags; the replacement is escaped as text.
 - **Language:** i18n fields in the selected language only.
-- **Per node:** one save per node; a failure discards that node's changes and keeps the others.
+- **Per item:** one save per item; a failure discards that item's changes and keeps the others.
 - **Regular expressions:** at most 2 s per value.
 - Nothing is published: the editor publishes as usual.
 
@@ -47,6 +49,11 @@
 - 2026-12-03: the server applies every filter (Jahia/search-and-replace-jcontent#13); the UI no longer
   filters the rows it holds. The path filter bounds the query itself, so a narrow path also narrows the
   200 rows.
+- 2026-12-03: one row per matching property (Jahia/search-and-replace-jcontent#15). The preview and
+  the replacement take pairs of item and property, and the walk down to the next page, main resource
+  or folder is gone: a match in a page's area is a row of its area content. The search limit still
+  counts items, so a search can show more rows than items. Hidden properties (`j:fullpath`,
+  `j:nodename`) are left out of the search, since every item would add a row for them.
 - 2026-10-25: the repository moved to the Jahia org as `Jahia/search-and-replace-jcontent`.
   `Jahia/search-and-replace` (private, 2014-2022) holds the legacy module
   `org.jahia.modules:search-and-replace`: same module id, so the two cannot run on one Jahia.

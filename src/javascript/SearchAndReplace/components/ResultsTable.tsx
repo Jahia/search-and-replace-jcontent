@@ -1,13 +1,13 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
-import {Chip, DataTable, Pagination, Typography} from '@jahia/moonstone';
+import {DataTable, Pagination, Typography} from '@jahia/moonstone';
 import type {DataTableColumn, SortDirection} from '@jahia/moonstone/DataTable';
 import dayjs from 'dayjs';
 import styles from './ResultsTable.module.scss';
 import {excerptAround, htmlToText, isHtmlContent, renderHighlightedText} from '../utils/highlight.utils.tsx';
 import {sortResults} from '../utils/sort.utils.ts';
 import type {ResultSortKey} from '../utils/sort.utils.ts';
-import type {MatchingProperty, SearchNode} from '../SearchAndReplace.types.ts';
+import type {ResultRow} from '../SearchAndReplace.types.ts';
 
 const DEFAULT_ITEMS_PER_PAGE = 100;
 const ITEMS_PER_PAGE_OPTIONS = [25, 50, 100, 200];
@@ -51,85 +51,60 @@ const MatchValue = ({value, searchTerm, keyPrefix}: MatchValueProps) => {
     );
 };
 
-const reasonKey = (match: MatchingProperty) => (match.notReplaceableReason === 'DIFFERENT_SPELLING' ?
+const reasonKey = (row: ResultRow) => (row.notReplaceableReason === 'DIFFERENT_SPELLING' ?
     'label.reasonDifferentSpelling' :
     'label.reasonNotATextField');
 
-/** Tells whether a search result holds at least one property the replacement changes. */
-export const isReplaceableNode = (node: SearchNode | null | undefined) => (node?.matchingProperties || []).some(match => match && match.replaceable);
-
 /**
- * The matching properties of one result, on the one line of a table row: first those the replacement
- * changes, then, muted, those it never changes with the reason. The cell scrolls on hover.
+ * The matching text of one row, on its one line. A property the replacement never changes shows,
+ * muted, why before its text. The cell scrolls on hover.
  */
-interface MatchesCellProps {
-    readonly node: SearchNode;
+interface MatchCellProps {
+    readonly row: ResultRow;
     readonly searchTerm: string;
 }
 
-const MatchesCell = ({node, searchTerm}: MatchesCellProps) => {
+const MatchCell = ({row, searchTerm}: MatchCellProps) => {
     const {t} = useTranslation('search-and-replace');
-    const matches = (node.matchingProperties || []).filter((match): match is MatchingProperty => Boolean(match && match.name));
-    const replaceable = matches.filter(match => match.replaceable);
-    const readOnly = matches.filter(match => !match.replaceable);
+
+    if (row.replaceable) {
+        return <MatchValue value={row.value} searchTerm={searchTerm} keyPrefix={row.id}/>;
+    }
 
     return (
-        <span className={styles.matches}>
-            {replaceable.length === 0 && (
-                <Chip label={t('label.nothingToReplace')} color="warning"/>
-            )}
-            {replaceable.map((match, index) => (
-                // eslint-disable-next-line react/no-array-index-key
-                <span key={`r-${match.label}-${index}`} className={styles.match}>
-                    <Typography variant="caption" weight="bold" component="span">{match.label || match.name}</Typography>
-                    <MatchValue value={match.value} searchTerm={searchTerm} keyPrefix={`${node.uuid}-r${index}`}/>
-                </span>
-            ))}
-            {readOnly.length > 0 && (
-                <span className={`${styles.matches} ${styles.readOnly}`} role="group" aria-label={t('label.notReplacedHeading', {count: readOnly.length})}>
-                    <Typography isUpperCase variant="caption" weight="bold" component="span">
-                        {t('label.notReplacedHeading', {count: readOnly.length})}
-                    </Typography>
-                    {readOnly.map((match, index) => (
-                        // eslint-disable-next-line react/no-array-index-key
-                        <span key={`o-${match.label}-${index}`} className={styles.match}>
-                            <Typography variant="caption" weight="bold" component="span">{match.label || match.name}</Typography>
-                            <Typography isItalic variant="caption" component="span">{t(reasonKey(match))}</Typography>
-                            <MatchValue value={match.value} searchTerm={searchTerm} keyPrefix={`${node.uuid}-o${index}`}/>
-                        </span>
-                    ))}
-                </span>
-            )}
+        <span className={`${styles.match} ${styles.readOnly}`}>
+            <Typography isItalic variant="caption" component="span">{t(reasonKey(row))}</Typography>
+            <MatchValue value={row.value} searchTerm={searchTerm} keyPrefix={row.id}/>
         </span>
     );
 };
 
 /**
- * Results of a search, in a Moonstone DataTable as jContent's tables: selection, sortable columns, and
- * the Moonstone Pagination under the table. The table sorts and pages on the client.
+ * Results of a search, one row per matching property, in a Moonstone DataTable as jContent's tables:
+ * selection, sortable columns, and the Moonstone Pagination under the table. The table sorts and pages
+ * on the client.
  */
 interface ResultsTableProps {
-    readonly nodes: SearchNode[];
+    readonly rows: ResultRow[];
     readonly searchTerm: string;
     readonly selectedLanguage?: string;
     readonly siteKey?: string;
-    readonly selectedNodes: string[];
+    readonly selectedRows: string[];
     readonly onSelectionChange: (selection: string[]) => void;
 }
 
-export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, selectedNodes, onSelectionChange}: ResultsTableProps) => {
+export const ResultsTable = ({rows, searchTerm, selectedLanguage, siteKey, selectedRows, onSelectionChange}: ResultsTableProps) => {
     const {t} = useTranslation('search-and-replace');
     const [sortBy, setSortBy] = useState<ResultSortKey>('displayName');
     const [sortDirection, setSortDirection] = useState<SortDirection>('ascending');
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(DEFAULT_ITEMS_PER_PAGE);
     const collator = useMemo(() => new Intl.Collator(selectedLanguage?.replace('_', '-'), {numeric: true, sensitivity: 'base'}), [selectedLanguage]);
-    const rows = useMemo(() => nodes.filter(node => node && node.uuid), [nodes]);
     const sortedRows = useMemo(() => sortResults(rows, sortBy, sortDirection, collator), [rows, sortBy, sortDirection, collator]);
     // A page past the end, once the rows shrank, shows the last page
     const page = Math.min(currentPage, Math.max(1, Math.ceil(sortedRows.length / itemsPerPage)));
     const pageRows = useMemo(() => sortedRows.slice((page - 1) * itemsPerPage, page * itemsPerPage), [sortedRows, page, itemsPerPage]);
-    const replaceableIds = useMemo(() => new Set(rows.filter(isReplaceableNode).map(node => node.uuid)), [rows]);
+    const replaceableIds = useMemo(() => new Set(rows.filter(row => row.replaceable).map(row => row.id)), [rows]);
 
     // A new search or filter starts on the first page
     useEffect(() => {
@@ -143,18 +118,18 @@ export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, sele
         setCurrentPage(1);
     }, []);
 
-    // DataTable cannot disable one checkbox: a row with nothing to replace is greyed out and dropped here
+    // DataTable cannot disable one checkbox: a row the replacement never changes is greyed out and dropped here
     const handleSelectionChange = useCallback(
         (selection: string[]) => onSelectionChange(selection.filter(id => replaceableIds.has(id))),
         [onSelectionChange, replaceableIds]
     );
     const formatDate = useCallback((value: string | null | undefined) => (value ? dayjs(value).format('YYYY-MM-DD HH:mm') : ''), []);
 
-    const columns = useMemo((): Array<DataTableColumn<SearchNode>> => [
+    const columns = useMemo((): Array<DataTableColumn<ResultRow>> => [
         {
             key: 'displayName',
             label: t('label.name'),
-            width: width(0.22),
+            width: width(0.18),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="body" weight="bold" title={data.displayName || data.name}>
@@ -163,9 +138,20 @@ export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, sele
             )
         },
         {
+            key: 'property',
+            label: t('label.property'),
+            width: width(0.12),
+            isSortable: true,
+            render: ({data}) => (
+                <Typography isNowrap variant="caption" weight="bold" title={data.property}>
+                    {data.property}
+                </Typography>
+            )
+        },
+        {
             key: 'nodeTypeLabel',
             label: t('label.contentType'),
-            width: width(0.13),
+            width: width(0.12),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="caption" title={data.nodeType}>
@@ -176,7 +162,7 @@ export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, sele
         {
             key: 'path',
             label: t('label.path'),
-            width: width(0.24),
+            width: width(0.2),
             isSortable: true,
             render: ({data}) => (
                 <div className={styles.pathCell}>
@@ -197,17 +183,16 @@ export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, sele
         {
             key: 'lastModified',
             label: t('label.modified'),
-            width: width(0.11),
+            width: width(0.1),
             isSortable: true,
             render: ({data}) => <Typography variant="caption">{formatDate(data.lastModified)}</Typography>
         },
         {
-            key: 'matchingProperties',
-            label: t('label.matches'),
-            width: width(0.30),
-            isSortable: true,
+            key: 'value',
+            label: t('label.match'),
+            width: width(0.28),
             isScrollable: true,
-            render: ({data}) => <MatchesCell node={data} searchTerm={searchTerm}/>
+            render: ({data}) => <MatchCell row={data} searchTerm={searchTerm}/>
         }
     ], [t, siteKey, selectedLanguage, searchTerm, formatDate]);
 
@@ -220,15 +205,15 @@ export const ResultsTable = ({nodes, searchTerm, selectedLanguage, siteKey, sele
                 enablePagination={false}
                 className={styles.resultsTable}
                 aria-label={t('label.resultsTable')}
-                primaryKey="uuid"
+                primaryKey="id"
                 data={pageRows}
                 columns={columns}
-                selection={selectedNodes}
+                selection={selectedRows}
                 sortBy={sortBy}
                 sortDirection={sortDirection}
-                rowProps={({data}) => (replaceableIds.has(data.uuid) ?
+                rowProps={({data}) => (data.replaceable ?
                     {} :
-                    {'data-snr-replaceable': 'false', title: t('label.nothingToReplaceRow')})}
+                    {'data-snr-replaceable': 'false', title: t('label.notReplaceableRow', {reason: t(reasonKey(data))})})}
                 onSortChange={(key, direction) => handleSortChange(key as ResultSortKey, direction)}
                 onChangeSelection={handleSelectionChange}
             />
