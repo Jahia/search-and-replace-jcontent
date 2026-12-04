@@ -230,31 +230,23 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
         resultsHeading = resultRows.length === 1 ? t('label.oneResult') : t('label.resultCount', {count: resultRows.length});
     }
 
+    // Hidden, not removed, while the side panel takes the whole screen: the table keeps its sort and page
+    const cardClassName = sidePanel.isFullScreen ? `${styles.card} ${styles.hidden}` : styles.card;
+
     return (
         <LayoutContent
             hasPadding
-            className={sidePanel.isFullScreen ? `${styles.layout} ${styles.hidden}` : styles.layout}
+            className={styles.layout}
             data-snr-role="panel"
             header={<Header title={t('label.title', {siteInfo: siteKey})}/>}
         >
             <div className={styles.content}>
-                <section className={styles.card} aria-labelledby="snr-search-heading">
+                <section className={cardClassName} aria-labelledby="snr-search-heading">
                     <Typography component="h2" variant="heading" id="snr-search-heading">
                         {t('label.heroTitle')}
                     </Typography>
                     <Typography variant="body">{t('label.heroDescription')}</Typography>
                     <div className={styles.searchBar}>
-                        <SearchInput
-                            autoFocus
-                            className={styles.searchInput}
-                            aria-label={t('label.searchPlaceholder')}
-                            placeholder={t('label.searchPlaceholder')}
-                            value={searchTerm}
-                            size="big"
-                            onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
-                            onKeyPress={handleKeyPress}
-                            onClear={handleClear}
-                        />
                         <Dropdown
                             className={styles.searchLanguageDropdown}
                             aria-label={t('label.language')}
@@ -268,6 +260,17 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                                     setSelectedRows([]);
                                 }
                             }}
+                        />
+                        <SearchInput
+                            autoFocus
+                            className={styles.searchInput}
+                            aria-label={t('label.searchPlaceholder')}
+                            placeholder={t('label.searchPlaceholder')}
+                            value={searchTerm}
+                            size="big"
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
+                            onKeyPress={handleKeyPress}
+                            onClear={handleClear}
                         />
                     </div>
                     <div className={styles.searchOptions}>
@@ -294,111 +297,116 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                             }}
                         />
                     </div>
-                    {/* Always in view, so an editor can set a path or a content type before the first search */}
-                    <FilterBar
-                        filters={filters}
-                        nodeTypes={nodeTypeOptions}
-                        siteKey={siteKey}
-                        language={selectedLanguage}
-                        locale={uiLanguage}
-                        onChange={setFilters}
-                    />
-                    {currentSearchTerm && (
-                        <div className={styles.chips}>
-                            <Chip label={t('label.searchingFor', {term: currentSearchTerm})}/>
-                            <Chip label={t('label.searchLanguage', {language: getLanguageLabel(selectedLanguage)})}/>
-                            {matchCase && <Chip label={t('label.matchCase')}/>}
+                    {/* The last line of the card: the filters, always in view so an editor can set a path or a content
+                        type before the first search, then the Search button at its right end; Enter in the field also searches */}
+                    <div className={styles.filterLine}>
+                        <div className={styles.filters}>
+                            <FilterBar
+                                filters={filters}
+                                nodeTypes={nodeTypeOptions}
+                                siteKey={siteKey}
+                                language={selectedLanguage}
+                                locale={uiLanguage}
+                                onChange={setFilters}
+                            />
                         </div>
-                    )}
-                    {/* Last in the card, where the editor ends reading it; Enter in the field also searches */}
-                    <div className={styles.searchActions}>
-                        <div role="status">
-                            {filtersPending && (
-                                <Typography variant="caption" data-snr-role="filters-pending">{t('label.filterBar.applyOnSearch')}</Typography>
-                            )}
+                        <div className={styles.searchActions}>
+                            <div role="status">
+                                {filtersPending && (
+                                    <Typography variant="caption" data-snr-role="filters-pending">{t('label.filterBar.applyOnSearch')}</Typography>
+                                )}
+                            </div>
+                            <Button
+                                className={styles.searchButton}
+                                label={t('label.searchButton')}
+                                color="accent"
+                                size="big"
+                                isDisabled={!searchTerm.trim()}
+                                data-snr-role="search"
+                                onClick={handleSearch}
+                            />
                         </div>
-                        <Button
-                            label={t('label.searchButton')}
-                            color="accent"
-                            size="big"
-                            isDisabled={!searchTerm.trim()}
-                            data-snr-role="search"
-                            onClick={handleSearch}
-                        />
                     </div>
                 </section>
 
-                {currentSearchTerm && (
-                    <section className={styles.card} aria-labelledby="snr-results-heading" aria-busy={loading}>
-                        <div className={styles.resultsHeader}>
-                            <Typography component="h2" variant="heading" id="snr-results-heading">
-                                {resultsHeading}
-                            </Typography>
-                            <div className={styles.chips}>
-                                {searchResults?.truncated && (
-                                    <Chip label={t('label.resultsTruncated')} color="warning"/>
+                {(currentSearchTerm || sidePanel.node) && (
+                    <div className={styles.resultsRow}>
+                        {currentSearchTerm && (
+                            <section className={cardClassName} aria-labelledby="snr-results-heading" aria-busy={loading}>
+                                <div className={styles.resultsHeader}>
+                                    <Typography component="h2" variant="heading" id="snr-results-heading">
+                                        {resultsHeading}
+                                    </Typography>
+                                    <div className={styles.chips}>
+                                        {searchResults?.truncated && (
+                                            <Chip label={t('label.resultsTruncated')} color="warning"/>
+                                        )}
+                                        {selectedRows.length > 0 && (
+                                            <Chip label={selectedLabel} color="accent" data-snr-role="selected-count"/>
+                                        )}
+                                    </div>
+                                </div>
+                                {!loading && !error && hasResults && (
+                                    <div className={styles.tableToolbar}>
+                                        <Button
+                                            label={t('label.previewReplacement')}
+                                            color="accent"
+                                            isDisabled={selectedRows.length === 0}
+                                            data-snr-role="replace"
+                                            onClick={handleReplace}
+                                        />
+                                    </div>
                                 )}
-                                {selectedRows.length > 0 && (
-                                    <Chip label={selectedLabel} color="accent" data-snr-role="selected-count"/>
+
+                                {loading && (
+                                    <div className={styles.state}>
+                                        <Loader size="big"/>
+                                        <Typography variant="subheading">{t('label.searching')}</Typography>
+                                        <Typography variant="caption">{t('label.searchingDescription')}</Typography>
+                                    </div>
                                 )}
-                            </div>
-                        </div>
-                        {!loading && !error && hasResults && (
-                            <div className={styles.tableToolbar}>
-                                <Button
-                                    label={t('label.previewReplacement')}
-                                    color="accent"
-                                    isDisabled={selectedRows.length === 0}
-                                    data-snr-role="replace"
-                                    onClick={handleReplace}
-                                />
-                            </div>
-                        )}
 
-                        {loading && (
-                            <div className={styles.state}>
-                                <Loader size="big"/>
-                                <Typography variant="subheading">{t('label.searching')}</Typography>
-                                <Typography variant="caption">{t('label.searchingDescription')}</Typography>
-                            </div>
-                        )}
+                                {error && (
+                                    <div className={styles.state} role="alert">
+                                        <Typography variant="subheading" color="danger">{t('label.errorTitle')}</Typography>
+                                        <Typography variant="body" color="danger">{error.message}</Typography>
+                                    </div>
+                                )}
 
-                        {error && (
-                            <div className={styles.state} role="alert">
-                                <Typography variant="subheading" color="danger">{t('label.errorTitle')}</Typography>
-                                <Typography variant="body" color="danger">{error.message}</Typography>
-                            </div>
-                        )}
+                                {!loading && !error && !hasResults && (
+                                    <div className={styles.state} role="status">
+                                        <Typography variant="subheading">{t('label.noResultsTitle')}</Typography>
+                                        <Typography variant="body">{t('label.noResultsDescription', {term: currentSearchTerm})}</Typography>
+                                        {appliedFilterCount > 0 && (
+                                            <Button
+                                                label={t('label.clearFilters')}
+                                                variant="outlined"
+                                                data-snr-role="clear-filters"
+                                                onClick={handleClearFilters}
+                                            />
+                                        )}
+                                    </div>
+                                )}
 
-                        {!loading && !error && !hasResults && (
-                            <div className={styles.state} role="status">
-                                <Typography variant="subheading">{t('label.noResultsTitle')}</Typography>
-                                <Typography variant="body">{t('label.noResultsDescription', {term: currentSearchTerm})}</Typography>
-                                {appliedFilterCount > 0 && (
-                                    <Button
-                                        label={t('label.clearFilters')}
-                                        variant="outlined"
-                                        data-snr-role="clear-filters"
-                                        onClick={handleClearFilters}
+                                {!loading && !error && hasResults && (
+                                    <ResultsTable
+                                        rows={resultRows}
+                                        selectedLanguage={selectedLanguage}
+                                        siteKey={siteKey}
+                                        searchTerm={currentSearchTerm}
+                                        matchCase={matchCase}
+                                        selectedRows={selectedRows}
+                                        previewedUuid={sidePanel.previewedUuid}
+                                        onSelectionChange={setSelectedRows}
+                                        onOpenSidePanel={handleOpenSidePanel}
                                     />
                                 )}
-                            </div>
+                            </section>
                         )}
-
-                        {!loading && !error && hasResults && (
-                            <ResultsTable
-                                rows={resultRows}
-                                selectedLanguage={selectedLanguage}
-                                siteKey={siteKey}
-                                searchTerm={currentSearchTerm}
-                                matchCase={matchCase}
-                                selectedRows={selectedRows}
-                                previewedUuid={sidePanel.previewedUuid}
-                                onSelectionChange={setSelectedRows}
-                                onOpenSidePanel={handleOpenSidePanel}
-                            />
-                        )}
-                    </section>
+                        <div className={sidePanel.isFullScreen ? `${styles.sidePanel} ${styles.sidePanelFullScreen}` : styles.sidePanel}>
+                            <ResultSidePanel node={sidePanel.node}/>
+                        </div>
+                    </div>
                 )}
 
                 {replaceModalOpen && (
@@ -420,7 +428,7 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
 
 /**
  * Search and Replace: find a term in a site and replace it in the properties the editor selects.
- * jContent's side panel opens at the right of the screen, and the results stay beside it.
+ * jContent's side panel opens below the search card, at the right of the results.
  */
 export const SearchAndReplace = (props: SearchAndReplaceProps) => {
     const sidePanel = useResultSidePanel();
@@ -428,7 +436,6 @@ export const SearchAndReplace = (props: SearchAndReplaceProps) => {
     return (
         <div className={styles.root}>
             <SearchAndReplaceScreen {...props} sidePanel={sidePanel}/>
-            <ResultSidePanel node={sidePanel.node}/>
         </div>
     );
 };

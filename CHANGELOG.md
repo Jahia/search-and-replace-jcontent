@@ -46,16 +46,20 @@
   the content of a page's area is a row of that content, not of the page. The replace dialog no longer
   asks which properties to change.
 - A Match case box sits under the search field, before the option to find parts of words, off by
-  default. Checked, the search finds the term in its case only, a chip says so, and the preview and the
-  replacement keep that case: "Acme" changes "Acme Corp" and leaves "ACME CORP" as it is. The search
-  row keeps the field and the language list, so the field keeps its width.
-- The Search button sits alone on the last line of the search card, at its right edge, below the filter
-  bar and the summary of the search; it was beside the search field. Enter in the field still searches,
-  and the button stays greyed out while the field is empty.
+  default. Checked, the search finds the term in its case only, and the preview and the replacement
+  keep that case: "Acme" changes "Acme Corp" and leaves "ACME CORP" as it is. The search row keeps the
+  language list and the field, so the field keeps its width.
+- The language list sits at the left of the search field; it was at its right.
+- The Search button sits at the right end of the last line of the search card, the line of the filter
+  bar; it was beside the search field. Enter in the field still searches, and the button stays greyed
+  out while the field is empty.
+- The chips at the bottom of the search card that repeated the search, such as "Search: "paris"" and
+  "Language: French (fr)", are gone.
 - Each row ends with three dots, as in browse-content-types. Their menu holds Edit, which opens the
   item in Content Editor in the language of the search; Open parent in jContent, which opens its parent
   page or content folder in a new tab; and Open in side panel, which shows the item in jContent's side
-  panel while the results stay beside it. The link to the parent is gone from the Path column.
+  panel. The panel opens below the search card, at the right of the results, and stays in view while
+  the page scrolls the results. The link to the parent is gone from the Path column.
 - The replace dialog is larger: 800 px wide instead of 600 px, and its preview step fills the screen
   but for a 32 px margin. The preview folds each item: its header names the item and counts the
   properties that change. A click unfolds it, with each value before and after side by side.

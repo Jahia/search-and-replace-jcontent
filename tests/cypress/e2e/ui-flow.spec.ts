@@ -152,18 +152,19 @@ describe('Search and replace - jContent app', () => {
         readProperty(childPath, 'jcr:title', 'en').its('value').should('eq', 'Child about Globex');
     });
 
-    it('puts the Search button on the last line of the search card, at its right edge', () => {
+    it('puts the Search button at the right end of the line of the filter bar, the last line of the search card', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         const checkPlace = () => cy.get('section[aria-labelledby="snr-search-heading"]').should($card => {
-            const button = $card.find('[data-snr-role="search"]')[0];
-            const line = button.parentElement;
+            const button = $card.find('[data-snr-role="search"]')[0].getBoundingClientRect();
             const searchRow = $card.find('[class*="searchBar"]')[0].getBoundingClientRect();
-            const filterBar = $card.find('[data-snr-role="filter-bar"]')[0].getBoundingClientRect();
-            expect($card[0].lastElementChild, 'the last line of the card').to.eq(line);
-            expect(line.querySelectorAll('button'), 'the only button of its line').to.have.length(1);
-            expect(button.getBoundingClientRect().top, 'below the filter bar').to.be.at.least(filterBar.bottom);
-            expect(Math.abs(searchRow.right - button.getBoundingClientRect().right), 'at the right edge').to.be.lessThan(2);
+            const bar = $card.find('[data-snr-role="filter-bar"]')[0];
+            const filterBar = bar.getBoundingClientRect();
+            expect(($card[0].lastElementChild as HTMLElement).contains(bar), 'the filter bar on the last line of the card').to.equal(true);
+            expect(button.top, 'on the line of the filter bar').to.be.lessThan(filterBar.bottom);
+            expect(button.bottom, 'on the line of the filter bar').to.be.greaterThan(filterBar.top);
+            expect(button.left, 'after the filter bar').to.be.at.least(filterBar.right);
+            expect(Math.abs(searchRow.right - button.right), 'at the right edge').to.be.lessThan(2);
         });
         cy.get('[data-snr-role="search"]').should('be.visible').and('be.disabled').and('have.text', 'Search');
         checkPlace();
@@ -172,25 +173,23 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-snr-role="search"]').should('be.enabled').click();
         cy.get('table tbody tr').should('have.length', 2);
         checkPlace();
-        // Below the summary of the search too
-        cy.contains('[class*=chips]', 'wombat').then($chips => {
-            cy.get('[data-snr-role="search"]').should($button => {
-                expect($button[0].getBoundingClientRect().top, 'below the summary').to.be.at.least($chips[0].getBoundingClientRect().bottom);
-            });
-        });
+        // No chip sums up the search: the field, the language list and the options show it
+        cy.get('section[aria-labelledby="snr-search-heading"] .moonstone-chip').should('not.exist');
     });
 
     it('finds and replaces the term in its case only once Match case is checked', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
-        // The search row holds the field and the language list, and the field takes its free width
+        // The search row holds the language list, then the field, which takes the free width
         cy.get('input[placeholder="Enter text to search for..."]').closest('[class*="searchBar"]').should($row => {
             const row = $row[0].getBoundingClientRect();
             const items = [...$row[0].children].map(child => child.getBoundingClientRect());
             const gap = parseFloat(getComputedStyle($row[0]).columnGap);
-            expect(items, 'field and language list').to.have.length(2);
+            expect(items, 'language list and field').to.have.length(2);
+            expect(($row[0].firstElementChild as HTMLElement).querySelector('input[placeholder="Enter text to search for..."]'), 'the language list first').to.equal(null);
             expect(items[1].top, 'on one line').to.eq(items[0].top);
-            expect(items[0].width, 'the field takes the free width').to.be.closeTo(row.width - items[1].width - gap, 2);
+            expect(items[0].right, 'the language list at the left').to.be.at.most(items[1].left);
+            expect(items[1].width, 'the field takes the free width').to.be.closeTo(row.width - items[0].width - gap, 2);
         });
         // Match case sits on the line below, just before the option to find parts of words
         cy.contains('label', 'Match case').next('label').find('#search-and-replace-deep-search-label').should('exist');
@@ -198,7 +197,7 @@ describe('Search and replace - jContent app', () => {
         cy.get('table tbody tr').should('have.length', 2);
         // Clicks as an editor does: no force, so a control that cannot be clicked fails the test
         cy.contains('label', 'Match case').find('input[type=checkbox]').should('not.be.checked').click();
-        cy.contains('[class*=chips]', 'Match case').should('be.visible');
+        cy.contains('label', 'Match case').find('input[type=checkbox]').should('be.checked');
         cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Quasar lights');
         cy.get('table tbody tr').first().find('input[type=checkbox]').click();
         cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
@@ -680,6 +679,21 @@ describe('Search and replace - jContent app', () => {
         // One click opens the side panel on that item, and selects nothing
         eyeOf('Aardvark wombat').click();
         cy.get('[data-sel-role="side-panel"]').should('be.visible').and('contain.text', 'sort-aardvark');
+        // The panel splits the results only: below the search card, which keeps its width, at the right of the
+        // results, as high as the part of the screen in view
+        cy.get('[data-sel-role="side-panel"]').should($panel => {
+            const doc = $panel[0].ownerDocument;
+            const panel = $panel[0].getBoundingClientRect();
+            const search = (doc.querySelector('section[aria-labelledby="snr-search-heading"]') as HTMLElement).getBoundingClientRect();
+            const results = (doc.querySelector('section[aria-labelledby="snr-results-heading"]') as HTMLElement).getBoundingClientRect();
+            const area = doc.querySelector('.moonstone-layoutContent') as HTMLElement;
+            const padding = parseFloat(getComputedStyle(area).paddingTop) + parseFloat(getComputedStyle(area).paddingBottom);
+            expect(panel.top, 'below the search card').to.be.at.least(search.bottom);
+            expect(search.right, 'the search card keeps its width').to.be.at.least(panel.right - 1);
+            expect(results.right, 'the results at its left').to.be.at.most(panel.left);
+            expect(panel.top, 'level with the results').to.be.closeTo(results.top, 1);
+            expect(panel.height, 'as high as the part in view').to.be.closeTo(area.clientHeight - padding, 2);
+        });
         cy.contains('tr', 'Aardvark wombat').should('have.attr', 'data-snr-previewed', 'true');
         cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
         // Away from the pointer, the eye stays on the row whose item the side panel shows, inside the row

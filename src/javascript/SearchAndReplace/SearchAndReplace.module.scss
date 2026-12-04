@@ -1,6 +1,6 @@
 @use 'shared' as *;
 
-// A row: the screen, and at its right jContent's side panel, which sets its own width (600 px)
+// The box of the screen, which fills the area jContent gives it
 .root {
     display: flex;
     flex: 1 1 auto;
@@ -10,9 +10,9 @@
     min-height: 0;
 }
 
-// The screen: the rest of the width (LayoutContent's padding is the margin), sized on its container
-// rather than on its widest content, and a stacking context so the DataTable rows cannot paint over
-// the Moonstone Modal portaled to <body>.
+// The screen (LayoutContent's padding is the margin), sized on its container rather than on its widest
+// content, and a stacking context so the DataTable rows cannot paint over the Moonstone Modal portaled
+// to <body>.
 .layout {
     flex: 1 1 0;
     min-width: 0;
@@ -20,9 +20,9 @@
     isolation: isolate;
 }
 
-// Hidden, not removed, while the side panel takes the whole screen: the table keeps its sort and page
-.hidden {
-    display: none;
+// The area that scrolls is a size container: the side panel takes the height of the part in view
+.layout > :global(.moonstone-layoutContent) {
+    container-type: size;
 }
 
 .content {
@@ -38,6 +38,10 @@
     @include card;
 }
 
+.card.hidden {
+    display: none;
+}
+
 .state {
     align-items: center;
     text-align: center;
@@ -51,7 +55,7 @@
     align-items: center;
 }
 
-// The field grows to fill its row, beside the language list
+// The language list, then the field, which grows to fill its row
 .searchInput {
     flex: 1 1 160px;
     min-width: 0;
@@ -95,12 +99,65 @@
     align-items: center;
 }
 
-// The Search button on the last line of the card, at its right edge, after the line on filters not applied yet
-.searchActions {
+// The last line of the card: the filter bar, then at the right end the line on filters not applied yet and
+// the Search button. The bar wraps its chips rather than push the button to a line of its own.
+.filterLine {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
     gap: $spacing-unit * 2;
+}
+
+.filters {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.searchActions {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: $spacing-unit * 2;
+    min-width: 0;
+    margin-left: auto;
+}
+
+.searchButton {
+    flex: none;
+}
+
+// The results, and at their right jContent's side panel, which sets its own width (600 px) in a flex row
+.resultsRow {
+    display: flex;
+    gap: var(--moon-spacing-large, 24px);
+    align-items: flex-start;
+    min-width: 0;
+}
+
+// A stacking context, so the sticky header of the DataTable (z-index 5) stays under the panel. In a narrow
+// window the rows stop at the edge of the card; clip, not hidden, keeps the page the scroller of that header.
+.resultsRow > .card {
+    flex: 1 1 0;
+    isolation: isolate;
+    overflow-x: clip;
+}
+
+// No box of its own: the root of jContent's panel is the item of the row, with the width jContent gives it
+.sidePanel {
+    display: contents;
+}
+
+// The panel stays at the top of the part in view, at its height, while the page scrolls the results. It
+// gives way in a window too narrow for its 600 px, so its close button stays in view.
+.resultsRow > .sidePanel > * {
+    position: sticky;
+    top: 0;
+    flex-shrink: 1;
+    height: 100cqh;
+}
+
+// The panel takes the whole screen, below the header, while the cards hide
+.resultsRow > .sidePanelFullScreen > * {
+    position: static;
 }
 
 // Results card

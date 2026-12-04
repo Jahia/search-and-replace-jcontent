@@ -91,6 +91,13 @@
   jContent exports no renderer with a tooltip. The menu entry stays, for touch screens. Rows keep
   `flex-wrap: nowrap`, as jContent's do: Moonstone wraps them, and the table narrowed by the side panel
   put the actions under the row.
+- 2026-12-04: the side panel splits the results only, below the search card, which keeps the whole
+  width. `ContentSidePanel` sets its width as a flex item of a row, so it sits in a row with the results
+  card; its wrapper is `display: contents`. The page still scrolls as one: the panel is sticky, and takes
+  `100cqh` of the scroll area of `LayoutContent`, a size container. The results card is a stacking context, so the sticky
+  header of the DataTable stays under the panel. In a window too narrow for 600 px, the panel gives way,
+  so its close button stays in view. Full screen hides both cards, kept mounted so the table keeps its
+  sort and page, and the panel fills the area under the header.
 - 2026-12-04: one replace dialog, the terms above the preview (Jahia/search-and-replace-jcontent#53).
   Replace sends the replacement term of the preview shown, and stays disabled while the field holds
   another term, so the editor cannot replace a term they did not preview. A page of the preview keeps

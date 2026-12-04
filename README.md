@@ -98,10 +98,10 @@ It provides:
 - Listed in jContent's Additional accordion, with the other apps.
 - The search field is a Moonstone `SearchInput`: its cross empties the term, the results and the
   selection, and keeps the filters in the bar for the next search.
-- Language dropdown based on site active languages. It starts on the language of jContent's language
-  switcher, and follows the switcher when it changes.
-- The Search button sits alone on the last line of the search card, at its right edge, below the filter
-  bar and the summary of the search. Enter in the search field also starts the search.
+- Language dropdown at the left of the search field, based on site active languages. It starts on the
+  language of jContent's language switcher, and follows the switcher when it changes.
+- The Search button sits at the right end of the last line of the search card, the line of the filter
+  bar. Enter in the search field also starts the search.
 - A filter bar in the search card, below the option to find parts of words, a copy of the Moonstone
   `CollectionBar` (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). It shows
   before the first search, so a path or a content type can be set first. Content type and path are
@@ -122,8 +122,9 @@ It provides:
   - Three dots at the end of the row, as in browse-content-types, open a menu of three actions: Edit
     opens the item in Content Editor, in the language of the search; Open parent in jContent opens its
     parent page or content folder in a new tab; Open in side panel shows the item in jContent's side
-    panel (preview, details, history, usages), with the results beside it. The panel's own button
-    closes it.
+    panel (preview, details, history, usages). The panel opens below the search card, at the right of
+    the results, and stays in view while the page scrolls the results. Its full-screen button hides the
+    cards, and its own button closes it.
   - An eye beside the three dots opens the side panel in one click. It shows on the row under the
     pointer, on the row a keyboard user is in, and on the row whose item the side panel shows.
   - Selecting a row selects that property of that item.
