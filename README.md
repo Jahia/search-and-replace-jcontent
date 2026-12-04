@@ -129,8 +129,11 @@ It provides:
   until a row is selected; then its label counts the selected properties, such as "Replace in 3
   properties".
 - Replace modal, 800 px wide, with a preview per item of the selected properties. The preview step
-  fills the screen but for a 32 px margin. Each item is folded: its header names the item and counts
-  the properties that change, and a click unfolds it, with each value before and after side by side.
+  fills the screen but for a 32 px margin. Each item is folded: its header names the item, shows its
+  content type as a badge, counts the properties that change, and gives its path at the right, cut on
+  the left past 80 characters (whole on hover). A click unfolds it: each property that changes, named
+  by its label and its technical name, such as "Title (jcr:title)", with its current value on the
+  left and its new value on the right.
   The preview shows 20 items per page, or 10 or 50, with the Moonstone pagination under the list. The
   server computes the preview of the page shown only; the replacement applies to every selected item,
   on every page.
@@ -188,8 +191,10 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
 - `previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`:
   one preview per item, in the order of `properties`, with each of its properties that
   `replaceInNodes` would change, without writing; an item that cannot be read gets an `error` instead
-  of failing the call. The replace dialog shows this preview, one page of items at a time: it sends
-  the properties of the items of the page shown only.
+  of failing the call. The `label` of a property preview is the label of its definition in
+  `language`, such as "Title", or its name when the definition has none. The replace dialog shows
+  this preview, one page of items at a time: it sends the properties of the items of the page shown
+  only.
 
 ### Mutation operations
 - `replaceInNodes(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`

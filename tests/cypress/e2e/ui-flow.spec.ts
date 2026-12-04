@@ -26,6 +26,10 @@ describe('Search and replace - jContent app', () => {
     const siteKey = 'snr-ui';
     const pagePath = `/sites/${siteKey}/home/snr-page`;
     const childPath = `${pagePath}/snr-child`;
+    // Longer than the 80 characters a preview header shows of a path; the name of the item does not hold
+    // the term "platypus", which would add a row for its system name
+    const deepFolders = ['snr-folder-with-a-long-name-for-the-path', 'a-second-folder-with-a-long-name-inside'];
+    const deepPath = `/sites/${siteKey}/contents/${deepFolders.join('/')}/monotreme`;
     const admin: TestUser = {username: 'snr-ui-admin', password: 'snrAdmin1234'};
 
     before(() => {
@@ -55,6 +59,12 @@ describe('Search and replace - jContent app', () => {
                 {name: 'case-lower', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a quasar far away'}]},
                 {name: 'long-name', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: `The bilby ${'digs long burrows in the red sand of the desert, '.repeat(8)}`}]}
             ]
+        });
+        addNodeTree(`/sites/${siteKey}/contents`, {
+            name: deepFolders[0], type: 'jnt:contentFolder',
+            children: [{name: deepFolders[1], primaryNodeType: 'jnt:contentFolder', children: [
+                {name: 'monotreme', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Platypus eggs'}]}
+            ]}]
         });
         addNodeTree(`/sites/${siteKey}/contents`, {
             name: 'pager', type: 'jnt:contentFolder',
@@ -119,13 +129,15 @@ describe('Search and replace - jContent app', () => {
         cy.contains('button', 'Replace in 1 property').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('Initech');
         cy.contains('button', 'Preview').click();
-        // The result is folded: its header names the item and counts the properties that change
-        cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 1)
+        // The result is folded: its header names the item and its type, counts the properties that change, and gives its path
+        cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 1).as('item')
             .find('button[aria-expanded]').as('header')
-            .should('have.attr', 'aria-expanded', 'false').and('have.text', 'Globex page: 1 property changes');
+            .should('have.attr', 'aria-expanded', 'false').and('have.text', 'Globex page Page 1 property changes');
+        cy.get('@item').find('[data-snr-role="preview-item-path"]').should('have.text', pagePath).and('have.attr', 'title', pagePath);
         cy.get('[role=dialog]').contains('All about Initech').should('not.be.visible');
         cy.get('@header').click();
         cy.get('[role=dialog]').contains('All about Initech').should('be.visible');
+        cy.get('@item').find('[data-snr-role="preview-property"]').children().first().should('have.text', 'Description (jcr:description)');
         cy.contains('[role=dialog]', 'Initech page').should('not.exist');
         cy.contains('[role=dialog]', 'Child about').should('not.exist');
         cy.contains('button', 'Execute Replace').click();
@@ -216,8 +228,8 @@ describe('Search and replace - jContent app', () => {
         });
         cy.get('[role=dialog] [data-snr-role="preview-item"] button[aria-expanded]').should('have.length', 2).then($headers => {
             expect([...$headers].map(header => header.textContent)).to.have.members([
-                'Aardvark wombat: 1 property changes',
-                'Zebra wombat: 1 property changes'
+                'Aardvark wombat Simple text 1 property changes',
+                'Zebra wombat Simple text 1 property changes'
             ]);
             expect([...$headers].map(header => header.getAttribute('aria-expanded'))).to.deep.equal(['false', 'false']);
         });
@@ -227,10 +239,21 @@ describe('Search and replace - jContent app', () => {
         cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Aardvark wombat').click();
         cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Aardvark wombat').should('have.attr', 'aria-expanded', 'true');
         cy.get('[role=dialog]').contains('Aardvark numbat').should('be.visible');
-        cy.contains('[role=dialog] [data-snr-role="preview-item"]', 'Aardvark wombat').within(() => {
-            cy.contains('Before').should('be.visible');
-            cy.contains('After').should('be.visible');
+        // A property: its label and its technical name, a size above the summary of the header, then the
+        // current value left of the new one, with no Before or After badge
+        cy.contains('[role=dialog] [data-snr-role="preview-item"]', 'Aardvark wombat').find('[data-snr-role="preview-property"]').should($property => {
+            const [label, values] = [...$property[0].children] as HTMLElement[];
+            const [current, next] = [...values.children] as HTMLElement[];
+            const summary = ($property[0].closest('[data-snr-role="preview-item"]') as HTMLElement).querySelector('button .moonstone-typography:last-child') as HTMLElement;
+            expect(label.textContent, 'property').to.eq('Text (text)');
+            expect(parseFloat(getComputedStyle(label).fontSize), 'property size').to.be.greaterThan(parseFloat(getComputedStyle(summary).fontSize));
+            expect(values.children, 'values only').to.have.length(2);
+            expect(current.textContent, 'current value').to.eq('Aardvark wombat');
+            expect(next.textContent, 'new value').to.eq('Aardvark numbat');
+            expect(current.getBoundingClientRect().right, 'side by side').to.be.at.most(next.getBoundingClientRect().left);
         });
+        cy.get('[role=dialog]').contains('Before').should('not.exist');
+        cy.get('[role=dialog]').contains('After').should('not.exist');
         cy.get('[role=dialog]').contains('Zebra numbat').should('not.be.visible');
         // A second click folds it again
         cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Aardvark wombat').click();
@@ -258,6 +281,43 @@ describe('Search and replace - jContent app', () => {
             expect(label.scrollWidth, 'label cut').to.be.greaterThan(label.clientWidth);
             expect(header.getBoundingClientRect().right, 'inside the dialog').to.be.at.most(1440 - 32);
         });
+    });
+
+    it('shows the type of each item next to its name, and its path at the top right, cut on the left', () => {
+        cy.viewport(1440, 900);
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('platypus{enter}');
+        cy.get('table tbody tr').should('have.length', 1).find('input[type=checkbox]').click();
+        cy.contains('button', 'Replace in 1 property').click();
+        cy.get('input[placeholder="Enter replacement text..."]').type('echidna');
+        cy.contains('button', 'Preview').click();
+        cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 1).as('item');
+        // The badge gives the label of the type, and its node type on hover
+        cy.get('@item').find('[data-snr-role="preview-item-type"]').should('have.text', 'Simple text').and('have.attr', 'title', 'jnt:text');
+        // The path keeps its end, from a folder, and gives the whole path on hover
+        cy.get('@item').find('[data-snr-role="preview-item-path"]')
+            .should('have.text', '…/a-second-folder-with-a-long-name-inside/monotreme')
+            .and('have.attr', 'title', deepPath);
+        cy.get('@item').should($item => {
+            const card = $item[0].getBoundingClientRect();
+            const name = ($item[0].querySelector('button .moonstone-typography') as HTMLElement).getBoundingClientRect();
+            const type = ($item[0].querySelector('[data-snr-role="preview-item-type"]') as HTMLElement).getBoundingClientRect();
+            const path = ($item[0].querySelector('[data-snr-role="preview-item-path"]') as HTMLElement).getBoundingClientRect();
+            expect(type.left, 'badge right after the name').to.be.within(name.right, name.right + 16);
+            expect(type.top, 'badge on the line of the name').to.be.lessThan(name.bottom);
+            expect(path.top, 'path on the line of the name').to.be.lessThan(name.bottom);
+            expect(card.right - path.right, 'path at the right of the card').to.be.lessThan(16);
+        });
+        // Folded until a click on its header
+        cy.get('[role=dialog]').contains('echidna eggs').should('not.be.visible');
+        cy.get('@item').find('button[aria-expanded]').should('have.attr', 'aria-expanded', 'false').click();
+        cy.get('@item').find('button[aria-expanded]').should('have.attr', 'aria-expanded', 'true');
+        cy.get('[role=dialog]').contains('echidna eggs').should('be.visible');
+        cy.contains('button', 'Back').click();
+        cy.contains('button', 'Cancel').click();
+        cy.get('[role=dialog]').should('not.exist');
+        readProperty(deepPath, 'text', 'en').its('value').should('eq', 'Platypus eggs');
     });
 
     it('previews one page of items at a time, and replaces the items of every page', () => {

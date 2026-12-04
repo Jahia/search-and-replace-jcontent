@@ -51,20 +51,29 @@
   panel while the results stay beside it. The link to the parent is gone from the Path column.
 - The replace dialog is larger: 800 px wide instead of 600 px, and its preview step fills the screen
   but for a 32 px margin. The preview folds each item: its header names the item and counts the
-  properties that change, such as "Globex page: 2 properties change". A click unfolds it, with each
-  value before and after side by side.
+  properties that change. A click unfolds it, with each value before and after side by side.
 - The preview of the replace dialog shows one page of items at a time, 20 by default, with the Moonstone
   pagination under the list. Each page asks the server for the preview of its items only, so a preview
   of 200 items no longer loads them all at once. The replacement still applies to every selected item,
   on every page, and the dialog says so when the selection takes more than one page.
+- Each item of the preview shows its content type as a badge next to its name, such as "Agence Paris"
+  and "News entry", and its path at the top right. A path longer than 80 characters keeps its end, such
+  as "…/news/2026/agence-paris", and shows whole on hover. Two items with the same name no longer look
+  the same.
 - The results list every place the term appears, also those a replacement does not change, as rows that
   cannot be selected. New: a row for the system name of an item, such as `agence-paris` for "agence",
   and a row for a reference to an item whose system name or title holds the term, which shows that
   item's title and path. Such an item, or a content reference to it, used to be missing from the
   results.
+- An unfolded item of the preview names each property by its label, one size bigger, then its technical
+  name, such as "Title (jcr:title)"; a property with no label shows its technical name once. The
+  "Before" and "After" badges are gone: the current value stays on the left and the new value on the
+  right.
 
 ### API
 
+- The `label` of a property in `previewReplace` is the label of its definition in the language of the
+  request, such as "Title" for `jcr:title`. It was the name of the property.
 - The server applies the filters. graphql-java-annotations built `SearchAndReplaceSearchFiltersInput`
   through its no-argument constructor, so every filter reached `searchNodes` empty; the screen only
   filtered the 200 rows it held. The input now has one constructor with a parameter per field.
