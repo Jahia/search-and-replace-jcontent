@@ -41,7 +41,8 @@ describe('Search and replace - jContent app', () => {
                 {name: 'sort-zebra', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Zebra wombat'}]},
                 {name: 'sort-aardvark', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Aardvark wombat'}]},
                 {name: 'case-title', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Quasar lights'}]},
-                {name: 'case-lower', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a quasar far away'}]}
+                {name: 'case-lower', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a quasar far away'}]},
+                {name: 'long-name', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: `The bilby ${'digs long burrows in the red sand of the desert, '.repeat(8)}`}]}
             ]
         });
         createTestUser(admin, `/sites/${siteKey}`, ['site-administrator']);
@@ -173,6 +174,25 @@ describe('Search and replace - jContent app', () => {
         cy.contains('button', 'Cancel').click();
         cy.get('[role=dialog]').should('not.exist');
         readProperty(`/sites/${siteKey}/contents/snr/sort-aardvark`, 'text', 'en').its('value').should('eq', 'Aardvark wombat');
+    });
+
+    it('keeps a long name on the line of its chevron in the preview, cut with an ellipsis', () => {
+        cy.viewport(1440, 900);
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('bilby{enter}');
+        cy.get('table tbody tr').should('have.length', 1).find('input[type=checkbox]').click();
+        cy.contains('button', 'Replace in 1 property').click();
+        cy.get('input[placeholder="Enter replacement text..."]').type('bandicoot');
+        cy.contains('button', 'Preview').click();
+        cy.get('[role=dialog] [data-snr-role="preview-item"] button[aria-expanded]').should($header => {
+            const header = $header[0];
+            const label = header.querySelector('.moonstone-typography') as HTMLElement;
+            const chevron = header.querySelector('svg') as SVGElement;
+            expect(label.getBoundingClientRect().top, 'label beside the chevron').to.be.lessThan(chevron.getBoundingClientRect().bottom);
+            expect(label.scrollWidth, 'label cut').to.be.greaterThan(label.clientWidth);
+            expect(header.getBoundingClientRect().right, 'inside the dialog').to.be.at.most(1440 - 32);
+        });
     });
 
     it('uses the full width of the panel', () => {

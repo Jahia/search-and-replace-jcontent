@@ -55,6 +55,11 @@ $modal-margin: 32px;
     border: 1px solid var(--color-gray_light, #dadada);
     border-radius: $spacing-unit;
 
+    // A long name stays on the line of the chevron, and ends with an ellipsis
+    :global(.moonstone-collapsible_button) {
+        flex-wrap: nowrap;
+    }
+
     // The header shows the name of the item as the editor wrote it, not in capitals
     :global(.moonstone-collapsible_button .moonstone-typography) {
         text-transform: none;
