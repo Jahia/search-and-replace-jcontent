@@ -79,6 +79,11 @@
   gone. Replace, renamed from "Execute Replace", is a big accent button in the footer, beside Cancel; it
   stays greyed out until the preview shown matches the replacement term in the field, and a changed term
   marks the preview out of date.
+- An eye shows on the result row under the pointer, beside the three dots, as jContent's lists show their
+  row actions. One click on it opens the item in jContent's side panel, without selecting or unselecting
+  the row. The eye also shows on the row a keyboard user is in, and on the row whose item the side panel
+  shows. The three-dots menu keeps its Open in side panel entry. A row stays on one line when the side
+  panel narrows the table; its actions used to drop under the row.
 
 ### API
 

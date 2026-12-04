@@ -120,6 +120,8 @@ It provides:
     parent page or content folder in a new tab; Open in side panel shows the item in jContent's side
     panel (preview, details, history, usages), with the results beside it. The panel's own button
     closes it.
+  - An eye beside the three dots opens the side panel in one click. It shows on the row under the
+    pointer, on the row a keyboard user is in, and on the row whose item the side panel shows.
   - Selecting a row selects that property of that item.
   - Each column but the matching text sorts from its header. The table starts sorted by name.
   - The matching text on one line, which scrolls on hover. A property the replacement never changes
