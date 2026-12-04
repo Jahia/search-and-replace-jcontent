@@ -310,6 +310,9 @@ only.
   - `MAX_SEARCH_TERM_LENGTH = 512`
   - `MAX_FILTER_PROPERTIES = 500`
 - The replace dialog reuses the rows of the search instead of searching again.
+- A performance test measures the search, the preview and the replacement on a generated site of
+  10,000 news (see Tests). [`tests/performance/REPORT.md`](tests/performance/REPORT.md) gives the
+  times and the server load of a run, and says whether these limits hold.
 
 ## 7. Date Filter Behavior
 
@@ -387,6 +390,13 @@ Fixture sites are built from `dx-base-demo-templates`; on an instance without it
 
 - Mutation check of the guards: `scripts/mutation/run-mutants.sh` (same environment variables) disables
   each security or selection check in turn, redeploys, and expects its Cypress spec to fail.
+- Performance test (`tests/performance/`, Node 22, nothing to install): generates a site of 10,000 news
+  in English and French on its first run, then times each step and reads the load of the server (heap,
+  JCR queries and reads). Run it before a release, on a local Jahia only:
+
+```bash
+JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=root1234 node tests/performance/run.mjs
+```
 
 ## 11. Troubleshooting
 
@@ -419,6 +429,7 @@ src/main/java/org/jahia/modules/searchandreplace/graphql/   # GraphQL fields, se
 src/main/java/org/jahia/modules/searchandreplace/service/   # text fields, replacer, replace engine
 src/main/import/permissions.xml                             # searchAndReplace permission (under site-admin)
 tests/                                                      # Cypress suite
+tests/performance/                                          # performance test, its site generator and report
 scripts/mutation/                                           # mutation check of the guards
 src/main/resources/javascript/locales/                      # i18n labels
 src/javascript/AdminPanel/                                  # Jahia route registration

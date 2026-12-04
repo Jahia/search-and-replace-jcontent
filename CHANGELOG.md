@@ -87,6 +87,10 @@
   gone.
 - Moonstone 2.21.1.
 - `@floating-ui/react` and `clsx`, which the copied `CollectionBar` imports.
+- A performance test, `node tests/performance/run.mjs`: it generates a site of 10,000 news in English
+  and French, then measures the search, the preview and the replacement, with the time of each step and
+  the load of the server (bytes allocated, garbage collections, JCR queries and reads).
+  `tests/performance/REPORT.md` holds a run and the verdict on the limits.
 
 - The repository moved to the Jahia organisation as `Jahia/search-and-replace-jcontent` (the pom's `scm`
   points there); the module id stays `search-and-replace`.

@@ -39,3 +39,6 @@ buildNumber.properties
 
 # Vite federation temporary files
 .__*
+
+# Performance test reports
+/tests/performance/results/
