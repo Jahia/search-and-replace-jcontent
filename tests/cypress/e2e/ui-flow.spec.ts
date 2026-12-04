@@ -129,9 +129,10 @@ describe('Search and replace - jContent app', () => {
         cy.get('table tbody tr').filter(':contains("Globex page")').should('have.length', 2);
         cy.contains('tr', 'jcr:description').should('contain.text', 'Globex page').find('input[type=checkbox]').click();
         cy.contains('3 results').should('be.visible');
-        cy.contains('button', 'Replace in 1 property').click();
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
+        cy.get('[data-snr-role="replace"]').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('Initech');
-        cy.contains('button', 'Preview').click();
+        cy.get('[data-snr-role="preview"]').click();
         // The result is folded: its header names the item and its type, counts the properties that change, and gives its path
         cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 1).as('item')
             .find('button[aria-expanded]').as('header')
@@ -199,9 +200,10 @@ describe('Search and replace - jContent app', () => {
         cy.contains('[class*=chips]', 'Match case').should('be.visible');
         cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Quasar lights');
         cy.get('table tbody tr').first().find('input[type=checkbox]').click();
-        cy.contains('button', 'Replace in 1 property').click();
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
+        cy.get('[data-snr-role="replace"]').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('Pulsar');
-        cy.contains('button', 'Preview').click();
+        cy.get('[data-snr-role="preview"]').click();
         cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Quasar lights').click();
         cy.get('[role=dialog]').contains('Pulsar lights').should('be.visible');
         cy.get('[data-snr-role="run-replace"]').click();
@@ -218,7 +220,8 @@ describe('Search and replace - jContent app', () => {
         cy.get('table tbody tr').should('have.length', 2);
         cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').click();
         cy.contains('tr', 'Zebra wombat').find('input[type=checkbox]').click();
-        cy.contains('button', 'Replace in 2 properties').click();
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '2 selected');
+        cy.get('[data-snr-role="replace"]').click();
         // 32 px from each edge of the screen, from the start, and above jContent's primary nav (56 px wide)
         cy.get('[role=dialog]').should($dialog => {
             const dialog = $dialog[0].getBoundingClientRect();
@@ -228,7 +231,7 @@ describe('Search and replace - jContent app', () => {
             expect($dialog[0].contains(atLeftEdge), 'the left edge of the dialog is in view').to.equal(true);
         });
         cy.get('input[placeholder="Enter replacement text..."]').type('numbat');
-        cy.contains('button', 'Preview').click();
+        cy.get('[data-snr-role="preview"]').click();
         cy.get('[role=dialog] [data-snr-role="preview-item"] button[aria-expanded]').should('have.length', 2).then($headers => {
             expect([...$headers].map(header => header.textContent)).to.have.members([
                 'Aardvark wombat Simple text 1 property changes',
@@ -277,7 +280,8 @@ describe('Search and replace - jContent app', () => {
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('dingo{enter}');
         cy.get('table tbody tr').should('have.length', 1).find('input[type=checkbox]').click();
-        cy.contains('button', 'Replace in 1 property').click();
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
+        cy.get('[data-snr-role="replace"]').click();
         // One dialog: a card with the terms and the Preview button, and the preview card below it
         cy.get('[role=dialog] [data-snr-role="replace-terms"]').as('terms').find('h3').should('have.text', 'Replace in 1 property');
         cy.get('@terms').find('#snr-search-term').should('have.value', 'dingo').and('have.attr', 'readonly');
@@ -328,9 +332,10 @@ describe('Search and replace - jContent app', () => {
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('bilby{enter}');
         cy.get('table tbody tr').should('have.length', 1).find('input[type=checkbox]').click();
-        cy.contains('button', 'Replace in 1 property').click();
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
+        cy.get('[data-snr-role="replace"]').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('bandicoot');
-        cy.contains('button', 'Preview').click();
+        cy.get('[data-snr-role="preview"]').click();
         cy.get('[role=dialog] [data-snr-role="preview-item"] button[aria-expanded]').should($header => {
             const header = $header[0];
             const label = header.querySelector('.moonstone-typography') as HTMLElement;
@@ -347,9 +352,10 @@ describe('Search and replace - jContent app', () => {
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('platypus{enter}');
         cy.get('table tbody tr').should('have.length', 1).find('input[type=checkbox]').click();
-        cy.contains('button', 'Replace in 1 property').click();
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
+        cy.get('[data-snr-role="replace"]').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('echidna');
-        cy.contains('button', 'Preview').click();
+        cy.get('[data-snr-role="preview"]').click();
         cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 1).as('item');
         // The badge gives the label of the type, and its node type on hover
         cy.get('@item').find('[data-snr-role="preview-item-type"]').should('have.text', 'Simple text').and('have.attr', 'title', 'jnt:text');
@@ -389,9 +395,10 @@ describe('Search and replace - jContent app', () => {
         cy.get('table tbody tr').should('have.length', PAGER_ITEMS.length);
         // The header checkbox selects the rows of the page of the table: all of them
         cy.get('table thead input[type=checkbox]').click();
-        cy.contains('button', `Replace in ${PAGER_ITEMS.length} properties`).click();
+        cy.get('[data-snr-role="selected-count"]').should('have.text', `${PAGER_ITEMS.length} selected`);
+        cy.get('[data-snr-role="replace"]').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('Takahe');
-        cy.contains('button', 'Preview').click();
+        cy.get('[data-snr-role="preview"]').click();
         // The server computes the 20 items of the first page only
         cy.wait('@preview').its('request.body').then(body => expect(previewedItems(body)).to.have.length(20));
         cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 20);
@@ -507,17 +514,20 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-snr-role="filter-bar"]').contains('button', 'Clear all').should('not.exist');
     });
 
-    it('shows the Replace button above the results table, at its right edge: greyed out until a row is selected', () => {
+    it('shows the Preview replacement button above the results table, at its right edge: greyed out until a row is selected, the count in the chip', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
         cy.get('table tbody tr').should('have.length', 2);
-        cy.get('[data-snr-role="replace"]').should('be.visible').and('be.disabled').and('have.text', 'Replace');
+        cy.get('[data-snr-role="replace"]').should('be.visible').and('be.disabled').and('have.text', 'Preview replacement');
+        cy.get('[data-snr-role="selected-count"]').should('not.exist');
         // Clicks as an editor does: no force, so a checkbox that cannot be clicked fails the test
         cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').click();
-        cy.get('[data-snr-role="replace"]').should('be.enabled').and('have.text', 'Replace in 1 property');
+        cy.get('[data-snr-role="replace"]').should('be.enabled').and('have.text', 'Preview replacement');
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
         cy.contains('tr', 'Zebra wombat').find('input[type=checkbox]').click();
-        cy.get('[data-snr-role="replace"]').should('be.enabled').and('have.text', 'Replace in 2 properties').then($button => {
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '2 selected');
+        cy.get('[data-snr-role="replace"]').should('be.enabled').and('have.text', 'Preview replacement').then($button => {
             const button = $button[0].getBoundingClientRect();
             cy.get('table').should($table => {
                 const table = $table[0].getBoundingClientRect();
@@ -525,11 +535,18 @@ describe('Search and replace - jContent app', () => {
                 expect(Math.abs(table.right - button.right), 'at the right edge of the table').to.be.lessThan(2);
             });
         });
+        // The click opens the dialog: its heading counts the properties, and only its last button replaces
+        cy.get('[data-snr-role="replace"]').click();
+        cy.get('[role=dialog] [data-snr-role="replace-terms"] h3').should('have.text', 'Replace in 2 properties');
+        cy.get('[data-snr-role="run-replace"]').should('have.text', 'Replace');
+        cy.get('[data-snr-role="cancel-replace"]').click();
+        cy.get('[role=dialog]').should('not.exist');
         // Not in the header of the screen any more
         cy.get('.moonstone-header').contains('button', /Replace/).should('not.exist');
         cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').click();
         cy.contains('tr', 'Zebra wombat').find('input[type=checkbox]').click();
-        cy.get('[data-snr-role="replace"]').should('be.disabled').and('have.text', 'Replace');
+        cy.get('[data-snr-role="replace"]').should('be.disabled').and('have.text', 'Preview replacement');
+        cy.get('[data-snr-role="selected-count"]').should('not.exist');
         // Cypress refuses to click a disabled button: a forced click proves that it opens nothing
         cy.get('[data-snr-role="replace"]').click({force: true});
         cy.get('input[placeholder="Enter replacement text..."]').should('not.exist');
@@ -599,11 +616,12 @@ describe('Search and replace - jContent app', () => {
         });
         cy.get('table tbody tr').should('have.length', 2);
         cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').click();
-        cy.contains('button', 'Replace in 1 property').should('be.visible');
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
         cy.get('[role=search] button[aria-label="Reset"]').click();
         cy.get('input[placeholder="Enter text to search for..."]').should('have.value', '');
         cy.get('table').should('not.exist');
-        cy.contains('button', /Replace in/).should('not.exist');
+        cy.get('[data-snr-role="replace"]').should('not.exist');
+        cy.get('[data-snr-role="selected-count"]').should('not.exist');
         // The filter stays in the bar with its value, and the next search applies it with no row selected
         cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').should('have.class', 'moonstone-filled');
         cy.get('input[placeholder="Enter text to search for..."]').type('wombat{enter}');

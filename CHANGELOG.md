@@ -26,9 +26,12 @@
   has yet.
 - New path filter: the results keep the item at a path and the items below it, such as
   `/sites/digitall/home/news`. A typed path or the jContent picker sets it.
-- The Replace button sits above the results table, at its right edge; it was in the header of the
-  screen. It shows whenever results show: greyed out and labelled "Replace" until a
-  row is selected, then enabled with a label that counts the selected properties.
+- The button that opens the replace dialog sits above the results table, at its right edge; it was the
+  Replace button in the header of the screen. It says "Preview replacement" ("Prévisualiser le
+  remplacement"), the step it opens, and holds no count. It shows whenever results show, greyed out until
+  a row is selected. "Replace" alone now labels only the dialog's button that changes content. The chip
+  beside the results heading counts the selected properties; for one row it says "1 selected" ("1
+  sélectionné"), where the French chip said "1 sélectionnés".
 - The search field is a Moonstone `SearchInput`, as the search fields of jContent. Its cross empties the
   term, the results and the selection; the filters stay in the bar for the next search. The Clear Search button of
   the header is gone.
@@ -36,8 +39,8 @@
   title and its body gives two rows. A row shows the item, the property and the matching text, and
   selecting it selects that property of that item: replacing the body row leaves the title as it is. A
   property the replacement never changes shows its reason, and its row cannot be selected. A match in
-  the content of a page's area is a row of that content, not of the page. The Replace button counts the
-  selected properties, and the replace dialog no longer asks which properties to change.
+  the content of a page's area is a row of that content, not of the page. The replace dialog no longer
+  asks which properties to change.
 - A Match case box sits under the search field, before the option to find parts of words, off by
   default. Checked, the search finds the term in its case only, a chip says so, and the preview and the
   replacement keep that case: "Acme" changes "Acme Corp" and leaves "ACME CORP" as it is. The search

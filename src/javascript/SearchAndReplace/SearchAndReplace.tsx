@@ -216,11 +216,8 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
         })).sort((a, b) => a.label.localeCompare(b.label, uiLanguage));
     }, [nodeTypesData, resultNodes, uiLanguage]);
 
-    // Greyed out until a row is selected, then it counts the selected properties
-    let replaceLabel = t('label.replaceButton');
-    if (selectedRows.length > 0) {
-        replaceLabel = selectedRows.length === 1 ? t('label.replaceInOneProperty') : t('label.replaceInProperties', {count: selectedRows.length});
-    }
+    // I18next in jContent ignores the _one suffix, so the singular has its own key
+    const selectedLabel = selectedRows.length === 1 ? t('label.selectedOne') : t('label.selected', {count: selectedRows.length});
 
     let resultsHeading = t('label.resultsTable');
     if (hasResults) {
@@ -331,14 +328,14 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                                     <Chip label={t('label.resultsTruncated')} color="warning"/>
                                 )}
                                 {selectedRows.length > 0 && (
-                                    <Chip label={t('label.selected', {count: selectedRows.length})} color="accent"/>
+                                    <Chip label={selectedLabel} color="accent" data-snr-role="selected-count"/>
                                 )}
                             </div>
                         </div>
                         {!loading && !error && hasResults && (
                             <div className={styles.tableToolbar}>
                                 <Button
-                                    label={replaceLabel}
+                                    label={t('label.previewReplacement')}
                                     color="accent"
                                     isDisabled={selectedRows.length === 0}
                                     data-snr-role="replace"

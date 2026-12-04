@@ -113,8 +113,9 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
         cy.get('table').next().find('[data-testid="pagination-dropdown-items-per-page"] [role=listbox]').should('have.attr', 'aria-label', String(count));
     };
 
-    const replaceWith = (label: string, replacement: string) => {
-        cy.get('[data-snr-role="replace"]').should('have.text', label).click();
+    const replaceWith = (selected: string, replacement: string) => {
+        cy.get('[data-snr-role="selected-count"]').should('have.text', selected);
+        cy.get('[data-snr-role="replace"]').click();
         cy.get('input[placeholder="Enter replacement text..."]').type(replacement);
         cy.get('[data-snr-role="preview"]').click();
         cy.get('[data-snr-role="run-replace"]').should('be.enabled').click();
@@ -144,7 +145,7 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
             cy.get('table').next().find('[data-testid="pagination-button-next-page"]').click();
             cy.get('table tbody tr').should('have.length', 5);
             tick('Wombat 28');
-            cy.get('[data-snr-role="replace"]').should('have.text', 'Replace in 3 properties');
+            cy.get('[data-snr-role="selected-count"]').should('have.text', '3 selected');
             // A sort keeps the selection and goes back to the first page
             cy.contains('table thead th', 'Name').click();
             cy.contains('table thead th', 'Name').should('have.attr', 'aria-sort', 'descending');
@@ -152,7 +153,7 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
             cy.contains('table tbody tr', 'Wombat 28').find('input[type=checkbox]').should('be.checked');
             cy.contains('table tbody tr', 'Wombat 27').find('input[type=checkbox]').should('not.be.checked');
             tick('Wombat 12');
-            replaceWith('Replace in 4 properties', 'Numbat');
+            replaceWith('4 selected', 'Numbat');
             expectSentPairs('en', ['03', '07', '28', '12'].map(number => [wombat(number), 'text']));
             snapshot(tree).then(after => expectChanges(before, after, {
                 [edited('en', wombat('03'), 'text')]: 'Numbat 03',
@@ -168,16 +169,17 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
             search('quokka');
             cy.get('table tbody tr').should('have.length', 4);
             tick('Quokka text 1');
-            cy.get('[data-snr-role="replace"]').should('have.text', 'Replace in 1 property');
+            cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
             cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').contains('button', 'Content type').click();
             cy.get('[role=dialog][data-filter="contentType"]').within(() => {
                 cy.get('input[value="jnt:bigText"]').check();
                 cy.contains('button', 'Apply').click();
             });
             cy.get('table tbody tr').should('have.length', 2);
-            cy.get('[data-snr-role="replace"]').should('be.disabled').and('have.text', 'Replace');
+            cy.get('[data-snr-role="replace"]').should('be.disabled');
+            cy.get('[data-snr-role="selected-count"]').should('not.exist');
             tick('Quokka rich 2');
-            replaceWith('Replace in 1 property', 'Numbat');
+            replaceWith('1 selected', 'Numbat');
             expectSentPairs('en', [[quokka('rich-2'), 'text']]);
             snapshot(tree).then(after => expectChanges(before, after, {
                 [edited('en', quokka('rich-2'), 'text')]: '<p>Numbat rich 2</p>'
@@ -191,14 +193,15 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
             cy.get('table tbody tr').should('have.length', 3);
             tick('Bilby en 1');
             tick('Bilby en 2');
-            cy.get('[data-snr-role="replace"]').should('have.text', 'Replace in 2 properties');
+            cy.get('[data-snr-role="selected-count"]').should('have.text', '2 selected');
             cy.get('[aria-label="Content language"]').click();
             cy.contains('.moonstone-menuItem', 'French (fr)').click();
             cy.get('[aria-label="Content language"]').should('contain.text', '(fr)');
             cy.contains('table tbody tr', 'Bilby fr 1').should('be.visible');
-            cy.get('[data-snr-role="replace"]').should('be.disabled').and('have.text', 'Replace');
+            cy.get('[data-snr-role="replace"]').should('be.disabled');
+            cy.get('[data-snr-role="selected-count"]').should('not.exist');
             tick('Bilby fr 3');
-            replaceWith('Replace in 1 property', 'Numbat');
+            replaceWith('1 selected', 'Numbat');
             expectSentPairs('fr', [[bilby('3'), 'text']]);
             snapshot(tree).then(after => expectChanges(before, after, {
                 [edited('fr', bilby('3'), 'text')]: 'Numbat fr 3'
@@ -221,13 +224,13 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
             cy.contains('table tbody tr[data-snr-replaceable="false"]', 'code-potoroo').find('td').last().prev().click();
             cy.get('[data-snr-role="replace"]').should('be.disabled');
             cy.get('table thead input[type=checkbox]').click();
-            cy.get('[data-snr-role="replace"]').should('have.text', `Replace in ${firstPage.length + 2} properties`);
+            cy.get('[data-snr-role="selected-count"]').should('have.text', `${firstPage.length + 2} selected`);
             cy.get('table tbody tr[data-snr-replaceable="false"] input[type=checkbox]:checked').should('not.exist');
             // The rows of the next page stay unselected
             cy.get('table').next().find('[data-testid="pagination-button-next-page"]').click();
             cy.get('table tbody tr').should('have.length', 9);
             cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
-            replaceWith(`Replace in ${firstPage.length + 2} properties`, 'Numbat');
+            replaceWith(`${firstPage.length + 2} selected`, 'Numbat');
             expectSentPairs('en', [
                 [potorooKinds, 'smallText'],
                 [potorooKinds, 'areaText'],
