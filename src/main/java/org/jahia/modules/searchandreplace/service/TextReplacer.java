@@ -10,6 +10,8 @@ import java.util.regex.Pattern;
  * comments and the content of {@code script} and {@code style} elements are never changed.
  * A regular expression runs for at most {@link #REGEX_TIMEOUT_MILLIS} per value, so a pattern with
  * catastrophic backtracking fails with {@link RegexTimeoutException} instead of holding the thread.
+ * A replacement may at most double a value, or add {@link #MAX_ADDED_CHARACTERS} characters to a
+ * shorter one; past that it fails with {@link ValueTooLongException}.
  * Stateless and thread-safe.
  */
 public final class TextReplacer {
@@ -37,6 +39,20 @@ public final class TextReplacer {
 
         RegexTimeoutException() {
             super("The regular expression took longer than " + REGEX_TIMEOUT_MILLIS + " ms on one value");
+        }
+    }
+
+    /** Characters a replacement may add to a value shorter than this; a longer value may at most double. */
+    public static final int MAX_ADDED_CHARACTERS = 10_000;
+
+    /**
+     * Thrown when a replacement would make a value longer than {@link #maxLength(String)} allows.
+     */
+    public static final class ValueTooLongException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        ValueTooLongException(long maxLength) {
+            super("The replacement would make a value longer than " + maxLength + " characters");
         }
     }
 
@@ -107,10 +123,11 @@ public final class TextReplacer {
             return new Result(value, 0);
         }
         String safeReplacement = replacement == null ? "" : replacement;
+        long maxLength = maxLength(value);
         StringBuilder result = new StringBuilder(value.length());
         if (kind != TextFields.Kind.HTML) {
-            int occurrences = replaceText(value, term, safeReplacement, mode, deadline, result);
-            return new Result(result.toString(), occurrences);
+            int occurrences = replaceText(value, term, safeReplacement, mode, deadline, maxLength, result);
+            return new Result(checkLength(result, maxLength).toString(), occurrences);
         }
 
         // In HTML text, '&', '<' and '>' are written as entities: match and insert them the same way.
@@ -122,24 +139,40 @@ public final class TextReplacer {
         int cursor = 0;
         String rawTextElement = null;
         while (markup.find()) {
-            occurrences += replaceOutsideRawText(value.substring(cursor, markup.start()), rawTextElement, htmlTerm, htmlReplacement, mode, deadline, result);
+            occurrences += replaceOutsideRawText(value.substring(cursor, markup.start()), rawTextElement, htmlTerm, htmlReplacement, mode, deadline,
+                    maxLength, result);
             String tag = markup.group();
             result.append(tag);
             rawTextElement = nextRawTextElement(rawTextElement, tag);
             cursor = markup.end();
         }
-        occurrences += replaceOutsideRawText(value.substring(cursor), rawTextElement, htmlTerm, htmlReplacement, mode, deadline, result);
-        return new Result(result.toString(), occurrences);
+        occurrences += replaceOutsideRawText(value.substring(cursor), rawTextElement, htmlTerm, htmlReplacement, mode, deadline, maxLength, result);
+        return new Result(checkLength(result, maxLength).toString(), occurrences);
+    }
+
+    /**
+     * The longest value a replacement may make of this one: twice its length, or its length and
+     * {@link #MAX_ADDED_CHARACTERS} when it is shorter than that.
+     */
+    static long maxLength(String value) {
+        return value.length() + (long) Math.max(value.length(), MAX_ADDED_CHARACTERS);
+    }
+
+    private static StringBuilder checkLength(StringBuilder result, long maxLength) {
+        if (result.length() > maxLength) {
+            throw new ValueTooLongException(maxLength);
+        }
+        return result;
     }
 
     // The content of a script or style element is copied as it is
     private static int replaceOutsideRawText(String text, String rawTextElement, String term, String replacement, Mode mode, long deadline,
-                                             StringBuilder result) {
+                                             long maxLength, StringBuilder result) {
         if (rawTextElement != null) {
             result.append(text);
             return 0;
         }
-        return replaceText(text, term, replacement, mode, deadline, result);
+        return replaceText(text, term, replacement, mode, deadline, maxLength, result);
     }
 
     private static String nextRawTextElement(String current, String tag) {
@@ -152,9 +185,10 @@ public final class TextReplacer {
 
     /**
      * Appends the text, with each occurrence of the term replaced, to the result, as {@link Matcher#replaceAll(String)}
-     * does, and returns the number of occurrences replaced.
+     * does, and returns the number of occurrences replaced. Fails as soon as the result is longer than {@code maxLength}.
      */
-    private static int replaceText(String text, String term, String replacement, Mode mode, long deadline, StringBuilder result) {
+    private static int replaceText(String text, String term, String replacement, Mode mode, long deadline, long maxLength,
+                                   StringBuilder result) {
         if (text.isEmpty()) {
             return 0;
         }
@@ -177,6 +211,7 @@ public final class TextReplacer {
         int occurrences = 0;
         while (matcher.find()) {
             matcher.appendReplacement(result, matcherReplacement);
+            checkLength(result, maxLength);
             occurrences++;
         }
         if (occurrences == 0) {

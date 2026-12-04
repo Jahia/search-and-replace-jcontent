@@ -30,7 +30,8 @@ import java.util.Set;
  * repository refuses any node the user may not change. The caller names each property to change with
  * its content item, as the search lists them; only those that are text fields change
  * ({@link ReplaceEngine}). Each item is saved on its own: an item that fails (missing right, lock,
- * regular expression timeout) is reported and its partial changes discarded, and the others are kept.
+ * regular expression timeout, value made too long) is reported and its partial changes discarded, and the
+ * others are kept.
  * At most {@value InputValidation#MAX_NODES_PER_REPLACE} items per call. Nothing is published.
  */
 @GraphQLName("SearchAndReplaceMutations")

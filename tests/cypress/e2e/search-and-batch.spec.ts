@@ -19,7 +19,8 @@ import {
  * What a search costs and what a batch replacement promises: bounded result pages, a deep scan only
  * on request, the case of the term kept on request, matches that replace would not change shown as
  * such, one save per item (a failing item leaves nothing behind and does not stop the others), a
- * regular expression time limit, and a cap on the batch size.
+ * regular expression time limit, a bound on the length a replacement gives a text, and a cap on the batch
+ * size.
  */
 describe('Search and replace - search bounds and batches', () => {
     const siteKey = 'snr-batch';
@@ -46,6 +47,8 @@ describe('Search and replace - search bounds and batches', () => {
                 text('case-exact', 'Acme Corp'),
                 text('case-upper', 'ACME CORP'),
                 text('case-both', 'Acme and ACME'),
+                text('gizmo-once', 'Gizmo one'),
+                text('gizmo-twice', 'Gizmo and gizmo'),
                 text('nomatch', 'nothing here')
             ]
         });
@@ -187,6 +190,28 @@ describe('Search and replace - search bounds and batches', () => {
         });
         readProperty(pagePath, 'jcr:title', 'en').its('value').should('eq', 'aab page');
         readProperty(`${folder}/quick`, 'text', 'en').its('value').should('eq', 'xz');
+    });
+
+    it('leaves an item unchanged when the replacement would make its text too long, and replaces the others', () => {
+        // About 6,000 characters: once fits in a short text, twice is more than such a text may gain
+        const replacement = 'Gadget '.repeat(858);
+        uuidOf(`${folder}/gizmo-once`).then(onceUuid => {
+            uuidOf(`${folder}/gizmo-twice`).then(twiceUuid => {
+                const variables = {siteKey, properties: [...props(onceUuid, 'text'), ...props(twiceUuid, 'text')], term: 'gizmo', replacement, language: 'en'};
+                gqlOk(admin, PREVIEW, variables).its('searchAndReplace.previewReplace').should(previews => {
+                    expect(previews[0].propertyPreviews[0].newValue).to.eq(`${replacement} one`);
+                    expect(previews[1].propertyPreviews).to.be.empty;
+                    expect(previews[1].error).to.contain('longer than');
+                });
+                gqlOk(admin, REPLACE, variables).its('searchAndReplace.replaceInNodes').should(result => {
+                    expect(result.successfulNodes).to.deep.eq([onceUuid]);
+                    expect(result.failedNodes).to.deep.eq([twiceUuid]);
+                    expect(result.errors[0].message).to.contain('longer than');
+                });
+            });
+        });
+        readProperty(`${folder}/gizmo-twice`, 'text', 'en').its('value').should('eq', 'Gizmo and gizmo');
+        readProperty(`${folder}/gizmo-once`, 'text', 'en').its('value').should('eq', `${'Gadget '.repeat(858)} one`);
     });
 
     it('refuses a batch above 200 items', () => {

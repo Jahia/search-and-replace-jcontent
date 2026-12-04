@@ -88,6 +88,8 @@ run_mutant deep-search-always "$JAVA/graphql/SearchAndReplaceQueries.java" searc
   's/ && Boolean\.TRUE\.equals\(deepSearch\)//'
 run_mutant regex-without-deadline "$JAVA/service/TextReplacer.java" search-and-batch.spec.ts \
   's/matcher\(new DeadlineCharSequence\(text, deadline\)\)/matcher(text)/'
+run_mutant length-unbounded "$JAVA/service/TextReplacer.java" search-and-batch.spec.ts \
+  's/if \(result\.length\(\) > maxLength\)/if (false)/'
 run_mutant hidden-properties-listed "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
   's/ \|\| isHidden\(sourceNode, ownerNode, propName\)//'
 run_mutant system-name-not-listed "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \

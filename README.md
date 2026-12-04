@@ -79,11 +79,14 @@ It provides:
   `nodeUuid` and `name`), as the search lists them. Nothing else of the item changes, and nothing below
   it: not the content of a page's areas, not a sub-page. Example: a news with "Jahia" in its title and
   its body gives two rows; selecting the body row only leaves the title as it is.
-- **One save per item:** an item that fails (missing right, lock, regular expression timeout) is
-  reported in `failedNodes` with its path, its partial changes are discarded, and the other items are
+- **One save per item:** an item that fails (missing right, lock, regular expression timeout, text
+  made too long) is reported in `failedNodes` with its path, its partial changes are discarded, and the other items are
   kept. Items with nothing to replace are listed in `unchangedNodes`. At most 200 items and 2000
   properties per call.
 - **Regular expressions** run for at most 2 seconds per value.
+- **Length:** a replacement may at most double a value, or add 10,000 characters to a shorter one. Past
+  that the item keeps its text: `previewReplace` gives it an `error`, and `replaceInNodes` lists it in
+  `failedNodes`. Example: a 40-character title may become 10,040 characters long at most.
 - Each replacement logs one audit line (user, site, language, counts) at INFO.
 - **Text fields only:** non-protected `string` properties edited as small text, text area or rich text,
   without a choicelist, outside the system namespaces (`jcr:title` and `jcr:description` excepted).
@@ -345,6 +348,7 @@ only.
   - `limit`: default 200, maximum 1000 items per search
   - 200 items and 2000 properties per replacement and per preview
   - 2 seconds per value for a regular expression
+  - a replacement at most doubles a value, or adds 10,000 characters to a shorter one
   - `MAX_SCAN_CANDIDATES = 250000`
   - `MAX_SEARCH_TERM_LENGTH = 512`
   - `MAX_FILTER_PROPERTIES = 500`

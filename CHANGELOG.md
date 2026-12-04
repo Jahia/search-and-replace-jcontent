@@ -135,6 +135,9 @@
   replacement replaces in it, in its case with `EXACT_MATCH`, and in the text of rich text only. New
   query field `previewReplaceSummary`, with the arguments of `previewReplace`, sums up the occurrences,
   properties and items that the replacement changes (Jahia/search-and-replace-jcontent#63).
+- A replacement may at most double the text of a property, or add 10,000 characters to a shorter text.
+  Past that, `previewReplace` gives the item an error and `replaceInNodes` lists it in `failedNodes`;
+  its text stays as it is.
 - `previewReplace` and `replaceInNodes` refuse a translation node named as an item, as they refuse an item
   outside the site: "Node not found in site", and nothing is written. Before, a request in one language
   that named the translation node of another language wrote that language's text, replaced, into its own

@@ -4,6 +4,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.fail;
 
 public class TextReplacerTest {
 
@@ -97,5 +98,45 @@ public class TextReplacerTest {
         assertEquals(0, occurrences(null, "a", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
         assertEquals(0, occurrences("abc", "", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
         assertEquals(0, occurrences("<p class=\"z\">abc</p>", "z", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML));
+    }
+
+    @Test
+    public void aReplacementMayDoubleALongValue() {
+        assertEquals(40_000, plain("e".repeat(20_000), "e", "ee", TextReplacer.Mode.CASE_INSENSITIVE).length());
+    }
+
+    @Test(expected = TextReplacer.ValueTooLongException.class)
+    public void aReplacementThatMoreThanDoublesALongValueFails() {
+        plain("e".repeat(20_000), "e", "eee", TextReplacer.Mode.CASE_INSENSITIVE);
+    }
+
+    @Test
+    public void aReplacementMayAddTheAllowedCharactersToAShortValue() {
+        String replacement = "x".repeat(TextReplacer.MAX_ADDED_CHARACTERS + 4);
+        assertEquals(TextReplacer.MAX_ADDED_CHARACTERS + 4, plain("Acme", "Acme", replacement, TextReplacer.Mode.EXACT_MATCH).length());
+    }
+
+    @Test(expected = TextReplacer.ValueTooLongException.class)
+    public void aReplacementThatAddsMoreToAShortValueFails() {
+        plain("Acme", "Acme", "x".repeat(TextReplacer.MAX_ADDED_CHARACTERS + 5), TextReplacer.Mode.EXACT_MATCH);
+    }
+
+    @Test
+    public void theLengthCountsTheTextAfterTheLastOccurrence() {
+        // "Acme" and 19,996 more characters: 40,000 at most after the replacement
+        String value = "Acme" + "-".repeat(19_996);
+        assertEquals(40_000, plain(value, "Acme", "x".repeat(20_004), TextReplacer.Mode.EXACT_MATCH).length());
+        try {
+            plain(value, "Acme", "x".repeat(20_005), TextReplacer.Mode.EXACT_MATCH);
+            fail("40,001 characters");
+        } catch (TextReplacer.ValueTooLongException e) {
+            assertEquals("The replacement would make a value longer than 40000 characters", e.getMessage());
+        }
+    }
+
+    @Test(expected = TextReplacer.ValueTooLongException.class)
+    public void richTextCountsTheReplacementAsWritten() {
+        // "&" is written "&amp;": five characters for each "e"
+        html("<p>" + "e".repeat(20_000) + "</p>", "e", "&");
     }
 }
