@@ -43,6 +43,29 @@ public final class TextReplacer {
     private static final Pattern MARKUP = Pattern.compile("<!--.*?-->|<[^>]*>", Pattern.DOTALL);
     private static final Pattern RAW_TEXT_OPENING = Pattern.compile("^<(script|style)\\b", Pattern.CASE_INSENSITIVE);
 
+    /**
+     * A value after the replacement, and how many occurrences of the term the replacement replaced in it.
+     */
+    public static final class Result {
+        private final String value;
+        private final int occurrences;
+
+        Result(String value, int occurrences) {
+            this.value = value;
+            this.occurrences = occurrences;
+        }
+
+        /** @return the new value, equal to the current value when nothing matched */
+        public String getValue() {
+            return value;
+        }
+
+        /** @return the occurrences of the term replaced: in rich text, those in the text between tags only */
+        public int getOccurrences() {
+            return occurrences;
+        }
+    }
+
     private TextReplacer() {
     }
 
@@ -57,38 +80,66 @@ public final class TextReplacer {
      * @return the new value, equal to {@code value} when nothing matched
      */
     public static String replace(String value, String term, String replacement, Mode mode, TextFields.Kind kind) {
-        return replace(value, term, replacement, mode, kind, REGEX_TIMEOUT_MILLIS);
+        return apply(value, term, replacement, mode, kind).getValue();
     }
 
     static String replace(String value, String term, String replacement, Mode mode, TextFields.Kind kind, long regexTimeoutMillis) {
+        return apply(value, term, replacement, mode, kind, regexTimeoutMillis).getValue();
+    }
+
+    /**
+     * Replaces every occurrence of the term in the value, and counts the occurrences it replaced.
+     *
+     * @param value       the current value, may be {@code null}
+     * @param term        the term to find; an empty term changes nothing
+     * @param replacement the replacement, {@code null} is an empty string
+     * @param mode        how the term is matched
+     * @param kind        whether the value is plain text or rich text
+     * @return the new value and the number of occurrences replaced, 0 when nothing matched
+     */
+    public static Result apply(String value, String term, String replacement, Mode mode, TextFields.Kind kind) {
+        return apply(value, term, replacement, mode, kind, REGEX_TIMEOUT_MILLIS);
+    }
+
+    static Result apply(String value, String term, String replacement, Mode mode, TextFields.Kind kind, long regexTimeoutMillis) {
         long deadline = System.nanoTime() + regexTimeoutMillis * 1_000_000L;
         if (value == null || term == null || term.isEmpty()) {
-            return value;
+            return new Result(value, 0);
         }
         String safeReplacement = replacement == null ? "" : replacement;
+        StringBuilder result = new StringBuilder(value.length());
         if (kind != TextFields.Kind.HTML) {
-            return replaceText(value, term, safeReplacement, mode, deadline);
+            int occurrences = replaceText(value, term, safeReplacement, mode, deadline, result);
+            return new Result(result.toString(), occurrences);
         }
 
         // In HTML text, '&', '<' and '>' are written as entities: match and insert them the same way.
         String htmlTerm = mode == Mode.REGEX ? term : escapeText(term);
         String htmlReplacement = mode == Mode.REGEX ? safeReplacement : escapeText(safeReplacement);
 
-        StringBuilder result = new StringBuilder(value.length());
+        int occurrences = 0;
         Matcher markup = MARKUP.matcher(value);
         int cursor = 0;
         String rawTextElement = null;
         while (markup.find()) {
-            String text = value.substring(cursor, markup.start());
-            result.append(rawTextElement == null ? replaceText(text, htmlTerm, htmlReplacement, mode, deadline) : text);
+            occurrences += replaceOutsideRawText(value.substring(cursor, markup.start()), rawTextElement, htmlTerm, htmlReplacement, mode, deadline, result);
             String tag = markup.group();
             result.append(tag);
             rawTextElement = nextRawTextElement(rawTextElement, tag);
             cursor = markup.end();
         }
-        String tail = value.substring(cursor);
-        result.append(rawTextElement == null ? replaceText(tail, htmlTerm, htmlReplacement, mode, deadline) : tail);
-        return result.toString();
+        occurrences += replaceOutsideRawText(value.substring(cursor), rawTextElement, htmlTerm, htmlReplacement, mode, deadline, result);
+        return new Result(result.toString(), occurrences);
+    }
+
+    // The content of a script or style element is copied as it is
+    private static int replaceOutsideRawText(String text, String rawTextElement, String term, String replacement, Mode mode, long deadline,
+                                             StringBuilder result) {
+        if (rawTextElement != null) {
+            result.append(text);
+            return 0;
+        }
+        return replaceText(text, term, replacement, mode, deadline, result);
     }
 
     private static String nextRawTextElement(String current, String tag) {
@@ -99,21 +150,41 @@ public final class TextReplacer {
         return opening.find() && !tag.endsWith("/>") ? opening.group(1).toLowerCase(Locale.ROOT) : null;
     }
 
-    private static String replaceText(String text, String term, String replacement, Mode mode, long deadline) {
+    /**
+     * Appends the text, with each occurrence of the term replaced, to the result, as {@link Matcher#replaceAll(String)}
+     * does, and returns the number of occurrences replaced.
+     */
+    private static int replaceText(String text, String term, String replacement, Mode mode, long deadline, StringBuilder result) {
         if (text.isEmpty()) {
-            return text;
+            return 0;
         }
+        Matcher matcher;
+        String matcherReplacement;
         switch (mode == null ? Mode.CASE_INSENSITIVE : mode) {
             case REGEX:
-                return Pattern.compile(term).matcher(new DeadlineCharSequence(text, deadline)).replaceAll(replacement);
+                matcher = Pattern.compile(term).matcher(new DeadlineCharSequence(text, deadline));
+                matcherReplacement = replacement;
+                break;
             case EXACT_MATCH:
-                return text.replace(term, replacement);
+                matcher = Pattern.compile(Pattern.quote(term)).matcher(text);
+                matcherReplacement = Matcher.quoteReplacement(replacement);
+                break;
             case CASE_INSENSITIVE:
             default:
-                return Pattern.compile(Pattern.quote(term), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
-                        .matcher(text)
-                        .replaceAll(Matcher.quoteReplacement(replacement));
+                matcher = Pattern.compile(Pattern.quote(term), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(text);
+                matcherReplacement = Matcher.quoteReplacement(replacement);
         }
+        int occurrences = 0;
+        while (matcher.find()) {
+            matcher.appendReplacement(result, matcherReplacement);
+            occurrences++;
+        }
+        if (occurrences == 0) {
+            result.append(text);
+        } else {
+            matcher.appendTail(result);
+        }
+        return occurrences;
     }
 
     /**
