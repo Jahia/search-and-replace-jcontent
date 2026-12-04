@@ -55,7 +55,9 @@ run_mutant() {
 run_mutant permission-check-dropped "$JAVA/graphql/SiteAccess.java" authorization.spec.ts \
   's/ \|\| !site\.hasPermission\(PERMISSION\)//'
 run_mutant site-bound-dropped "$JAVA/graphql/SearchAndReplaceMutations.java" authorization.spec.ts \
-  's/if \(!node\.getPath\(\)\.startsWith\("\/sites\/" \+ siteKey \+ "\/"\)\)/if (false)/'
+  's/!node\.getPath\(\)\.startsWith\("\/sites\/" \+ siteKey \+ "\/"\) \|\|/false ||/'
+run_mutant translation-node-accepted "$JAVA/graphql/SearchAndReplaceMutations.java" replace-scope.spec.ts \
+  's/ \|\| node\.isNodeType\(Constants\.JAHIANT_TRANSLATION\)//'
 run_mutant unselected-properties-replaced "$JAVA/graphql/SearchAndReplaceMutations.java" replace-scope.spec.ts \
   's/ReplaceEngine\.apply\(node, entry\.getValue\(\), request, true\)/ReplaceEngine.apply(node, java.util.Arrays.asList("jcr:title", "jcr:description", "text"), request, true)/'
 run_mutant rich-text-as-plain "$JAVA/service/TextFields.java" replace-scope.spec.ts \

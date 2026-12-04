@@ -35,6 +35,7 @@
 - **What:** the properties the editor selected, each named with the item that holds it
   (`nodeUuid`, `name`). Nothing else of the item, and nothing below it. A search row is one such pair;
   the search lists the properties of each item, never those of its children, and never a hidden one.
+  A translation node is not an item: the language of the request decides which translation changes.
 - **Text fields only:** non-protected `string` properties edited as small text, text area or rich text,
   with no value constraint, outside `jcr:`/`j:`/`wem:`/`rep:`/`mix:`/`nt:` (except `jcr:title` and
   `jcr:description`).

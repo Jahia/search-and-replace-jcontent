@@ -205,4 +205,24 @@ describe('Search and replace - selected properties and text fields', () => {
         readProperty(richPath, 'text', 'fr').its('value').should('eq', richFr);
         readProperty(richPath, 'j:tagList').its('values').should('deep.eq', ['acme']);
     });
+
+    it('refuses a translation node named as an item, so a request writes in its own language only', () => {
+        readProperty(richPath, 'text', 'en').its('value').then(englishBefore => {
+            uuidOf(`${richPath}/j:translation_fr`).then(uuid => {
+                const variables = {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Initech', language: 'en'};
+                gqlOk(admin, PREVIEW, variables).its('searchAndReplace.previewReplace.0').should(preview => {
+                    expect(preview.error).to.contain('Node not found in site');
+                    expect(preview.propertyPreviews).to.deep.eq([]);
+                });
+                gqlOk(admin, REPLACE, variables).its('searchAndReplace.replaceInNodes').should(result => {
+                    expect(result.failedNodes).to.deep.eq([uuid]);
+                    expect(result.errors[0].message).to.contain('Node not found in site');
+                    expect(result.totalPropertiesUpdated).to.eq(0);
+                });
+            });
+            // Written through the French translation, the French text replaced would land in English
+            readProperty(richPath, 'text', 'en').its('value').should('eq', englishBefore);
+            readProperty(richPath, 'text', 'fr').its('value').should('eq', richFr);
+        });
+    });
 });

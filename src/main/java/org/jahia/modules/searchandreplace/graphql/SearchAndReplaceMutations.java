@@ -4,6 +4,7 @@ import graphql.annotations.annotationTypes.GraphQLDescription;
 import graphql.annotations.annotationTypes.GraphQLField;
 import graphql.annotations.annotationTypes.GraphQLName;
 import graphql.annotations.annotationTypes.GraphQLNonNull;
+import org.jahia.api.Constants;
 import org.jahia.modules.searchandreplace.graphql.model.GqlPropertyRefInput;
 import org.jahia.modules.searchandreplace.graphql.model.GqlReplaceError;
 import org.jahia.modules.searchandreplace.graphql.model.GqlReplaceResult;
@@ -112,9 +113,11 @@ public class SearchAndReplaceMutations {
     }
 
     /**
-     * Reads a node by identifier with the caller's session and checks that it lies inside the site.
+     * Reads a node by identifier with the caller's session and checks that it is an item inside the site. A
+     * translation node is not an item: written through it, a value would land in the language of the session.
      *
-     * @throws ItemNotFoundException when the node is unreadable, missing or outside the site (same message)
+     * @throws ItemNotFoundException when the node is unreadable, missing, outside the site or a translation node
+     *                               (same message)
      */
     static JCRNodeWrapper getNodeInSite(JCRSessionWrapper session, String uuid, String siteKey) throws RepositoryException {
         JCRNodeWrapper node;
@@ -123,7 +126,7 @@ public class SearchAndReplaceMutations {
         } catch (ItemNotFoundException e) {
             throw new ItemNotFoundException("Node not found in site: " + uuid);
         }
-        if (!node.getPath().startsWith("/sites/" + siteKey + "/")) {
+        if (!node.getPath().startsWith("/sites/" + siteKey + "/") || node.isNodeType(Constants.JAHIANT_TRANSLATION)) {
             throw new ItemNotFoundException("Node not found in site: " + uuid);
         }
         return node;

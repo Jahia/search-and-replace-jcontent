@@ -91,6 +91,10 @@
   item's title and path as its value. It also returns the items of the scope that refer to an item of the
   site whose system name or title holds the term: the index never finds them. They come after the items
   the index finds. `j:fullpath` stays out, so the name of a parent adds no match to its children.
+- `previewReplace` and `replaceInNodes` refuse a translation node named as an item, as they refuse an item
+  outside the site: "Node not found in site", and nothing is written. Before, a request in one language
+  that named the translation node of another language wrote that language's text, replaced, into its own
+  language (Jahia/search-and-replace-jcontent#50).
 
 ### Build
 
