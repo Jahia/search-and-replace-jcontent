@@ -73,9 +73,9 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
     const [loadPreview, {data: previewResult, loading: previewLoading, error: previewError}] = useLazyQuery<PreviewReplaceData>(PREVIEW_REPLACE_QUERY, {
         fetchPolicy: 'network-only'
     });
-    // The counts of the whole selection, every page of the preview included
+    // The counts of the whole selection, every page included. No cache: searchAndReplace has no id, so this answer would replace the preview's
     const [loadSummary, {data: summaryResult, loading: summaryLoading, error: summaryError}] = useLazyQuery<PreviewReplaceSummaryData>(PREVIEW_REPLACE_SUMMARY_QUERY, {
-        fetchPolicy: 'network-only'
+        fetchPolicy: 'no-cache'
     });
 
     // Replace mutation

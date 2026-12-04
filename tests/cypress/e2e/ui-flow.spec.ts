@@ -417,6 +417,13 @@ describe('Search and replace - jContent app', () => {
     });
 
     it('counts the occurrences replaced per item and for the whole selection, in the text of rich text only', () => {
+        // The answer of the summary leaves the preview's in place: no second preview request
+        let previewRequests = 0;
+        cy.intercept('POST', '**/modules/graphql', req => {
+            if (operationOf(req.body, 'PreviewReplaceQuery')) {
+                previewRequests += 1;
+            }
+        });
         cy.viewport(1440, 900);
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
@@ -438,6 +445,9 @@ describe('Search and replace - jContent app', () => {
             .find('button[aria-expanded] > :last-child').should('have.text', '3 occurrences in 2 properties');
         cy.contains('[role=dialog] [data-snr-role="preview-item"]', richPath)
             .find('button[aria-expanded] > :last-child').should('have.text', '2 occurrences in 1 property');
+        cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 2).then(() => {
+            expect(previewRequests, 'preview requests').to.eq(1);
+        });
         // Nothing is written until Replace
         cy.get('[data-snr-role="cancel-replace"]').click();
         cy.get('[role=dialog]').should('not.exist');
