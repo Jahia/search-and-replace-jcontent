@@ -106,6 +106,11 @@
   sends `previewReplace` the pairs of the items of the page shown, so the server computes that page only
   and the API keeps no `limit` or `offset`. The replacement sends every pair. With more than one page,
   a page with no change leaves the replacement possible: it says nothing of the other pages.
+- 2026-12-04: the server counts the occurrences (Jahia/search-and-replace-jcontent#63). `TextReplacer`
+  counts the matches it replaces, so a count follows the rules of the replacement: case, the text of
+  rich text only. A count in the browser would have to repeat those rules. The summary of the whole
+  selection is its own field, `previewReplaceSummary`, which the dialog calls once per preview: the
+  pages of the preview keep asking `previewReplace` for their own items only.
 - 2026-10-25: the repository moved to the Jahia org as `Jahia/search-and-replace-jcontent`.
   `Jahia/search-and-replace` (private, 2014-2022) holds the legacy module
   `org.jahia.modules:search-and-replace`: same module id, so the two cannot run on one Jahia.

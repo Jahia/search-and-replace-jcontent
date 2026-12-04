@@ -133,18 +133,21 @@ It provides:
   - The matching text on one line, which scrolls on hover. A property the replacement never changes
     shows its reason before the text. The Property column names the system name "System name".
   - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
-- A Preview replacement button above the results table, at its right edge, whenever results show. It
-  is greyed out until a row is selected, and opens the replace dialog; only the dialog's Replace button
-  changes content. The chip beside the results heading counts the selected properties, such as "3
+- A Replace with… button ("Remplacer par…") above the results table, at its right edge, whenever
+  results show. It is greyed out until a row is selected, and opens the replace dialog, where the editor
+  types the replacement; only the dialog's Replace button changes content. The chip beside the results heading counts the selected properties, such as "3
   selected".
 - One replace dialog, the size of the screen but for a 32 px margin. A first card holds the search
-  term (read-only), the replacement field and a Preview button; Enter in the field also previews. A
-  second card below shows the preview per item of the selected properties. The footer holds Cancel and
+  term (read-only), the replacement field, both 360 px wide at most, and a Preview button, the accent
+  button of the card; Enter in the field also previews. A second card below shows the preview per item
+  of the selected properties. Under its heading, a summary counts what the replacement changes in the
+  whole selection, on every page: "5 occurrences in 3 properties in 2 content items". The footer holds Cancel and
   Replace, a big accent button that stays greyed out until the preview shown matches the replacement
   term in the field: a changed term marks the preview out of date, and a replacement always runs the
   term the editor checked. The progress and the result show in the same dialog.
   Each item of the preview is folded: its header names the item, shows its content type as a badge,
-  counts the properties that change, and gives its path at the right, cut on the left past 80
+  counts the occurrences of the term replaced and the properties that hold them, such as "3
+  occurrences in 2 properties", and gives its path at the right, cut on the left past 80
   characters (whole on hover). A click unfolds it: each property that changes, named
   by its label and its technical name, such as "Title (jcr:title)", with its current value on the
   left and its new value on the right.
@@ -206,9 +209,15 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
   one preview per item, in the order of `properties`, with each of its properties that
   `replaceInNodes` would change, without writing; an item that cannot be read gets an `error` instead
   of failing the call. The `label` of a property preview is the label of its definition in
-  `language`, such as "Title", or its name when the definition has none. The replace dialog shows
-  this preview, one page of items at a time: it sends the properties of the items of the page shown
-  only.
+  `language`, such as "Title", or its name when the definition has none. The `occurrences` of a
+  property preview count the occurrences of the term that the replacement replaces in it, the way it
+  matches: in its case with `EXACT_MATCH`, and in the text of rich text only, never in its markup. The
+  replace dialog shows this preview, one page of items at a time: it sends the properties of the items
+  of the page shown only.
+- `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`:
+  the same arguments, rules and limits as `previewReplace`, summed up: `occurrences`, `properties` and
+  `items` that the replacement changes. An item that cannot be read counts nothing. The replace dialog
+  sends it the properties of the whole selection, once per preview.
 
 ### Mutation operations
 - `replaceInNodes(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`

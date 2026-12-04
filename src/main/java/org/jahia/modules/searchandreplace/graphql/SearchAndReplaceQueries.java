@@ -218,7 +218,8 @@ public class SearchAndReplaceQueries {
                 preview.setNodePath(node.getPath());
                 for (ReplaceEngine.Change change : ReplaceEngine.apply(node, entry.getValue(), request, false)) {
                     preview.getPropertyPreviews().add(new GqlPropertyPreview(change.getPropertyName(),
-                            change.getOldValue(), change.getNewValue(), propertyLabel(node, change.getPropertyName())));
+                            change.getOldValue(), change.getNewValue(), propertyLabel(node, change.getPropertyName()),
+                            change.getOccurrences()));
                 }
             } catch (RepositoryException | RuntimeException e) {
                 preview.setError(e.getMessage());
@@ -226,6 +227,32 @@ public class SearchAndReplaceQueries {
             previews.add(preview);
         }
         return previews;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("Sum up, without writing, what replaceInNodes would change in the given properties: the occurrences "
+            + "of the term it replaces, the properties and the content items it changes. Same arguments, rules and limits "
+            + "as previewReplace; an item that cannot be read counts nothing. Requires the searchAndReplace permission on the site.")
+    public GqlReplaceSummary previewReplaceSummary(
+            @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
+            @GraphQLName("properties") @GraphQLNonNull List<GqlPropertyRefInput> properties,
+            @GraphQLName("termToReplace") @GraphQLNonNull String termToReplace,
+            @GraphQLName("replacementTerm") @GraphQLNonNull String replacementTerm,
+            @GraphQLName("language") @GraphQLNonNull String language,
+            @GraphQLName("searchMode") GqlSearchMode searchMode
+    ) throws RepositoryException {
+        int occurrences = 0;
+        int changedProperties = 0;
+        int items = 0;
+        for (GqlReplacePreview preview : previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode)) {
+            List<GqlPropertyPreview> propertyPreviews = preview.getPropertyPreviews();
+            if (!propertyPreviews.isEmpty()) {
+                items++;
+                changedProperties += propertyPreviews.size();
+                occurrences += propertyPreviews.stream().mapToInt(GqlPropertyPreview::getOccurrences).sum();
+            }
+        }
+        return new GqlReplaceSummary(occurrences, changedProperties, items);
     }
 
     // Helper methods

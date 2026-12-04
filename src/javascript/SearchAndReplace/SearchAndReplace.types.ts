@@ -83,6 +83,8 @@ export interface PropertyPreview {
     currentValue?: string | null;
     newValue?: string | null;
     label?: string | null;
+    /** The occurrences of the term the replacement replaces in the property */
+    occurrences: number;
 }
 
 export interface NodePreview {
@@ -95,6 +97,19 @@ export interface NodePreview {
 export interface PreviewReplaceData {
     searchAndReplace?: {
         previewReplace?: NodePreview[] | null;
+    } | null;
+}
+
+/** What a replacement changes over the whole selection */
+export interface ReplaceSummary {
+    occurrences: number;
+    properties: number;
+    items: number;
+}
+
+export interface PreviewReplaceSummaryData {
+    searchAndReplace?: {
+        previewReplaceSummary?: ReplaceSummary | null;
     } | null;
 }
 

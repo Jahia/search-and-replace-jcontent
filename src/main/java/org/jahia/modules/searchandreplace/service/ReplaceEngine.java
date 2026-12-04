@@ -52,13 +52,15 @@ public final class ReplaceEngine {
         private final String propertyName;
         private final String oldValue;
         private final String newValue;
+        private final int occurrences;
 
-        Change(String nodeIdentifier, String nodePath, String propertyName, String oldValue, String newValue) {
+        Change(String nodeIdentifier, String nodePath, String propertyName, String oldValue, String newValue, int occurrences) {
             this.nodeIdentifier = nodeIdentifier;
             this.nodePath = nodePath;
             this.propertyName = propertyName;
             this.oldValue = oldValue;
             this.newValue = newValue;
+            this.occurrences = occurrences;
         }
 
         /** @return the identifier of the node that holds the property */
@@ -84,6 +86,11 @@ public final class ReplaceEngine {
         /** @return the value after replacement (same format as {@link #getOldValue()}) */
         public String getNewValue() {
             return newValue;
+        }
+
+        /** @return the occurrences of the term the replacement replaces, in every value of a multiple property */
+        public int getOccurrences() {
+            return occurrences;
         }
     }
 
@@ -121,27 +128,31 @@ public final class ReplaceEngine {
             Value[] values = property.getValues();
             String[] oldValues = new String[values.length];
             String[] newValues = new String[values.length];
+            int occurrences = 0;
             for (int i = 0; i < values.length; i++) {
                 oldValues[i] = values[i] == null ? null : values[i].getString();
-                newValues[i] = TextReplacer.replace(oldValues[i], request.term, request.replacement, request.mode, kind);
+                TextReplacer.Result result = TextReplacer.apply(oldValues[i], request.term, request.replacement, request.mode, kind);
+                newValues[i] = result.getValue();
+                occurrences += result.getOccurrences();
             }
             if (!Arrays.equals(oldValues, newValues)) {
                 if (write) {
                     node.setProperty(name, newValues);
                 }
                 changes.add(new Change(node.getIdentifier(), node.getPath(), name,
-                        String.join("\n", oldValues), String.join("\n", newValues)));
+                        String.join("\n", oldValues), String.join("\n", newValues), occurrences));
             }
             return;
         }
 
         String oldValue = property.getString();
-        String newValue = TextReplacer.replace(oldValue, request.term, request.replacement, request.mode, kind);
+        TextReplacer.Result result = TextReplacer.apply(oldValue, request.term, request.replacement, request.mode, kind);
+        String newValue = result.getValue();
         if (!Objects.equals(oldValue, newValue)) {
             if (write) {
                 node.setProperty(name, newValue);
             }
-            changes.add(new Change(node.getIdentifier(), node.getPath(), name, oldValue, newValue));
+            changes.add(new Change(node.getIdentifier(), node.getPath(), name, oldValue, newValue, result.getOccurrences()));
         }
     }
 }

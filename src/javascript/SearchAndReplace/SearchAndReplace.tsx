@@ -355,7 +355,7 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                                 {!loading && !error && hasResults && (
                                     <div className={styles.tableToolbar}>
                                         <Button
-                                            label={t('label.previewReplacement')}
+                                            label={t('label.replaceWith')}
                                             color="accent"
                                             isDisabled={selectedRows.length === 0}
                                             data-snr-role="replace"

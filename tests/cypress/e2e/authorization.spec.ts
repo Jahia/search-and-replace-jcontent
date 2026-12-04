@@ -1,5 +1,6 @@
 import {deleteUser} from '@jahia/cypress';
 import {
+    PREVIEW_SUMMARY,
     REPLACE,
     SEARCH,
     TestUser,
@@ -67,6 +68,8 @@ describe('Search and replace - authorization', () => {
             expect(paths).to.include(textPath);
         });
         uuidOf(textPath).then(uuid => {
+            gqlOk(admin, PREVIEW_SUMMARY, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
+                .its('searchAndReplace.previewReplaceSummary').should('deep.eq', {occurrences: 1, properties: 1, items: 1});
             gqlOk(admin, REPLACE, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .its('searchAndReplace.replaceInNodes')
                 .should(result => {
@@ -85,6 +88,8 @@ describe('Search and replace - authorization', () => {
 
         gql(editor, SEARCH, {siteKey, term: 'acme', language: 'en'}).then(body => assertRefusedByField(body, 'searchNodes'));
         uuidOf(textPath).then(uuid => {
+            gql(editor, PREVIEW_SUMMARY, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
+                .then(body => assertRefusedByField(body, 'previewReplaceSummary'));
             gql(editor, REPLACE, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .then(body => assertRefusedByField(body, 'replaceInNodes'));
         });
@@ -98,6 +103,8 @@ describe('Search and replace - authorization', () => {
 
         gql(otherAdmin, SEARCH, {siteKey, term: 'acme', language: 'en'}).then(body => assertRefusedByField(body, 'searchNodes'));
         uuidOf(textPath).then(uuid => {
+            gql(otherAdmin, PREVIEW_SUMMARY, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
+                .then(body => assertRefusedByField(body, 'previewReplaceSummary'));
             gql(otherAdmin, REPLACE, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .then(body => assertRefusedByField(body, 'replaceInNodes'));
             // its own site key with a node of this site: the node is refused, the call is not
