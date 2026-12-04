@@ -35,6 +35,21 @@ const movePointer = ({x, y}: Point): Cypress.Chainable<unknown> => cy.wrap(
     {log: false}
 );
 
+const pressPointer = ({x, y}: Point, type: 'mousePressed' | 'mouseReleased'): Cypress.Chainable<unknown> => cy.wrap(
+    Cypress.automation('remote:debugger:protocol', {command: 'Input.dispatchMouseEvent', params: {type, x, y, button: 'left', clickCount: 1}}),
+    {log: false}
+);
+
+/** Clicks the centre of the subject with the real pointer, as an editor does: a disabled button takes no click. */
+export const clickWithPointer = (subject: JQuery<HTMLElement>): Cypress.Chainable<JQuery<HTMLElement>> => {
+    Cypress.log({name: 'clickWithPointer', $el: subject});
+    const point = centreInTopWindow(subject[0]);
+    return movePointer(point)
+        .then(() => pressPointer(point, 'mousePressed'))
+        .then(() => pressPointer(point, 'mouseReleased'))
+        .then(() => subject);
+};
+
 /** Moves the real pointer over the centre of the subject, which stays the subject. */
 export const movePointerOver = (subject: JQuery<HTMLElement>): Cypress.Chainable<JQuery<HTMLElement>> => {
     Cypress.log({name: 'movePointerOver', $el: subject});
