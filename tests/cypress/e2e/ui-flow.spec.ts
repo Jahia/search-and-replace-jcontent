@@ -26,9 +26,10 @@ describe('Search and replace - jContent app', () => {
     const siteKey = 'snr-ui';
     const pagePath = `/sites/${siteKey}/home/snr-page`;
     const childPath = `${pagePath}/snr-child`;
-    // Longer than the 80 characters a preview header shows of a path
+    // Longer than the 80 characters a preview header shows of a path; the name of the item does not hold
+    // the term "platypus", which would add a row for its system name
     const deepFolders = ['snr-folder-with-a-long-name-for-the-path', 'a-second-folder-with-a-long-name-inside'];
-    const deepPath = `/sites/${siteKey}/contents/${deepFolders.join('/')}/platypus`;
+    const deepPath = `/sites/${siteKey}/contents/${deepFolders.join('/')}/monotreme`;
     const admin: TestUser = {username: 'snr-ui-admin', password: 'snrAdmin1234'};
 
     before(() => {
@@ -62,7 +63,7 @@ describe('Search and replace - jContent app', () => {
         addNodeTree(`/sites/${siteKey}/contents`, {
             name: deepFolders[0], type: 'jnt:contentFolder',
             children: [{name: deepFolders[1], primaryNodeType: 'jnt:contentFolder', children: [
-                {name: 'platypus', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Platypus eggs'}]}
+                {name: 'monotreme', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Platypus eggs'}]}
             ]}]
         });
         addNodeTree(`/sites/${siteKey}/contents`, {
@@ -284,7 +285,7 @@ describe('Search and replace - jContent app', () => {
         cy.get('@item').find('[data-snr-role="preview-item-type"]').should('have.text', 'Simple text').and('have.attr', 'title', 'jnt:text');
         // The path keeps its end, from a folder, and gives the whole path on hover
         cy.get('@item').find('[data-snr-role="preview-item-path"]')
-            .should('have.text', '…/a-second-folder-with-a-long-name-inside/platypus')
+            .should('have.text', '…/a-second-folder-with-a-long-name-inside/monotreme')
             .and('have.attr', 'title', deepPath);
         cy.get('@item').should($item => {
             const card = $item[0].getBoundingClientRect();
