@@ -252,17 +252,6 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                             onKeyPress={handleKeyPress}
                             onClear={handleClear}
                         />
-                        <CheckboxItem
-                            id="search-and-replace-match-case"
-                            className={styles.matchCase}
-                            value="matchCase"
-                            label={t('label.matchCase')}
-                            checked={matchCase}
-                            onChange={(_event: unknown, _value: unknown, checked: boolean) => {
-                                setMatchCase(checked);
-                                setSelectedRows([]);
-                            }}
-                        />
                         <Dropdown
                             className={styles.searchLanguageDropdown}
                             aria-label={t('label.language')}
@@ -285,16 +274,30 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                             onClick={handleSearch}
                         />
                     </div>
-                    <CheckboxItem
-                        id="search-and-replace-deep-search"
-                        value="deepSearch"
-                        label={t('label.deepSearch')}
-                        checked={deepSearch}
-                        onChange={(_event: unknown, _value: unknown, checked: boolean) => {
-                            setDeepSearch(checked);
-                            setSelectedRows([]);
-                        }}
-                    />
+                    <div className={styles.searchOptions}>
+                        <CheckboxItem
+                            id="search-and-replace-match-case"
+                            className={styles.matchCase}
+                            value="matchCase"
+                            label={t('label.matchCase')}
+                            checked={matchCase}
+                            onChange={(_event: unknown, _value: unknown, checked: boolean) => {
+                                setMatchCase(checked);
+                                setSelectedRows([]);
+                            }}
+                        />
+                        <CheckboxItem
+                            id="search-and-replace-deep-search"
+                            className={styles.deepSearch}
+                            value="deepSearch"
+                            label={t('label.deepSearch')}
+                            checked={deepSearch}
+                            onChange={(_event: unknown, _value: unknown, checked: boolean) => {
+                                setDeepSearch(checked);
+                                setSelectedRows([]);
+                            }}
+                        />
+                    </div>
                     {/* Always in view, so an editor can set a path or a content type before the first search */}
                     <FilterBar
                         filters={filters}

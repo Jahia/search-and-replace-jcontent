@@ -105,6 +105,17 @@ describe('Search and replace - jContent app', () => {
     it('finds and replaces the term in its case only once Match case is checked', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        // The search row holds the field, the language list and Search, and the field takes its free width
+        cy.get('input[placeholder="Enter text to search for..."]').closest('[class*="searchBar"]').should($row => {
+            const row = $row[0].getBoundingClientRect();
+            const items = [...$row[0].children].map(child => child.getBoundingClientRect());
+            const gap = parseFloat(getComputedStyle($row[0]).columnGap);
+            expect(items, 'field, language list and Search').to.have.length(3);
+            expect(items.map(item => item.top), 'on one line').to.deep.eq(items.map(() => items[0].top));
+            expect(items[0].width, 'the field takes the free width').to.be.closeTo(row.width - items[1].width - items[2].width - (2 * gap), 2);
+        });
+        // Match case sits on the line below, just before the option to find parts of words
+        cy.contains('label', 'Match case').next('label').find('#search-and-replace-deep-search-label').should('exist');
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('Quasar{enter}');
         cy.get('table tbody tr').should('have.length', 2);
         // Clicks as an editor does: no force, so a control that cannot be clicked fails the test

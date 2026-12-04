@@ -33,7 +33,7 @@ It provides:
   descendants.
 - Language: selected in UI, mapped to translation node `j:translation_<language>`.
 - Matching:
-  - Case-insensitive matching, unless `matchCase` is set (the "Match case" box next to the search
+  - Case-insensitive matching, unless `matchCase` is set (the "Match case" box under the search
     field, off by default): then "Acme" finds "Acme Corp" but not "ACME CORP".
   - Accent/diacritics tolerant matching.
   - HTML-aware text normalization (richtext content is searchable).
