@@ -1,5 +1,6 @@
 import {Dropdown, deleteUser, getComponentByAttr} from '@jahia/cypress';
 import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, readProperty, uuidOf} from '../support/snr';
+import {movePointerAway, movePointerOver} from '../support/pointer';
 
 /**
  * The primary flow in the jContent app, as a site administrator: search, select a row (one property of
@@ -584,6 +585,62 @@ describe('Search and replace - jContent app', () => {
         cy.get('input[placeholder="Enter text to search for..."]').type('globex{enter}');
         openMenu('Child about Globex', 'searchAndReplaceEditPage');
         cy.get('#menuHolder [data-sel-role="searchAndReplaceEditPage"]').should('have.text', 'Edit');
+    });
+
+    it('shows an eye on the row under the pointer, which opens the side panel in one click and leaves the selection as it was', () => {
+        const eyeOf = (rowText: string) => cy.contains('tr', rowText).find('[data-snr-role="open-in-side-panel"]');
+
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        movePointerAway();
+        // Hidden, each eye keeps its place: the row does not move when it shows
+        cy.get('[data-snr-role="open-in-side-panel"]').should('have.length', 2).and('not.be.visible');
+        cy.contains('tr', 'Aardvark wombat').find('[data-snr-role="row-actions"]').then($dots => {
+            const dotsLeft = $dots[0].getBoundingClientRect().left;
+
+            cy.contains('tr', 'Aardvark wombat').then(movePointerOver);
+            eyeOf('Aardvark wombat').should('be.visible').and('have.attr', 'aria-label', 'Open in side panel');
+            eyeOf('Zebra wombat').should('not.be.visible');
+            cy.contains('tr', 'Aardvark wombat').find('[data-snr-role="row-actions"]').should($after => {
+                expect($after[0].getBoundingClientRect().left, 'the three dots stay in place').to.eq(dotsLeft);
+            });
+        });
+
+        // One click opens the side panel on that item, and selects nothing
+        eyeOf('Aardvark wombat').click();
+        cy.get('[data-sel-role="side-panel"]').should('be.visible').and('contain.text', 'sort-aardvark');
+        cy.contains('tr', 'Aardvark wombat').should('have.attr', 'data-snr-previewed', 'true');
+        cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
+        // Away from the pointer, the eye stays on the row whose item the side panel shows, inside the row
+        // that the panel narrows
+        movePointerAway();
+        eyeOf('Zebra wombat').should('not.be.visible');
+        eyeOf('Aardvark wombat').should('be.visible').then($eye => {
+            const eye = $eye[0].getBoundingClientRect();
+            const row = $eye.closest('tr')[0].getBoundingClientRect();
+            expect(eye.top, 'in its row').to.be.at.least(row.top);
+            expect(eye.bottom, 'in its row').to.be.at.most(row.bottom);
+            expect(eye.right, 'in its row').to.be.at.most(row.right);
+        });
+
+        // A selected row stays selected
+        cy.contains('tr', 'Zebra wombat').find('input[type=checkbox]').click();
+        cy.contains('tr', 'Zebra wombat').then(movePointerOver);
+        eyeOf('Zebra wombat').click();
+        cy.get('[data-sel-role="side-panel"]').should('contain.text', 'sort-zebra');
+        cy.contains('tr', 'Zebra wombat').should('have.attr', 'data-snr-previewed', 'true').find('input[type=checkbox]').should('be.checked');
+        cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').should('not.be.checked');
+        cy.get('[data-sel-role="side-panel-close"]').click();
+        cy.get('[data-sel-role="side-panel"]').should('not.exist');
+
+        // With the keyboard: the eye of a row not shown can take the focus, and shows with it
+        movePointerAway();
+        eyeOf('Aardvark wombat').should('not.be.visible').focus();
+        cy.focused().should('have.attr', 'data-snr-role', 'open-in-side-panel').closest('tr').should('contain.text', 'Aardvark wombat');
+        eyeOf('Aardvark wombat').should('be.visible');
+        eyeOf('Zebra wombat').should('not.be.visible');
     });
 
     it('empties the term, the results and the selection with the cross of the search field, and keeps the filters', () => {
