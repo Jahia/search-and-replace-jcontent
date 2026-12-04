@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import type {MouseEvent} from 'react';
 import {useTranslation} from 'react-i18next';
-import {DataTable, Pagination, Typography} from '@jahia/moonstone';
+import {Button, DataTable, Pagination, Tooltip, Typography, Visibility} from '@jahia/moonstone';
 import type {DataTableColumn, SortDirection} from '@jahia/moonstone/DataTable';
 import {DisplayAction} from '@jahia/ui-extender';
 import {ButtonRendererNoLabel} from '@jahia/jcontent';
@@ -17,7 +17,8 @@ import type {NotReplaceableReason, ResultRow} from '../SearchAndReplace.types.ts
 const DEFAULT_ITEMS_PER_PAGE = 100;
 const ITEMS_PER_PAGE_OPTIONS = [25, 50, 100, 200];
 // The selection column (48 px inside DataTable) and the actions column have fixed widths; the data columns share the rest.
-const ACTIONS_WIDTH = '60px';
+// The actions column holds two big icon buttons of 32 px: the eye and the three dots
+const ACTIONS_WIDTH = '92px';
 const DATA_WIDTH = `(100% - 48px - ${ACTIONS_WIDTH})`;
 const width = (share: number) => `calc(${DATA_WIDTH} * ${share})`;
 // A click in the actions cell, or in its menu, which React bubbles through the portal, does not select the row
@@ -50,6 +51,33 @@ const REASON_KEYS: Record<NotReplaceableReason, string> = {
 
 const reasonKey = (row: ResultRow) => REASON_KEYS[row.notReplaceableReason || 'NOT_A_TEXT_FIELD'];
 
+interface OpenInSidePanelButtonProps {
+    readonly onClick: () => void;
+}
+
+/**
+ * The eye of a row, as jContent's lists show it on the row under the pointer: a ghost icon button with a
+ * tooltip. The stylesheet shows it; transparent until then, it keeps its place.
+ */
+const OpenInSidePanelButton = ({onClick}: OpenInSidePanelButtonProps) => {
+    const {t} = useTranslation('search-and-replace');
+    const label = t('label.rowActions.openInSidePanel');
+
+    return (
+        <Tooltip label={label}>
+            <Button
+                className={styles.openInSidePanel}
+                variant="ghost"
+                size="big"
+                icon={<Visibility/>}
+                aria-label={label}
+                data-snr-role="open-in-side-panel"
+                onClick={onClick}
+            />
+        </Tooltip>
+    );
+};
+
 /**
  * The matching text of one row, on its one line. A property the replacement never changes shows,
  * muted, why before its text. The cell scrolls on hover.
@@ -77,8 +105,8 @@ const MatchCell = ({row, searchTerm, matchCase}: MatchCellProps) => {
 
 /**
  * Results of a search, one row per matching property, in a Moonstone DataTable as jContent's tables:
- * selection, sortable columns, a menu of actions at the end of each row, and the Moonstone Pagination
- * under the table. The table sorts and pages on the client.
+ * selection, sortable columns, at the end of each row an eye that opens the side panel and a menu of
+ * actions, and the Moonstone Pagination under the table. The table sorts and pages on the client.
  */
 interface ResultsTableProps {
     readonly rows: ResultRow[];
@@ -184,22 +212,25 @@ export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, sit
             render: ({data}) => <MatchCell row={data} searchTerm={searchTerm} matchCase={matchCase}/>
         },
         {
-            // The three dots of the row. DataTable asks for a key of the row: the id names the row.
+            // The eye and the three dots of the row. DataTable asks for a key of the row: the id names the row.
             key: 'id',
             label: '',
             width: ACTIONS_WIDTH,
             cellProps: {onClick: stopRowClick},
             render: ({data}) => (
-                <DisplayAction
-                    actionKey={ROW_ACTIONS_MENU}
-                    path={data.path}
-                    // Content Editor opens in the language of the search, where the match is
-                    editConfig={{lang: selectedLanguage}}
-                    parentLink={buildParentLink(data.parentContainerPath, siteKey, selectedLanguage)}
-                    openSidePanel={onOpenSidePanel && (() => onOpenSidePanel(data))}
-                    render={ButtonRendererNoLabel}
-                    buttonProps={{variant: 'ghost', size: 'big', 'aria-label': t('label.rowActions.menu'), 'data-snr-role': 'row-actions'}}
-                />
+                <div className={styles.rowActions}>
+                    {onOpenSidePanel && <OpenInSidePanelButton onClick={() => onOpenSidePanel(data)}/>}
+                    <DisplayAction
+                        actionKey={ROW_ACTIONS_MENU}
+                        path={data.path}
+                        // Content Editor opens in the language of the search, where the match is
+                        editConfig={{lang: selectedLanguage}}
+                        parentLink={buildParentLink(data.parentContainerPath, siteKey, selectedLanguage)}
+                        openSidePanel={onOpenSidePanel && (() => onOpenSidePanel(data))}
+                        render={ButtonRendererNoLabel}
+                        buttonProps={{variant: 'ghost', size: 'big', 'aria-label': t('label.rowActions.menu'), 'data-snr-role': 'row-actions'}}
+                    />
+                </div>
             )
         }
     ], [t, siteKey, selectedLanguage, searchTerm, matchCase, formatDate, onOpenSidePanel]);

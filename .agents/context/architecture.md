@@ -83,6 +83,14 @@
   exactly Edit, Open parent in jContent and Open in side panel, not jContent's whole content menu.
   Edit opens in the language of the search, where the match is. The parent opens in a new tab, so the
   search stays. The side panel is jContent's own, from `@jahia/jcontent` (3.8.0 and later).
+- 2026-12-04: an eye on the row opens the side panel in one click (Jahia/search-and-replace-jcontent#55),
+  as jContent's lists show `visibleContentItemActions`: a ghost big icon button with a tooltip. It is
+  transparent, not hidden with `visibility` as in jContent: a hidden eye stops being focusable as Tab
+  leaves the checkbox, and the focus falls to the page. It also shows on `:focus-visible` within the row
+  and on the previewed row. It is a plain Moonstone `Button` in a `Tooltip`, not a `DisplayAction`:
+  jContent exports no renderer with a tooltip. The menu entry stays, for touch screens. Rows keep
+  `flex-wrap: nowrap`, as jContent's do: Moonstone wraps them, and the table narrowed by the side panel
+  put the actions under the row.
 - 2026-12-04: one replace dialog, the terms above the preview (Jahia/search-and-replace-jcontent#53).
   Replace sends the replacement term of the preview shown, and stays disabled while the field holds
   another term, so the editor cannot replace a term they did not preview. A page of the preview keeps

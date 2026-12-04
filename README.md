@@ -124,14 +124,17 @@ It provides:
     parent page or content folder in a new tab; Open in side panel shows the item in jContent's side
     panel (preview, details, history, usages), with the results beside it. The panel's own button
     closes it.
+  - An eye beside the three dots opens the side panel in one click. It shows on the row under the
+    pointer, on the row a keyboard user is in, and on the row whose item the side panel shows.
   - Selecting a row selects that property of that item.
   - Each column but the matching text sorts from its header. The table starts sorted by name.
   - The matching text on one line, which scrolls on hover. A property the replacement never changes
     shows its reason before the text. The Property column names the system name "System name".
   - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
-- A Replace button above the results table, at its right edge, whenever results show. It is greyed out
-  until a row is selected; then its label counts the selected properties, such as "Replace in 3
-  properties".
+- A Preview replacement button above the results table, at its right edge, whenever results show. It
+  is greyed out until a row is selected, and opens the replace dialog; only the dialog's Replace button
+  changes content. The chip beside the results heading counts the selected properties, such as "3
+  selected".
 - One replace dialog, the size of the screen but for a 32 px margin. A first card holds the search
   term (read-only), the replacement field and a Preview button; Enter in the field also previews. A
   second card below shows the preview per item of the selected properties. The footer holds Cancel and
