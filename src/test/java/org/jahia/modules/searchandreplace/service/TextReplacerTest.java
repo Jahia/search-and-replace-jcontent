@@ -4,6 +4,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.fail;
 
 public class TextReplacerTest {
 
@@ -64,5 +65,78 @@ public class TextReplacerTest {
         assertNull(plain(null, "a", "b", TextReplacer.Mode.CASE_INSENSITIVE));
         assertEquals("abc", plain("abc", "", "x", TextReplacer.Mode.CASE_INSENSITIVE));
         assertEquals("ac", plain("abc", "b", null, TextReplacer.Mode.CASE_INSENSITIVE));
+    }
+
+    private static int occurrences(String value, String term, TextReplacer.Mode mode, TextFields.Kind kind) {
+        return TextReplacer.apply(value, term, "x", mode, kind).getOccurrences();
+    }
+
+    @Test
+    public void countsTheOccurrencesItReplacesInTheirMode() {
+        assertEquals(3, occurrences("Acme, acme and ACME", "acme", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
+        assertEquals(1, occurrences("Acme, acme and ACME", "acme", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.PLAIN));
+        assertEquals(2, occurrences("v1-v2", "v\\d", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN));
+        // Matches do not overlap, as in the replacement
+        assertEquals(2, occurrences("aaaa", "aa", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.PLAIN));
+        assertEquals("$5 or $5", TextReplacer.apply("A or a", "a", "$5", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN).getValue());
+        assertEquals("cost $5", plain("cost X", "X", "$5", TextReplacer.Mode.EXACT_MATCH));
+    }
+
+    @Test
+    public void countsTheOccurrencesOfTheTextOfRichTextOnly() {
+        String value = "<!-- acme --><p class=\"acme\">Acme <a href=\"/acme\">acme</a></p><script>acme()</script><p>ACME &amp; co</p>";
+        TextReplacer.Result result = TextReplacer.apply(value, "acme", "Globex", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML);
+        assertEquals(3, result.getOccurrences());
+        assertEquals("<!-- acme --><p class=\"acme\">Globex <a href=\"/acme\">Globex</a></p><script>acme()</script><p>Globex &amp; co</p>",
+                result.getValue());
+        assertEquals(1, occurrences("<p>Tom &amp; Jerry</p>", "&", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.HTML));
+    }
+
+    @Test
+    public void countsNothingWhenNothingMatches() {
+        assertEquals(0, occurrences("abc", "z", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
+        assertEquals(0, occurrences(null, "a", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
+        assertEquals(0, occurrences("abc", "", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
+        assertEquals(0, occurrences("<p class=\"z\">abc</p>", "z", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML));
+    }
+
+    @Test
+    public void aReplacementMayDoubleALongValue() {
+        assertEquals(40_000, plain("e".repeat(20_000), "e", "ee", TextReplacer.Mode.CASE_INSENSITIVE).length());
+    }
+
+    @Test(expected = TextReplacer.ValueTooLongException.class)
+    public void aReplacementThatMoreThanDoublesALongValueFails() {
+        plain("e".repeat(20_000), "e", "eee", TextReplacer.Mode.CASE_INSENSITIVE);
+    }
+
+    @Test
+    public void aReplacementMayAddTheAllowedCharactersToAShortValue() {
+        String replacement = "x".repeat(TextReplacer.MAX_ADDED_CHARACTERS + 4);
+        assertEquals(TextReplacer.MAX_ADDED_CHARACTERS + 4, plain("Acme", "Acme", replacement, TextReplacer.Mode.EXACT_MATCH).length());
+    }
+
+    @Test(expected = TextReplacer.ValueTooLongException.class)
+    public void aReplacementThatAddsMoreToAShortValueFails() {
+        plain("Acme", "Acme", "x".repeat(TextReplacer.MAX_ADDED_CHARACTERS + 5), TextReplacer.Mode.EXACT_MATCH);
+    }
+
+    @Test
+    public void theLengthCountsTheTextAfterTheLastOccurrence() {
+        // "Acme" and 19,996 more characters: 40,000 at most after the replacement
+        String value = "Acme" + "-".repeat(19_996);
+        assertEquals(40_000, plain(value, "Acme", "x".repeat(20_004), TextReplacer.Mode.EXACT_MATCH).length());
+        try {
+            plain(value, "Acme", "x".repeat(20_005), TextReplacer.Mode.EXACT_MATCH);
+            fail("40,001 characters");
+        } catch (TextReplacer.ValueTooLongException e) {
+            assertEquals("The replacement would make a value longer than 40000 characters", e.getMessage());
+        }
+    }
+
+    @Test(expected = TextReplacer.ValueTooLongException.class)
+    public void richTextCountsTheReplacementAsWritten() {
+        // "&" is written "&amp;": five characters for each "e"
+        html("<p>" + "e".repeat(20_000) + "</p>", "e", "&");
     }
 }
