@@ -38,9 +38,10 @@
   property the replacement never changes shows its reason, and its row cannot be selected. A match in
   the content of a page's area is a row of that content, not of the page. The Replace button counts the
   selected properties, and the replace dialog no longer asks which properties to change.
-- A Match case box sits next to the search field, off by default. Checked, the search finds the term in
-  its case only, a chip says so, and the preview and the replacement keep that case: "Acme" changes
-  "Acme Corp" and leaves "ACME CORP" as it is.
+- A Match case box sits under the search field, before the option to find parts of words, off by
+  default. Checked, the search finds the term in its case only, a chip says so, and the preview and the
+  replacement keep that case: "Acme" changes "Acme Corp" and leaves "ACME CORP" as it is. The search
+  row keeps the field, the language list and the Search button, so the field keeps its width.
 - Each row ends with three dots, as in browse-content-types. Their menu holds Edit, which opens the
   item in Content Editor in the language of the search; Open parent in jContent, which opens its parent
   page or content folder in a new tab; and Open in side panel, which shows the item in jContent's side
