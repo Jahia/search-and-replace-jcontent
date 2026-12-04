@@ -210,7 +210,7 @@ public class SearchAndReplaceQueries {
                 preview.setNodePath(node.getPath());
                 for (ReplaceEngine.Change change : ReplaceEngine.apply(node, entry.getValue(), request, false)) {
                     preview.getPropertyPreviews().add(new GqlPropertyPreview(change.getPropertyName(),
-                            change.getOldValue(), change.getNewValue(), change.getPropertyName()));
+                            change.getOldValue(), change.getNewValue(), propertyLabel(node, change.getPropertyName())));
                 }
             } catch (RepositoryException | RuntimeException e) {
                 preview.setError(e.getMessage());
@@ -221,6 +221,26 @@ public class SearchAndReplaceQueries {
     }
 
     // Helper methods
+
+    /**
+     * The label of a property in the language of the session, such as "Title" for jcr:title; its name when its
+     * definition has no label, as core then answers the name with "_" for ":".
+     */
+    static String propertyLabel(JCRNodeWrapper node, String name) {
+        try {
+            ExtendedPropertyDefinition definition = node.getApplicablePropertyDefinition(name);
+            Locale locale = node.getSession().getLocale();
+            if (definition != null && locale != null) {
+                String label = definition.getLabel(locale, node.getPrimaryNodeType());
+                if (StringUtils.isNotBlank(label) && !label.equals(JCRContentUtils.replaceColon(name))) {
+                    return label;
+                }
+            }
+        } catch (RepositoryException e) {
+            logger.debug("No definition for property {} of {}", name, node.getPath(), e);
+        }
+        return name;
+    }
 
     /**
      * Turns query hits into result rows until the limit; returns whether hits were left over.

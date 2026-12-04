@@ -61,18 +61,10 @@ $modal-margin: 32px;
     margin-top: $spacing-unit;
 }
 
-// The Before or After chip keeps its own width; the value takes the column
-.modalPreviewValueItem {
-    display: grid;
-    align-content: start;
-    justify-items: start;
-    gap: $spacing-unit;
-    min-width: 0;
-}
-
+// Each value takes its column, and a long word wraps instead of widening it
 .modalOldValue,
 .modalNewValue {
-    justify-self: stretch;
+    min-width: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }

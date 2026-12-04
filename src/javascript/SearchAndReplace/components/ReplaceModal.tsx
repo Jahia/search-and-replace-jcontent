@@ -15,7 +15,7 @@ import {
     Pagination
 } from '@jahia/moonstone';
 import {PREVIEW_REPLACE_QUERY, REPLACE_IN_NODES_MUTATION} from '../SearchAndReplace.gql-queries.ts';
-import type {NodePreview, PreviewReplaceData, ReplaceInNodesData, ReplaceResult, ResultRow} from '../SearchAndReplace.types.ts';
+import type {NodePreview, PreviewReplaceData, PropertyPreview, ReplaceInNodesData, ReplaceResult, ResultRow} from '../SearchAndReplace.types.ts';
 import {groupByItem, toPropertyRefs} from '../utils/rows.utils.ts';
 import {PreviewItem} from './PreviewItem.tsx';
 import styles from './ReplaceModal.module.scss';
@@ -34,6 +34,9 @@ type Step = 'input' | 'preview' | 'progress' | 'complete';
 // Items of the preview per page: about as many folded items as the dialog shows without scrolling
 const DEFAULT_PREVIEW_ITEMS_PER_PAGE = 20;
 const PREVIEW_ITEMS_PER_PAGE_OPTIONS = [10, 20, 50];
+
+// The display name of a property, then its technical name: "Title (jcr:title)"; the technical name alone when they are the same
+const propertyLabel = (prop: PropertyPreview) => (prop.label && prop.label !== prop.name ? `${prop.label} (${prop.name})` : prop.name);
 
 interface ReplaceModalProps {
     readonly isOpen: boolean;
@@ -256,19 +259,14 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                                                     <Typography variant="caption" color="danger">{preview.error}</Typography>
                                                 )}
                                                 {(preview.propertyPreviews || []).map(prop => (
-                                                    <div key={`${preview.nodeUuid}-${prop.label}`} className={styles.modalPreviewProperty}>
-                                                        <Typography variant="caption" weight="bold">
-                                                            {prop.label || prop.name}
+                                                    <div key={`${preview.nodeUuid}-${prop.name}`} className={styles.modalPreviewProperty} data-snr-role="preview-property">
+                                                        <Typography variant="body" weight="bold">
+                                                            {propertyLabel(prop)}
                                                         </Typography>
+                                                        {/* The current value on the left, the new value on the right */}
                                                         <div className={styles.modalPreviewValues}>
-                                                            <div className={styles.modalPreviewValueItem}>
-                                                                <Chip label={t('label.before')}/>
-                                                                {renderPreviewValue(prop.currentValue, searchTerm, styles.modalOldValue)}
-                                                            </div>
-                                                            <div className={styles.modalPreviewValueItem}>
-                                                                <Chip label={t('label.after')} color="accent"/>
-                                                                {renderPreviewValue(prop.newValue, replacementTerm || searchTerm, styles.modalNewValue)}
-                                                            </div>
+                                                            {renderPreviewValue(prop.currentValue, searchTerm, styles.modalOldValue)}
+                                                            {renderPreviewValue(prop.newValue, replacementTerm || searchTerm, styles.modalNewValue)}
                                                         </div>
                                                     </div>
                                                 ))}

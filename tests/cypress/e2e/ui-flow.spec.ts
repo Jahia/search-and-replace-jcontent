@@ -128,6 +128,7 @@ describe('Search and replace - jContent app', () => {
         cy.get('[role=dialog]').contains('All about Initech').should('not.be.visible');
         cy.get('@header').click();
         cy.get('[role=dialog]').contains('All about Initech').should('be.visible');
+        cy.get('@item').find('[data-snr-role="preview-property"]').children().first().should('have.text', 'Description (jcr:description)');
         cy.contains('[role=dialog]', 'Initech page').should('not.exist');
         cy.contains('[role=dialog]', 'Child about').should('not.exist');
         cy.contains('button', 'Execute Replace').click();
@@ -229,10 +230,21 @@ describe('Search and replace - jContent app', () => {
         cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Aardvark wombat').click();
         cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Aardvark wombat').should('have.attr', 'aria-expanded', 'true');
         cy.get('[role=dialog]').contains('Aardvark numbat').should('be.visible');
-        cy.contains('[role=dialog] [data-snr-role="preview-item"]', 'Aardvark wombat').within(() => {
-            cy.contains('Before').should('be.visible');
-            cy.contains('After').should('be.visible');
+        // A property: its label and its technical name, a size above the summary of the header, then the
+        // current value left of the new one, with no Before or After badge
+        cy.contains('[role=dialog] [data-snr-role="preview-item"]', 'Aardvark wombat').find('[data-snr-role="preview-property"]').should($property => {
+            const [label, values] = [...$property[0].children] as HTMLElement[];
+            const [current, next] = [...values.children] as HTMLElement[];
+            const summary = ($property[0].closest('[data-snr-role="preview-item"]') as HTMLElement).querySelector('button .moonstone-typography:last-child') as HTMLElement;
+            expect(label.textContent, 'property').to.eq('Text (text)');
+            expect(parseFloat(getComputedStyle(label).fontSize), 'property size').to.be.greaterThan(parseFloat(getComputedStyle(summary).fontSize));
+            expect(values.children, 'values only').to.have.length(2);
+            expect(current.textContent, 'current value').to.eq('Aardvark wombat');
+            expect(next.textContent, 'new value').to.eq('Aardvark numbat');
+            expect(current.getBoundingClientRect().right, 'side by side').to.be.at.most(next.getBoundingClientRect().left);
         });
+        cy.get('[role=dialog]').contains('Before').should('not.exist');
+        cy.get('[role=dialog]').contains('After').should('not.exist');
         cy.get('[role=dialog]').contains('Zebra numbat').should('not.be.visible');
         // A second click folds it again
         cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Aardvark wombat').click();

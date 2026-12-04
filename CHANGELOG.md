@@ -60,9 +60,15 @@
   and "News entry", and its path at the top right. A path longer than 80 characters keeps its end, such
   as "…/news/2026/agence-paris", and shows whole on hover. Two items with the same name no longer look
   the same.
+- An unfolded item of the preview names each property by its label, one size bigger, then its technical
+  name, such as "Title (jcr:title)"; a property with no label shows its technical name once. The
+  "Before" and "After" badges are gone: the current value stays on the left and the new value on the
+  right.
 
 ### API
 
+- The `label` of a property in `previewReplace` is the label of its definition in the language of the
+  request, such as "Title" for `jcr:title`. It was the name of the property.
 - The server applies the filters. graphql-java-annotations built `SearchAndReplaceSearchFiltersInput`
   through its no-argument constructor, so every filter reached `searchNodes` empty; the screen only
   filtered the 200 rows it held. The input now has one constructor with a parameter per field.

@@ -59,8 +59,6 @@
     "replacementTerm": "Replacement Term",
     "enterReplacementTerm": "Enter replacement text...",
     "previewDescription": "Preview of the changes that will be made",
-    "before": "Before",
-    "after": "After",
     "previewItemOneProperty": "1 property changes",
     "previewItemProperties": "{{count}} properties change",
     "previewItemError": "No preview",
