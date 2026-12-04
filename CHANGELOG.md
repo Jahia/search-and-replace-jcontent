@@ -2,7 +2,122 @@
 
 ## 1.1.1 (unreleased)
 
+### Interface
+
+- The app is listed in jContent's Additional accordion, with the other apps
+  (`/jcontent/<site>/<language>/apps/SearchAndReplaceAction`). The module no longer adds a Content
+  Tools accordion.
+- The search language starts on the language of jContent's language switcher, and follows the switcher
+  when the editor changes it; it started on the UI language. The editor can still pick another language
+  in the list.
+- The results table uses the Moonstone DataTable as jContent's tables and browse-content-types do. Each
+  column sorts from its header, and the table starts sorted by name. The Moonstone pagination sits under
+  the table. The module no longer restyles the table: rows keep Moonstone's height and the table no
+  minimum width.
+- A row shows its matches on one line, which scrolls on hover. A rich text shows as plain text, from a
+  little before the first match. The "Show all matches" button is gone.
+- The results table shows 100 rows per page by default instead of 25. The options 25, 50, 100 and 200
+  stay.
+- The filters sit in a bar in the search card, below the option to find parts of words, as in
+  browse-content-types and site-history. The bar shows before the first search, so an editor can set a
+  path or a content type first. Content type and path are always in the bar, as empty chips until the
+  editor picks a value, and Add filter offers created date and modified date. A chip changes or clears its filter. The Filters button
+  and its panel are gone. The bar is a copy of the Moonstone `CollectionBar`, which no Moonstone release
+  has yet.
+- New path filter: the results keep the item at a path and the items below it, such as
+  `/sites/digitall/home/news`. A typed path or the jContent picker sets it.
+- The Replace button sits above the results table, at its right edge; it was in the header of the
+  screen. It shows whenever results show: greyed out and labelled "Replace" until a
+  row is selected, then enabled with a label that counts the selected properties.
+- The search field is a Moonstone `SearchInput`, as the search fields of jContent. Its cross empties the
+  term, the results and the selection; the filters stay in the bar for the next search. The Clear Search button of
+  the header is gone.
+- The results show one row per matching property instead of one per item: a news with the term in its
+  title and its body gives two rows. A row shows the item, the property and the matching text, and
+  selecting it selects that property of that item: replacing the body row leaves the title as it is. A
+  property the replacement never changes shows its reason, and its row cannot be selected. A match in
+  the content of a page's area is a row of that content, not of the page. The Replace button counts the
+  selected properties, and the replace dialog no longer asks which properties to change.
+- A Match case box sits under the search field, before the option to find parts of words, off by
+  default. Checked, the search finds the term in its case only, a chip says so, and the preview and the
+  replacement keep that case: "Acme" changes "Acme Corp" and leaves "ACME CORP" as it is. The search
+  row keeps the field and the language list, so the field keeps its width.
+- The Search button sits alone on the last line of the search card, at its right edge, below the filter
+  bar and the summary of the search; it was beside the search field. Enter in the field still searches,
+  and the button stays greyed out while the field is empty.
+- Each row ends with three dots, as in browse-content-types. Their menu holds Edit, which opens the
+  item in Content Editor in the language of the search; Open parent in jContent, which opens its parent
+  page or content folder in a new tab; and Open in side panel, which shows the item in jContent's side
+  panel while the results stay beside it. The link to the parent is gone from the Path column.
+- The replace dialog is larger: 800 px wide instead of 600 px, and its preview step fills the screen
+  but for a 32 px margin. The preview folds each item: its header names the item and counts the
+  properties that change. A click unfolds it, with each value before and after side by side.
+- The preview of the replace dialog shows one page of items at a time, 20 by default, with the Moonstone
+  pagination under the list. Each page asks the server for the preview of its items only, so a preview
+  of 200 items no longer loads them all at once. The replacement still applies to every selected item,
+  on every page, and the dialog says so when the selection takes more than one page.
+- Each item of the preview shows its content type as a badge next to its name, such as "Agence Paris"
+  and "News entry", and its path at the top right. A path longer than 80 characters keeps its end, such
+  as "…/news/2026/agence-paris", and shows whole on hover. Two items with the same name no longer look
+  the same.
+- The results list every place the term appears, also those a replacement does not change, as rows that
+  cannot be selected. New: a row for the system name of an item, such as `agence-paris` for "agence",
+  and a row for a reference to an item whose system name or title holds the term, which shows that
+  item's title and path. Such an item, or a content reference to it, used to be missing from the
+  results.
+- An unfolded item of the preview names each property by its label, one size bigger, then its technical
+  name, such as "Title (jcr:title)"; a property with no label shows its technical name once. The
+  "Before" and "After" badges are gone: the current value stays on the left and the new value on the
+  right.
+
+### API
+
+- The `label` of a property in `previewReplace` is the label of its definition in the language of the
+  request, such as "Title" for `jcr:title`. It was the name of the property.
+- The server applies the filters. graphql-java-annotations built `SearchAndReplaceSearchFiltersInput`
+  through its no-argument constructor, so every filter reached `searchNodes` empty; the screen only
+  filtered the 200 rows it held. The input now has one constructor with a parameter per field.
+- The content type filter applies to each result, not to the query: an i18n match counts for the type of
+  its item. Before, a type filter on the query dropped every i18n match.
+- `SearchAndReplaceSearchFiltersInput` has `nodeTypes`, a list: a result of any of the types is kept.
+  `nodeType` stays.
+- `SearchAndReplaceSearchFiltersInput` has a `path`. The search returns the item at that path and its
+  descendants. A path outside the site, or with no item the user can read, is refused.
+- Breaking: `previewReplace` and `replaceInNodes` take `properties`, a list of
+  `SearchAndReplacePropertyRef` (`nodeUuid`, `name`), instead of `nodeUuids` and `propertiesToReplace`.
+  Only the named properties change, if they are text fields; nothing below the item changes, so
+  selecting a page no longer changes the content of its areas. At most 200 items and 2000 properties
+  per call. `previewReplace` returns one preview per item, in the order of the list.
+- `searchNodes` lists the matching properties of each item only, one match per property, and no longer
+  those of its content down to the next page; `label` is the property name. The values of a multiple
+  property that match make one match. Hidden properties, such as `j:fullpath` and `j:nodename`, are no
+  longer listed. The limit still counts items.
+- `searchNodes` takes `matchCase`, off by default: on, a value matches only when it holds the term in
+  its case. Accents and markup still fold.
+- `SearchAndReplaceNotReplaceableReason` has `SYSTEM_NAME` and `REFERENCE`. `searchNodes` lists the
+  system name of an item as a match named `j:nodename`, and a reference or weak reference to an item
+  whose system name or title holds the term as a match named after the reference property, with that
+  item's title and path as its value. It also returns the items of the scope that refer to an item of the
+  site whose system name or title holds the term: the index never finds them. They come after the items
+  the index finds. `j:fullpath` stays out, so the name of a parent adds no match to its children.
+- `previewReplace` and `replaceInNodes` refuse a translation node named as an item, as they refuse an item
+  outside the site: "Node not found in site", and nothing is written. Before, a request in one language
+  that named the translation node of another language wrote that language's text, replaced, into its own
+  language (Jahia/search-and-replace-jcontent#50).
+
 ### Build
+
+- Requires jContent 3.8.1 and app-shell 4.0 (`jahia-depends`). The UI builds with Vite and
+  `@jahia/vite-federation-plugin` 0.2.1 instead of webpack; the libraries the app shell provides are
+  peer dependencies.
+- The UI is TypeScript (the build runs the type check), with one CSS module per component; PropTypes are
+  gone.
+- Moonstone 2.21.1.
+- `@floating-ui/react` and `clsx`, which the copied `CollectionBar` imports.
+- A performance test, `node tests/performance/run.mjs`: it generates a site of 10,000 news in English
+  and French, then measures the search, the preview and the replacement, with the time of each step and
+  the load of the server (bytes allocated, garbage collections, JCR queries and reads).
+  `tests/performance/REPORT.md` holds a run and the verdict on the limits.
 
 - The repository moved to the Jahia organisation as `Jahia/search-and-replace-jcontent` (the pom's `scm`
   points there); the module id stays `search-and-replace`.

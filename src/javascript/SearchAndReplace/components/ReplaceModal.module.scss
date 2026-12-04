@@ -1,0 +1,124 @@
+@use '../shared' as *;
+
+// Space left between the dialog and the edges of the screen
+$modal-margin: 32px;
+
+// Replace dialog (Moonstone Modal, portaled to <body>: every token has a literal fallback). Moonstone
+// sizes it with one class; the Moonstone class next to ours outranks it.
+:global(.moonstone-modal).replaceModal {
+    max-width: min(800px, calc(100vw - #{$modal-margin * 2}));
+    max-height: calc(100vh - #{$modal-margin * 2});
+}
+
+// The preview step: close to the size of the screen, whatever the number of results
+:global(.moonstone-modal).replaceModalPreview {
+    max-width: calc(100vw - #{$modal-margin * 2});
+    height: calc(100vh - #{$modal-margin * 2});
+}
+
+.modalShell {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+
+    :global(.moonstone-modalBody) {
+        overflow-y: auto;
+    }
+}
+
+.highlight {
+    @include highlight;
+}
+
+.modalReplaceInputSection {
+    display: grid;
+    gap: $spacing-unit * 2;
+    margin-top: $spacing-unit * 3;
+}
+
+.modalReplaceInput {
+    width: 100%;
+}
+
+// One column as wide as the dialog: a long name ends with an ellipsis instead of widening the list
+.modalPreviewSection {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-unit;
+    margin-top: $spacing-unit * 3;
+}
+
+.modalPreviewProperty + .modalPreviewProperty {
+    margin-top: $spacing-unit * 3;
+}
+
+// Before and after side by side when the dialog is wide enough
+.modalPreviewValues {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: $spacing-unit * 2;
+    margin-top: $spacing-unit;
+}
+
+// Each value takes its column, and a long word wraps instead of widening it
+.modalOldValue,
+.modalNewValue {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.modalPreviewHtml {
+    white-space: normal;
+    overflow-wrap: anywhere;
+
+    :global(p) {
+        margin: 0 0 $spacing-unit;
+    }
+
+    :global(p:last-child) {
+        margin-bottom: 0;
+    }
+}
+
+// The pagination of the preview, between the list and the buttons
+.modalPagination {
+    flex: none;
+    padding: 0 var(--moon-spacing-medium, 16px);
+}
+
+.modalProgressSection {
+    display: grid;
+    gap: $spacing-unit * 2;
+    justify-items: center;
+    padding: $spacing-unit * 5 0;
+}
+
+.modalProgressBar {
+    width: 100%;
+}
+
+.modalCompleteSection {
+    display: grid;
+    gap: $spacing-unit * 2;
+    justify-items: center;
+    text-align: center;
+}
+
+.modalResultSummary {
+    display: flex;
+    gap: $spacing-unit;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.modalErrorList {
+    width: 100%;
+    display: grid;
+    gap: $spacing-unit;
+    text-align: left;
+    padding: $spacing-unit * 2;
+    border-radius: $spacing-unit;
+    border: 1px solid var(--color-danger, #e0182d);
+}

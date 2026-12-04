@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mutation check of the security and scope guards: each mutant disables one guard, the module is
+# Mutation check of the security and selection guards: each mutant disables one guard, the module is
 # rebuilt and deployed, and the Cypress spec that covers the guard must FAIL. A mutant whose spec
 # passes is a guard no test reaches. The original source is restored after each mutant.
 #
@@ -21,7 +21,7 @@ JAVA="$ROOT/src/main/java/org/jahia/modules/searchandreplace"
 deploy() {
   (cd "$ROOT" && mvn -q clean install -o -DskipTests >/dev/null)
   local jar
-  jar=$(ls "$ROOT"/target/search-and-replace-*.jar | grep -v sources | head -1)
+  jar=$(ls "$ROOT"/target/search-and-replace-*.jar | grep -v -- '-sources\.jar$' | head -1)
   curl -sf -u "root:$SUPER_USER_PASSWORD" \
     -F "script=[{\"installAndStartBundle\":\"$(basename "$jar")\",\"forceUpdate\":true}];type=application/json" \
     -F "file=@$jar" "$JAHIA_URL/modules/api/provisioning" >/dev/null
@@ -55,24 +55,40 @@ run_mutant() {
 run_mutant permission-check-dropped "$JAVA/graphql/SiteAccess.java" authorization.spec.ts \
   's/ \|\| !site\.hasPermission\(PERMISSION\)//'
 run_mutant site-bound-dropped "$JAVA/graphql/SearchAndReplaceMutations.java" authorization.spec.ts \
-  's/if \(!node\.getPath\(\)\.startsWith\("\/sites\/" \+ siteKey \+ "\/"\)\)/if (false)/'
-run_mutant pages-in-scope "$JAVA/service/ReplaceScope.java" replace-scope.spec.ts \
-  's/"jnt:page", //'
+  's/!node\.getPath\(\)\.startsWith\("\/sites\/" \+ siteKey \+ "\/"\) \|\|/false ||/'
+run_mutant translation-node-accepted "$JAVA/graphql/SearchAndReplaceMutations.java" replace-scope.spec.ts \
+  's/ \|\| node\.isNodeType\(Constants\.JAHIANT_TRANSLATION\)//'
+run_mutant unselected-properties-replaced "$JAVA/graphql/SearchAndReplaceMutations.java" replace-scope.spec.ts \
+  's/ReplaceEngine\.apply\(node, entry\.getValue\(\), request, true\)/ReplaceEngine.apply(node, java.util.Arrays.asList("jcr:title", "jcr:description", "text"), request, true)/'
 run_mutant rich-text-as-plain "$JAVA/service/TextFields.java" replace-scope.spec.ts \
   's/return Kind\.HTML;/return Kind.PLAIN;/'
 
-run_mutant batch-cap-dropped "$JAVA/graphql/SearchAndReplaceMutations.java" search-and-batch.spec.ts \
-  's/if \(nodeUuids != null && nodeUuids\.size\(\) > InputValidation\.MAX_NODES_PER_REPLACE\)/if (false)/'
+run_mutant batch-cap-dropped "$JAVA/graphql/InputValidation.java" search-and-batch.spec.ts \
+  's/if \(byNode\.size\(\) > MAX_NODES_PER_REPLACE\)/if (false)/'
 run_mutant failed-node-kept "$JAVA/graphql/SearchAndReplaceMutations.java" search-and-batch.spec.ts \
   's/^\s*discardChanges\(session\);$//'
 run_mutant deep-search-always "$JAVA/graphql/SearchAndReplaceQueries.java" search-and-batch.spec.ts \
   's/ && Boolean\.TRUE\.equals\(deepSearch\)//'
 run_mutant regex-without-deadline "$JAVA/service/TextReplacer.java" search-and-batch.spec.ts \
   's/matcher\(new DeadlineCharSequence\(text, deadline\)\)/matcher(text)/'
-run_mutant folder-covers-items "$JAVA/service/ReplaceScope.java" replace-scope.spec.ts \
-  's/(public static boolean coversChildrenOf\(JCRNodeWrapper node\) throws RepositoryException \{)/$1 if (true) { return true; }/'
+run_mutant hidden-properties-listed "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
+  's/ \|\| isHidden\(sourceNode, ownerNode, propName\)//'
+run_mutant system-name-not-listed "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
+  's/contains\(node\.getName\(\), run\.term, run\.mode\)\) \{/false) {/'
+run_mutant referrers-not-listed "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
+  's/truncated = collectReferrers\(run\);/truncated = false;/'
+run_mutant reference-targets-in-path-only "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
+  's/^\s*collectReferenceTargets\(run, siteQuery\.execute\(\)\.getNodes\(\)\);$//'
+run_mutant referrers-outside-path "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
+  's/run\.inScope\(referrer\.getPath\(\)\)/true/'
+run_mutant path-filter-outside-site "$JAVA/graphql/InputValidation.java" search-and-batch.spec.ts \
+  's/if \(!path\.equals\(sitePath\) && !path\.startsWith\(sitePath \+ "\/"\)\)/if (false)/'
+run_mutant path-filter-dot-segments "$JAVA/graphql/InputValidation.java" search-and-batch.spec.ts \
+  's/if \(segment\.isEmpty\(\) \|\| "\."\.equals\(segment\) \|\| "\.\."\.equals\(segment\)\)/if (false)/'
 run_mutant every-text-match-replaceable "$JAVA/graphql/SearchAndReplaceQueries.java" search-and-batch.spec.ts \
   's/return GqlNotReplaceableReason\.DIFFERENT_SPELLING;/return null;/'
+run_mutant match-case-ignored "$JAVA/graphql/SearchAndReplaceQueries.java" search-and-batch.spec.ts \
+  's/boolean ignoreCase = mode != TextReplacer\.Mode\.EXACT_MATCH;/boolean ignoreCase = true;/'
 
 echo "Restoring the original module"
 deploy
