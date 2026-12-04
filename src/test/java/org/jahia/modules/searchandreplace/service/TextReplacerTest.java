@@ -65,4 +65,37 @@ public class TextReplacerTest {
         assertEquals("abc", plain("abc", "", "x", TextReplacer.Mode.CASE_INSENSITIVE));
         assertEquals("ac", plain("abc", "b", null, TextReplacer.Mode.CASE_INSENSITIVE));
     }
+
+    private static int occurrences(String value, String term, TextReplacer.Mode mode, TextFields.Kind kind) {
+        return TextReplacer.apply(value, term, "x", mode, kind).getOccurrences();
+    }
+
+    @Test
+    public void countsTheOccurrencesItReplacesInTheirMode() {
+        assertEquals(3, occurrences("Acme, acme and ACME", "acme", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
+        assertEquals(1, occurrences("Acme, acme and ACME", "acme", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.PLAIN));
+        assertEquals(2, occurrences("v1-v2", "v\\d", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN));
+        // Matches do not overlap, as in the replacement
+        assertEquals(2, occurrences("aaaa", "aa", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.PLAIN));
+        assertEquals("$5 or $5", TextReplacer.apply("A or a", "a", "$5", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN).getValue());
+        assertEquals("cost $5", plain("cost X", "X", "$5", TextReplacer.Mode.EXACT_MATCH));
+    }
+
+    @Test
+    public void countsTheOccurrencesOfTheTextOfRichTextOnly() {
+        String value = "<!-- acme --><p class=\"acme\">Acme <a href=\"/acme\">acme</a></p><script>acme()</script><p>ACME &amp; co</p>";
+        TextReplacer.Result result = TextReplacer.apply(value, "acme", "Globex", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML);
+        assertEquals(3, result.getOccurrences());
+        assertEquals("<!-- acme --><p class=\"acme\">Globex <a href=\"/acme\">Globex</a></p><script>acme()</script><p>Globex &amp; co</p>",
+                result.getValue());
+        assertEquals(1, occurrences("<p>Tom &amp; Jerry</p>", "&", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.HTML));
+    }
+
+    @Test
+    public void countsNothingWhenNothingMatches() {
+        assertEquals(0, occurrences("abc", "z", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
+        assertEquals(0, occurrences(null, "a", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
+        assertEquals(0, occurrences("abc", "", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
+        assertEquals(0, occurrences("<p class=\"z\">abc</p>", "z", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML));
+    }
 }

@@ -59,9 +59,10 @@ $modal-margin: 32px;
     gap: var(--moon-spacing-medium, 16px);
 }
 
+// 360 px at most, so the Preview button sits right after the replacement field
 .termField {
     display: grid;
-    flex: 1 1 240px;
+    flex: 0 1 360px;
     gap: $spacing-unit;
     min-width: 0;
 }

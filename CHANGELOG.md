@@ -32,8 +32,8 @@
 - New path filter: the results keep the item at a path and the items below it, such as
   `/sites/digitall/home/news`. A typed path or the jContent picker sets it.
 - The button that opens the replace dialog sits above the results table, at its right edge; it was the
-  Replace button in the header of the screen. It says "Preview replacement" ("Prévisualiser le
-  remplacement"), the step it opens, and holds no count. It shows whenever results show, greyed out until
+  Replace button in the header of the screen. It says "Replace with…" ("Remplacer par…"), the step it
+  opens, and holds no count. It shows whenever results show, greyed out until
   a row is selected. "Replace" alone now labels only the dialog's button that changes content. The chip
   beside the results heading counts the selected properties; for one row it says "1 selected" ("1
   sélectionné"), where the French chip said "1 sélectionnés".
@@ -88,6 +88,13 @@
   gone. Replace, renamed from "Execute Replace", is a big accent button in the footer, beside Cancel; it
   stays greyed out until the preview shown matches the replacement term in the field, and a changed term
   marks the preview out of date.
+- In the replace dialog, the search field and the replacement field are 360 px wide at most, instead of
+  half the dialog each, and Preview is the accent button of the card, filled instead of outlined. Each
+  item of the preview counts the occurrences of the term replaced and the properties that hold them,
+  such as "3 occurrences in 2 properties" ("3 occurrences dans 2 propriétés"); it counted the properties
+  only. Under the heading of the preview, a summary counts what the replacement changes in the whole
+  selection, on every page: "5 occurrences in 3 properties in 2 content items" ("5 occurrences dans 3
+  propriétés de 2 contenus") (Jahia/search-and-replace-jcontent#63).
 - An eye shows on the result row under the pointer, beside the three dots, as jContent's lists show their
   row actions. One click on it opens the item in jContent's side panel, without selecting or unselecting
   the row. The eye also shows on the row a keyboard user is in, and on the row that opened the side
@@ -124,6 +131,10 @@
   item's title and path as its value. It also returns the items of the scope that refer to an item of the
   site whose system name or title holds the term: the index never finds them. They come after the items
   the index finds. `j:fullpath` stays out, so the name of a parent adds no match to its children.
+- A property preview of `previewReplace` has `occurrences`: the occurrences of the term that the
+  replacement replaces in it, in its case with `EXACT_MATCH`, and in the text of rich text only. New
+  query field `previewReplaceSummary`, with the arguments of `previewReplace`, sums up the occurrences,
+  properties and items that the replacement changes (Jahia/search-and-replace-jcontent#63).
 - `previewReplace` and `replaceInNodes` refuse a translation node named as an item, as they refuse an item
   outside the site: "Node not found in site", and nothing is written. Before, a request in one language
   that named the translation node of another language wrote that language's text, replaced, into its own

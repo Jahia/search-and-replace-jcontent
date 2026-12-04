@@ -122,6 +122,16 @@ export const PREVIEW = `query Preview($siteKey: String!, $properties: [InputSear
     }
 }`;
 
+export const PREVIEW_SUMMARY = `query PreviewSummary($siteKey: String!, $properties: [InputSearchAndReplacePropertyRef!]!, $term: String!,
+        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE) {
+    searchAndReplace {
+        previewReplaceSummary(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
+                language: $language, searchMode: $mode) {
+            occurrences properties items
+        }
+    }
+}`;
+
 /** Reads one property of a node as root, in a language when the property is i18n. */
 export function readProperty(path: string, name: string, language?: string): Cypress.Chainable<any> {
     return gqlOk(asRoot(), `query Read($path: String!, $name: String!, $language: String) {
