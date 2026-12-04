@@ -1,28 +1,56 @@
 package org.jahia.modules.searchandreplace.graphql.model;
 
+import graphql.annotations.annotationTypes.GraphQLDescription;
 import graphql.annotations.annotationTypes.GraphQLField;
 import graphql.annotations.annotationTypes.GraphQLName;
 
+import java.util.List;
+
 /**
- * GraphQL input for search filters
+ * GraphQL input for search filters. graphql-java-annotations builds it through its one public
+ * constructor, from the parameters named with {@link GraphQLName}: a no-argument constructor would
+ * receive no filter.
  */
 @GraphQLName("SearchAndReplaceSearchFiltersInput")
 public class GqlSearchFiltersInput {
 
-    private String nodeType;
-    private String createdBefore;
-    private String createdAfter;
-    private String modifiedBefore;
-    private String modifiedAfter;
-    private java.util.List<String> properties;
+    private final String nodeType;
+    private final List<String> nodeTypes;
+    private final String createdBefore;
+    private final String createdAfter;
+    private final String modifiedBefore;
+    private final String modifiedAfter;
+    private final List<String> properties;
+    private final String path;
+
+    public GqlSearchFiltersInput(@GraphQLName("nodeType") String nodeType,
+                                 @GraphQLName("nodeTypes") List<String> nodeTypes,
+                                 @GraphQLName("createdBefore") String createdBefore,
+                                 @GraphQLName("createdAfter") String createdAfter,
+                                 @GraphQLName("modifiedBefore") String modifiedBefore,
+                                 @GraphQLName("modifiedAfter") String modifiedAfter,
+                                 @GraphQLName("properties") List<String> properties,
+                                 @GraphQLName("path") String path) {
+        this.nodeType = nodeType;
+        this.nodeTypes = nodeTypes;
+        this.createdBefore = createdBefore;
+        this.createdAfter = createdAfter;
+        this.modifiedBefore = modifiedBefore;
+        this.modifiedAfter = modifiedAfter;
+        this.properties = properties;
+        this.path = path;
+    }
 
     @GraphQLField
+    @GraphQLDescription("Keeps the results of this type. With nodeTypes, a result of any of the types is kept.")
     public String getNodeType() {
         return nodeType;
     }
 
-    public void setNodeType(String nodeType) {
-        this.nodeType = nodeType;
+    @GraphQLField
+    @GraphQLDescription("Keeps the results of any of these types, such as jnt:news or jnt:page.")
+    public List<String> getNodeTypes() {
+        return nodeTypes;
     }
 
     // nosemgrep: jahia-graphql-admin-no-permission - read-only input field of the search filters; searchNodes checks the searchAndReplace permission
@@ -31,18 +59,10 @@ public class GqlSearchFiltersInput {
         return createdBefore;
     }
 
-    public void setCreatedBefore(String createdBefore) {
-        this.createdBefore = createdBefore;
-    }
-
     // nosemgrep: jahia-graphql-admin-no-permission - read-only input field of the search filters; searchNodes checks the searchAndReplace permission
     @GraphQLField
     public String getCreatedAfter() {
         return createdAfter;
-    }
-
-    public void setCreatedAfter(String createdAfter) {
-        this.createdAfter = createdAfter;
     }
 
     @GraphQLField
@@ -50,25 +70,19 @@ public class GqlSearchFiltersInput {
         return modifiedBefore;
     }
 
-    public void setModifiedBefore(String modifiedBefore) {
-        this.modifiedBefore = modifiedBefore;
-    }
-
     @GraphQLField
     public String getModifiedAfter() {
         return modifiedAfter;
     }
 
-    public void setModifiedAfter(String modifiedAfter) {
-        this.modifiedAfter = modifiedAfter;
-    }
-
     @GraphQLField
-    public java.util.List<String> getProperties() {
+    public List<String> getProperties() {
         return properties;
     }
 
-    public void setProperties(java.util.List<String> properties) {
-        this.properties = properties;
+    @GraphQLField
+    @GraphQLDescription("Keeps the results at this path or below it, such as /sites/digitall/home/news. The path must be in the site.")
+    public String getPath() {
+        return path;
     }
 }
