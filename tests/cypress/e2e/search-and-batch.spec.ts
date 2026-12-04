@@ -10,15 +10,16 @@ import {
     deleteTestSite,
     gql,
     gqlOk,
+    props,
     readProperty,
     uuidOf
 } from '../support/snr';
 
 /**
  * What a search costs and what a batch replacement promises: bounded result pages, a deep scan only
- * on request, matches that replace would not change shown as such, one save per node (a failing node
- * leaves nothing behind and does not stop the others), a regular expression time limit, and a cap on
- * the batch size.
+ * on request, the case of the term kept on request, matches that replace would not change shown as
+ * such, one save per item (a failing item leaves nothing behind and does not stop the others), a
+ * regular expression time limit, and a cap on the batch size.
  */
 describe('Search and replace - search bounds and batches', () => {
     const siteKey = 'snr-batch';
@@ -42,15 +43,21 @@ describe('Search and replace - search bounds and batches', () => {
                 text('accent', 'Le Café du coin'),
                 text('partial', 'Megazorblaxian'),
                 text('quick', 'xaab'),
+                text('case-exact', 'Acme Corp'),
+                text('case-upper', 'ACME CORP'),
+                text('case-both', 'Acme and ACME'),
                 text('nomatch', 'nothing here')
             ]
         });
-        // The page title matches the pattern quickly, its area content makes it time out: the title change
-        // is set on the session before the failure and must not be saved with the next node.
+        // The page title matches the pattern quickly, its description makes it time out: the title change
+        // is set on the session before the failure and must not be saved with the next item.
         addNodeTree(`/sites/${siteKey}/home`, {
             name: 'snr-batch-page', type: 'jnt:page',
-            props: [{name: 'j:templateName', value: 'simple'}, {name: 'jcr:title', language: 'en', value: 'aab page'}],
-            children: [{name: 'main', primaryNodeType: 'jnt:contentList', children: [text('slow', slowText)]}]
+            props: [
+                {name: 'j:templateName', value: 'simple'},
+                {name: 'jcr:title', language: 'en', value: 'aab page'},
+                {name: 'jcr:description', language: 'en', value: slowText}
+            ]
         });
         createTestUser(admin, `/sites/${siteKey}`, ['site-administrator']);
     });
@@ -83,6 +90,54 @@ describe('Search and replace - search bounds and batches', () => {
             .should(nodes => expect(nodes.map((n: {path: string}) => n.path)).to.deep.eq([`${folder}/partial`]));
     });
 
+    it('keeps the case of the term when matchCase is asked: in the search, the preview and the replacement', () => {
+        const pathsOf = (matchCase?: boolean) => gqlOk(admin, SEARCH, {siteKey, term: 'Acme', language: 'en', matchCase})
+            .its('searchAndReplace.searchNodes.nodes')
+            .then((nodes: Array<{path: string}>) => nodes.map(node => node.path).sort());
+        const anyCase = [`${folder}/case-both`, `${folder}/case-exact`, `${folder}/case-upper`];
+        pathsOf().should('deep.eq', anyCase);
+        pathsOf(false).should('deep.eq', anyCase);
+        pathsOf(true).should('deep.eq', [`${folder}/case-both`, `${folder}/case-exact`]);
+        uuidOf(`${folder}/case-both`).then(uuid => {
+            const variables = {siteKey, properties: props(uuid, 'text'), term: 'Acme', replacement: 'Initech', language: 'en', mode: 'EXACT_MATCH'};
+            gqlOk(admin, PREVIEW, variables)
+                .its('searchAndReplace.previewReplace.0.propertyPreviews.0.newValue').should('eq', 'Initech and ACME');
+            gqlOk(admin, REPLACE, variables)
+                .its('searchAndReplace.replaceInNodes.successfulNodes').should('deep.eq', [uuid]);
+        });
+        readProperty(`${folder}/case-both`, 'text', 'en').its('value').should('eq', 'Initech and ACME');
+    });
+
+    it('applies the content type and date filters on the server, to i18n matches too', () => {
+        const countOf = (filters: Record<string, unknown>) => gqlOk(admin, SEARCH, {siteKey, term: 'widget', language: 'en', filters})
+            .its('searchAndReplace.searchNodes.nodes.length');
+        countOf({nodeType: 'jnt:text'}).should('eq', 3);
+        countOf({nodeType: 'jnt:bigText'}).should('eq', 0);
+        countOf({nodeTypes: ['jnt:bigText', 'jnt:text']}).should('eq', 3);
+        countOf({createdAfter: '2000-01-01'}).should('eq', 3);
+        countOf({createdAfter: '2999-01-01'}).should('eq', 0);
+        countOf({modifiedBefore: '2000-01-01'}).should('eq', 0);
+    });
+
+    it('keeps the results at the path of the path filter or below it, and refuses a path outside the site', () => {
+        const pathsOf = (path: string) => gqlOk(admin, SEARCH, {siteKey, term: 'widget', language: 'en', filters: {path}})
+            .its('searchAndReplace.searchNodes.nodes')
+            .then((nodes: Array<{path: string}>) => nodes.map(node => node.path).sort());
+        pathsOf(folder).should('deep.eq', [`${folder}/widget1`, `${folder}/widget2`, `${folder}/widget3`]);
+        // The item at the path itself is a result, and a trailing slash changes nothing
+        pathsOf(`${folder}/widget2/`).should('deep.eq', [`${folder}/widget2`]);
+        pathsOf(`/sites/${siteKey}/home`).should('deep.eq', []);
+        const refusal = (path: string, message: string) => gql(admin, SEARCH, {siteKey, term: 'widget', language: 'en', filters: {path}})
+            .then(body => {
+                expect(body.errors, `${path} is refused`).to.have.length.greaterThan(0);
+                expect(body.errors![0].message).to.contain(message);
+            });
+        refusal(`/sites/${siteKey}-other/contents`, 'must be in the site');
+        refusal('/sites', 'must be in the site');
+        refusal(`${folder}/../../..`, 'Invalid path filter');
+        refusal(`${folder}/missing`, 'names no item of the site');
+    });
+
     it('shows a match written with other accents as found but not replaceable, and previews no change', () => {
         gqlOk(admin, SEARCH, {siteKey, term: 'cafe', language: 'en'}).then(data => {
             const row = data.searchAndReplace.searchNodes.nodes.find((n: {path: string}) => n.path === `${folder}/accent`);
@@ -91,14 +146,15 @@ describe('Search and replace - search bounds and batches', () => {
             expect(row.matchingProperties[0].notReplaceableReason).to.eq('DIFFERENT_SPELLING');
         });
         uuidOf(`${folder}/accent`).then(uuid => {
-            gqlOk(admin, PREVIEW, {siteKey, uuids: [uuid], term: 'cafe', replacement: 'bar', language: 'en'})
+            gqlOk(admin, PREVIEW, {siteKey, properties: props(uuid, 'text'), term: 'cafe', replacement: 'bar', language: 'en'})
                 .its('searchAndReplace.previewReplace.0.propertyPreviews').should('have.length', 0);
         });
     });
 
-    it('previews every selected node and reports the unreadable one instead of failing', () => {
+    it('previews every selected item and reports the unreadable one instead of failing', () => {
         uuidOf(`${folder}/widget1`).then(uuid => {
-            gqlOk(admin, PREVIEW, {siteKey, uuids: [uuid, '00000000-0000-0000-0000-000000000000'], term: 'widget', replacement: 'Gadget', language: 'en'})
+            const properties = [...props(uuid, 'text'), ...props('00000000-0000-0000-0000-000000000000', 'text')];
+            gqlOk(admin, PREVIEW, {siteKey, properties, term: 'widget', replacement: 'Gadget', language: 'en'})
                 .its('searchAndReplace.previewReplace')
                 .should(previews => {
                     expect(previews).to.have.length(2);
@@ -110,14 +166,14 @@ describe('Search and replace - search bounds and batches', () => {
         readProperty(`${folder}/widget1`, 'text', 'en').its('value').should('eq', 'Widget one');
     });
 
-    it('saves each node on its own: a node that fails leaves nothing behind, the others are kept', () => {
+    it('saves each item on its own: an item that fails leaves nothing behind, the others are kept', () => {
         uuidOf(pagePath).then(pageUuid => {
             uuidOf(`${folder}/quick`).then(quickUuid => {
                 uuidOf(`${folder}/nomatch`).then(noMatchUuid => {
                     const started = Date.now();
                     gqlOk(admin, REPLACE, {
-                        siteKey, uuids: [pageUuid, quickUuid, noMatchUuid], term: slowRegex, replacement: 'z',
-                        language: 'en', properties: null, mode: 'REGEX'
+                        siteKey, term: slowRegex, replacement: 'z', language: 'en', mode: 'REGEX',
+                        properties: [...props(pageUuid, 'jcr:title', 'jcr:description'), ...props(quickUuid, 'text'), ...props(noMatchUuid, 'text')]
                     }).its('searchAndReplace.replaceInNodes').should(result => {
                         expect(result.failedNodes).to.deep.eq([pageUuid]);
                         expect(result.errors[0].message).to.contain('regular expression');
@@ -133,9 +189,9 @@ describe('Search and replace - search bounds and batches', () => {
         readProperty(`${folder}/quick`, 'text', 'en').its('value').should('eq', 'xz');
     });
 
-    it('refuses a batch above 200 nodes', () => {
-        const uuids = Array.from({length: 201}, (_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`);
-        gql(admin, REPLACE, {siteKey, uuids, term: 'widget', replacement: 'x', language: 'en', properties: ['text']})
+    it('refuses a batch above 200 items', () => {
+        const properties = Array.from({length: 201}, (_, i) => props(`00000000-0000-0000-0000-${String(i).padStart(12, '0')}`, 'text')).flat();
+        gql(admin, REPLACE, {siteKey, properties, term: 'widget', replacement: 'x', language: 'en'})
             .then(body => {
                 expect(body.errors, 'the batch is refused').to.have.length.greaterThan(0);
                 expect(body.errors![0].message).to.contain('At most 200 nodes');
