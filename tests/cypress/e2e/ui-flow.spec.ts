@@ -1,6 +1,6 @@
 import {Dropdown, deleteUser, getComponentByAttr} from '@jahia/cypress';
 import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, readProperty, uuidOf} from '../support/snr';
-import {movePointerAway, movePointerOver} from '../support/pointer';
+import {clickWithPointer, movePointerAway, movePointerOver} from '../support/pointer';
 
 /**
  * The primary flow in the jContent app, as a site administrator: search, select a row (one property of
@@ -536,8 +536,8 @@ describe('Search and replace - jContent app', () => {
                 expect(Math.abs(table.right - button.right), 'at the right edge of the table').to.be.lessThan(2);
             });
         });
-        // The click opens the dialog: its heading counts the properties, and only its last button replaces
-        cy.get('[data-snr-role="replace"]').click();
+        // A click of the real pointer opens the dialog: its heading counts the properties, and only its last button replaces
+        cy.get('[data-snr-role="replace"]').then(clickWithPointer);
         cy.get('[role=dialog] [data-snr-role="replace-terms"] h3').should('have.text', 'Replace in 2 properties');
         cy.get('[data-snr-role="run-replace"]').should('have.text', 'Replace');
         cy.get('[data-snr-role="cancel-replace"]').click();
@@ -548,9 +548,10 @@ describe('Search and replace - jContent app', () => {
         cy.contains('tr', 'Zebra wombat').find('input[type=checkbox]').click();
         cy.get('[data-snr-role="replace"]').should('be.disabled').and('have.text', 'Preview replacement');
         cy.get('[data-snr-role="selected-count"]').should('not.exist');
-        // Cypress refuses to click a disabled button: a forced click proves that it opens nothing
-        cy.get('[data-snr-role="replace"]').click({force: true});
+        // The same click of the real pointer on the greyed-out button opens nothing
+        cy.get('[data-snr-role="replace"]').then(clickWithPointer);
         cy.get('input[placeholder="Enter replacement text..."]').should('not.exist');
+        movePointerAway();
     });
 
     it('ends each row with a menu of three actions: edit, open the parent in jContent, open in the side panel', () => {
