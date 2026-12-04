@@ -61,9 +61,27 @@ export function snapshot(paths: string[], languages: string[] = ['en', 'fr']): C
     return cy.wrap(result);
 }
 
-/** Publishes the site in both languages, and checks that the snapshot of `paths` now reads the live workspace. */
+const PUBLICATION_JOBS = '{ admin { jahia { scheduler { jobs { group jobStatus } } } } }';
+
+/** A job in these states has not ended. A job waits in ADDED or SCHEDULED while others run, such as after a deploy. */
+const UNFINISHED = ['ADDED', 'SCHEDULED', 'EXECUTING'];
+
+/**
+ * Waits until no publication job is left to run. `publishAndWaitJobEnding` waits for EXECUTING jobs only,
+ * and returns while the job still waits its turn; the job then stamps versions (`jcr:baseVersion`,
+ * `jcr:predecessors`) and `j:fullpath` during the tests.
+ */
+export function waitForPublications(): void {
+    cy.waitUntil(() => gql(asRoot(), PUBLICATION_JOBS).then(body => {
+        const jobs: Array<{group: string; jobStatus: string}> = body.data?.admin?.jahia?.scheduler?.jobs ?? [];
+        return !jobs.some(job => job.group === 'PublicationJob' && UNFINISHED.includes(job.jobStatus));
+    }), {timeout: 120000, interval: 500, errorMsg: 'A publication job is still waiting or running after 2 minutes'});
+}
+
+/** Publishes the site in both languages, waits until the publication has ended, and checks that the snapshot of `paths` reads the live workspace. */
 export function publishAll(sitePath: string, paths: string[]): void {
     publishAndWaitJobEnding(sitePath, ['en', 'fr']);
+    waitForPublications();
     snapshot(paths).should(values => {
         expect(Object.keys(values).filter(key => key.startsWith('LIVE ')), 'live values').to.not.be.empty;
     });

@@ -145,6 +145,9 @@
   stays as it was, and a replacement changes the pairs it names and nothing else, through the API and
   through the selection of the jContent app (pages, sort, filters, language, select all). Each suite
   compares every value of its site before and after, in both workspaces and languages (Jahia/search-and-replace-jcontent#48).
+- These suites wait until the publication of their site has ended, so they pass on their first run
+  after a deploy. The build workflow checks the types of the Cypress tests, in a job beside the build
+  (Jahia/search-and-replace-jcontent#61).
 
 - The repository moved to the Jahia organisation as `Jahia/search-and-replace-jcontent` (the pom's `scm`
   points there); the module id stays `search-and-replace`.

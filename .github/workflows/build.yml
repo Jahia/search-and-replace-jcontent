@@ -4,7 +4,7 @@
 # GitHub release: a release jar never comes from a laptop build. The toolchain comes from mise.toml:
 # JDK 17 (frontend-maven-plugin 2.0.1 needs it; the classes still target Java 11), Maven 3.8 (3.9
 # writes a wrong Import-Package while the build stays green). The Cypress suite in tests/ needs a
-# running Jahia and is not run here.
+# running Jahia and is not run here; a job beside the build checks its types.
 name: Build
 
 on:
@@ -82,3 +82,30 @@ jobs:
           name: search-and-replace-bundle
           path: target/search-and-replace-*.jar
           retention-days: 14
+
+  tests-typecheck:
+    name: Type check of the Cypress tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Node only: Java and Maven are for the build job
+      - uses: jdx/mise-action@v4
+        with:
+          install_args: node
+
+      # Yarn comes from packageManager in tests/package.json; no Cypress binary, the check only reads types
+      - name: Install
+        run: corepack yarn install --immutable
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+          CYPRESS_INSTALL_BINARY: "0"
+
+      - name: Type check
+        run: corepack yarn typecheck

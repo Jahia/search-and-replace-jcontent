@@ -16,7 +16,7 @@ Enable the module on a site (Site Settings or `j:installedModules`) to see the j
 `.github/workflows/build.yml`: on every pull request (any base branch) and push to `main`, `jdx/mise-action`
 installs `mise.toml`, the job fails unless Maven is 3.8, runs `mvn -B clean install` (lint, type check,
 Vite, unit tests, bundle) and checks that the jar carries `remoteEntry.js`. Cypress is not run in CI: it needs a
-running Jahia and a licence.
+running Jahia and a licence. A second job, beside the build, runs `yarn typecheck` in `tests/`.
 
 ## Cypress (`tests/`)
 
@@ -37,6 +37,9 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   with `support/snapshot.ts`, and compare. Their types come from a test module that
   `support/testDefinitions.ts` builds in the browser and installs, `search-and-replace-test-definitions`
   (group `org.jahia.pm.modules`): each suite installs it and removes it.
+- `publishAll` waits until no publication job is queued or running. `publishAndWaitJobEnding` of
+  `@jahia/cypress` waits for a running job only: after a deploy the job waits its turn, then stamps
+  `jcr:baseVersion` and `j:fullpath` while the first cases run.
 - `ui-flow.spec.ts`: the jContent flow. `ui-replace-safety.spec.ts`: the selection of the jContent app,
   across two pages and a sort, after a filter change and the next search, after a language change, and
   with the header checkbox, then
