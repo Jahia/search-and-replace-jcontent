@@ -90,22 +90,27 @@ It provides:
 ### UI
 - Listed in jContent's Additional accordion, with the other apps.
 - The search field is a Moonstone `SearchInput`: its cross empties the term, the results and the
-  selection, and keeps the filters for the next search.
+  selection, and keeps the filters in the bar for the next search.
 - Language dropdown based on site active languages. It starts on the language of jContent's language
   switcher, and follows the switcher when it changes.
-- A filter bar above the results table, a copy of the Moonstone `CollectionBar`
-  (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). Content type and path are
+- A filter bar in the search card, below the option to find parts of words, a copy of the Moonstone
+  `CollectionBar` (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). It shows
+  before the first search, so a path or a content type can be set first. Content type and path are
   always in the bar, as empty chips until the editor picks a value. Add filter offers created date and
   modified date. A click on a chip changes its filter, its cross clears it, and Clear all clears every
-  filter. The server applies the filters to a new search.
+  filter. The server applies the filters to the search, and runs it again when they change.
   - Content type: one or more of the editorial types of the site and of the types of the results, with
     a search above a long list.
   - Created and modified dates: a first day, a last day, or both.
   - Path: a typed path, applied on Enter, or a page or content item from the jContent picker, as the
     Path filter of site-history.
 - Result table, the Moonstone DataTable as in jContent's tables, one row per matching property:
-  - Name of the item, property, content type, full path with a link to the parent page or content
-    folder, modification date, and the matching text.
+  - Name of the item, property, content type, full path, modification date, and the matching text.
+  - Three dots at the end of the row, as in browse-content-types, open a menu of three actions: Edit
+    opens the item in Content Editor, in the language of the search; Open parent in jContent opens its
+    parent page or content folder in a new tab; Open in side panel shows the item in jContent's side
+    panel (preview, details, history, usages), with the results beside it. The panel's own button
+    closes it.
   - Selecting a row selects that property of that item.
   - Each column but the matching text sorts from its header. The table starts sorted by name.
   - The matching text on one line, which scrolls on hover. A property the replacement never changes
@@ -135,6 +140,10 @@ It provides:
   - `src/javascript/SearchAndReplace/components/*`
   - `src/javascript/SearchAndReplace/utils/highlight.utils.tsx`
   - `src/javascript/SearchAndReplace/utils/rows.utils.ts` (one row per matching property)
+  - `src/javascript/SearchAndReplace/rowActions/RowActions.register.tsx` (the menu of a row and its
+    actions, in the `@jahia/ui-extender` registry; the menu and Edit are jContent's)
+  - `src/javascript/SearchAndReplace/components/ResultSidePanel.tsx` (jContent's side panel, from
+    `@jahia/jcontent`)
 - Styles: one CSS module per component (`*.module.scss`), with the spacing unit, the card and the
   highlight in `src/javascript/SearchAndReplace/_shared.scss`. CSS modules hash the class names: a test
   selects text, roles or `data-*` attributes, never a class of the module.

@@ -237,13 +237,17 @@ describe('Search and replace - jContent app', () => {
         cy.get('table tbody tr').first().invoke('outerHeight').should('eq', 48);
     });
 
-    it('filters the results with the filter bar above the table: a path, then a content type', () => {
+    it('filters the results with the filter bar of the search card: a path set before the search, then a content type', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
-        // The bar shows with the results only
-        cy.get('[data-snr-role="filter-bar"]').should('not.exist');
-        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
-        cy.get('table tbody tr').should('have.length', 2);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible');
+        // The bar shows before any search, in the search card, below the option to find parts of words
+        cy.get('section[aria-labelledby="snr-search-heading"] [data-snr-role="filter-bar"]').should('be.visible').then($bar => {
+            const bar = $bar[0].getBoundingClientRect();
+            cy.get('#search-and-replace-deep-search-label').closest('label').should($option => {
+                expect(bar.top, 'below the option').to.be.at.least($option[0].getBoundingClientRect().bottom);
+            });
+        });
         cy.contains('button', /^Filters/).should('not.exist');
         // Content type and path are always in the bar, as empty chips; the dates are in Add filter
         cy.get('[data-snr-role="filter-bar"] [data-filter]').should('have.length', 2).then($chips => {
@@ -258,11 +262,14 @@ describe('Search and replace - jContent app', () => {
         // A click outside the menu closes it
         cy.get('.moonstone-menu_overlay').click();
         cy.get('.moonstone-collectionBar_addFilterMenu').should('not.exist');
-        // Clicks as an editor does: no force, so a control that cannot be clicked fails the test
+        // Clicks as an editor does: no force, so a control that cannot be clicked fails the test.
+        // A path set before the search applies to the first search
         cy.get('[data-snr-role="filter-bar"] [data-filter="path"]').contains('button', 'Path').click();
         cy.get('[role=dialog][data-filter="path"] input').type(`/sites/${siteKey}/contents/snr/sort-zebra{enter}`);
-        cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Zebra wombat');
         cy.get('[data-snr-role="filter-bar"] [data-filter="path"]').should('contain.text', `/sites/${siteKey}/contents/snr/sort-zebra`);
+        cy.get('table').should('not.exist');
+        cy.get('input[placeholder="Enter text to search for..."]').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Zebra wombat');
         cy.get('[data-snr-role="filter-bar"] [data-filter="path"] button[aria-label="Clear the Path filter"]').click();
         cy.get('table tbody tr').should('have.length', 2);
         // A cleared chip stays in the bar, empty
@@ -314,6 +321,57 @@ describe('Search and replace - jContent app', () => {
         cy.get('input[placeholder="Enter replacement text..."]').should('not.exist');
     });
 
+    it('ends each row with a menu of three actions: edit, open the parent in jContent, open in the side panel', () => {
+        // The edit action of jContent for a page is another one, with the same label
+        const openMenu = (rowText: string, editAction = 'searchAndReplaceEdit') => {
+            cy.contains('tr', rowText).find('[data-snr-role="row-actions"]').click();
+            cy.get('#menuHolder .moonstone-menuItem').should($items => {
+                expect([...$items].map(item => item.dataset.selRole)).to.deep.equal([editAction, 'searchAndReplaceOpenParent', 'searchAndReplaceOpenInSidePanel']);
+            });
+        };
+
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`, {
+            onBeforeLoad: win => cy.stub(win, 'open').as('windowOpen')
+        });
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        // The Path column holds the path only
+        cy.contains('tr', 'Aardvark wombat').should('contain.text', `/sites/${siteKey}/contents/snr/sort-aardvark`).find('a').should('not.exist');
+
+        // Open the parent: the jContent folder of the item, in a new tab
+        openMenu('Aardvark wombat');
+        cy.get('#menuHolder [data-sel-role="searchAndReplaceOpenParent"]').should('have.text', 'Open parent in jContent').click();
+        cy.get('@windowOpen').should('have.been.calledOnceWith', Cypress.sinon.match(new RegExp(`/jahia/jcontent/${siteKey}/en/content-folders/contents/snr$`)), '_blank', 'noopener');
+        // The menu does not select the row
+        cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
+
+        // Open in the side panel: the results stay beside it, and its own button closes it
+        openMenu('Aardvark wombat');
+        cy.get('#menuHolder [data-sel-role="searchAndReplaceOpenInSidePanel"]').should('have.text', 'Open in side panel').click();
+        cy.get('[data-sel-role="side-panel"]').should('be.visible');
+        cy.get('table').should('be.visible');
+        cy.contains('tr', 'Aardvark wombat').should('have.attr', 'data-snr-previewed', 'true');
+        cy.contains('tr', 'Zebra wombat').should('not.have.attr', 'data-snr-previewed');
+        cy.get('[data-sel-role="side-panel-close"]').click();
+        cy.get('[data-sel-role="side-panel"]').should('not.exist');
+        cy.get('table tbody tr[data-snr-previewed]').should('not.exist');
+
+        // Edit: Content Editor opens on the item
+        openMenu('Aardvark wombat');
+        cy.get('#menuHolder [data-sel-role="searchAndReplaceEdit"]').should('have.text', 'Edit').click();
+        cy.get('#contenteditor-dialog-title').should('be.visible').and('contain.text', 'Aardvark wombat');
+        cy.get('[data-sel-role="backButton"]').click();
+        cy.get('#contenteditor-dialog-title').should('not.exist');
+        cy.get('table').should('be.visible');
+
+        // A page has the same three actions
+        cy.get('[role=search] button[aria-label="Reset"]').click();
+        cy.get('input[placeholder="Enter text to search for..."]').type('globex{enter}');
+        openMenu('Child about Globex', 'searchAndReplaceEditPage');
+        cy.get('#menuHolder [data-sel-role="searchAndReplaceEditPage"]').should('have.text', 'Edit');
+    });
+
     it('empties the term, the results and the selection with the cross of the search field, and keeps the filters', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
@@ -332,9 +390,9 @@ describe('Search and replace - jContent app', () => {
         cy.get('input[placeholder="Enter text to search for..."]').should('have.value', '');
         cy.get('table').should('not.exist');
         cy.contains('button', /Replace in/).should('not.exist');
-        // The next search keeps the content type filter, and starts with no row selected
-        cy.get('input[placeholder="Enter text to search for..."]').type('wombat{enter}');
+        // The filter stays in the bar with its value, and the next search applies it with no row selected
         cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').should('have.class', 'moonstone-filled');
+        cy.get('input[placeholder="Enter text to search for..."]').type('wombat{enter}');
         cy.get('table tbody tr').should('have.length', 2);
         cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
     });

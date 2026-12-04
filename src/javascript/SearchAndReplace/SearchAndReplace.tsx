@@ -14,12 +14,14 @@ import {
     Loader
 } from '@jahia/moonstone';
 import {GET_SITE_LANGUAGES_QUERY, GET_SITE_NODE_TYPES_QUERY, SEARCH_NODES_QUERY} from './SearchAndReplace.gql-queries.ts';
-import type {SearchFiltersValue, SearchNode, SearchNodesData, SiteLanguagesData, SiteNodeTypesData} from './SearchAndReplace.types.ts';
+import type {ResultRow, SearchFiltersValue, SearchNode, SearchNodesData, SiteLanguagesData, SiteNodeTypesData} from './SearchAndReplace.types.ts';
 import {toResultRows} from './utils/rows.utils.ts';
 import {FilterBar} from './components/FilterBar.tsx';
 import type {NodeTypeOption} from './components/FilterBar.tsx';
 import {ResultsTable} from './components/ResultsTable.tsx';
 import {ReplaceModal} from './components/ReplaceModal.tsx';
+import {ResultSidePanel, useResultSidePanel} from './components/ResultSidePanel.tsx';
+import type {ResultSidePanelState} from './components/ResultSidePanel.tsx';
 import styles from './SearchAndReplace.module.scss';
 
 // Items asked from the server per search, each with its matching properties: the table shows one row
@@ -32,12 +34,15 @@ interface SearchAndReplaceProps {
     readonly editedLanguage?: string;
 }
 
+interface SearchAndReplaceScreenProps extends SearchAndReplaceProps {
+    readonly sidePanel: ResultSidePanelState;
+}
+
 /**
- * Main Search and Replace Component
- * Provides a modern UI for searching and replacing text in JCR nodes
+ * The screen: search, results, replace.
  */
 // eslint-disable-next-line complexity
-export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProps) => {
+const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndReplaceScreenProps) => {
     const {t, i18n} = useTranslation('search-and-replace');
     const uiLanguage = i18n?.language || 'en';
 
@@ -50,6 +55,8 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     const [selectedLanguage, setSelectedLanguage] = useState(editedLanguage || uiLanguage.split('-')[0]);
     const [deepSearch, setDeepSearch] = useState(false);
     const [matchCase, setMatchCase] = useState(false);
+    const {openSidePanel} = sidePanel;
+    const handleOpenSidePanel = useMemo(() => openSidePanel && ((row: ResultRow) => openSidePanel(row.uuid)), [openSidePanel]);
 
     const {data: siteLanguagesData} = useQuery<SiteLanguagesData>(GET_SITE_LANGUAGES_QUERY, {
         variables: {
@@ -153,7 +160,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
         setSelectedRows([]);
     }, []);
 
-    // The cross of the search field empties the term, the results and the selection; the filters stay for the next search
+    // The cross of the search field empties the term, the results and the selection; the filters stay in the bar
     const handleClear = useCallback(() => {
         setSearchTerm('');
         setCurrentSearchTerm('');
@@ -223,7 +230,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     return (
         <LayoutContent
             hasPadding
-            className={styles.layout}
+            className={sidePanel.isFullScreen ? `${styles.layout} ${styles.hidden}` : styles.layout}
             data-snr-role="panel"
             header={<Header title={t('label.title', {siteInfo: siteKey})}/>}
         >
@@ -288,6 +295,15 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                             setSelectedRows([]);
                         }}
                     />
+                    {/* Always in view, so an editor can set a path or a content type before the first search */}
+                    <FilterBar
+                        filters={filters}
+                        nodeTypes={nodeTypeOptions}
+                        siteKey={siteKey}
+                        language={selectedLanguage}
+                        locale={uiLanguage}
+                        onChange={handleFiltersChange}
+                    />
                     {currentSearchTerm && (
                         <div className={styles.chips}>
                             <Chip label={t('label.searchingFor', {term: currentSearchTerm})}/>
@@ -312,26 +328,17 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 )}
                             </div>
                         </div>
-                        <div className={styles.tableToolbar}>
-                            <FilterBar
-                                filters={filters}
-                                nodeTypes={nodeTypeOptions}
-                                siteKey={siteKey}
-                                language={selectedLanguage}
-                                locale={uiLanguage}
-                                onChange={handleFiltersChange}
-                            />
-                            {!loading && !error && hasResults && (
+                        {!loading && !error && hasResults && (
+                            <div className={styles.tableToolbar}>
                                 <Button
-                                    className={styles.replaceButton}
                                     label={replaceLabel}
                                     color="accent"
                                     isDisabled={selectedRows.length === 0}
                                     data-snr-role="replace"
                                     onClick={handleReplace}
                                 />
-                            )}
-                        </div>
+                            </div>
+                        )}
 
                         {loading && (
                             <div className={styles.state}>
@@ -370,7 +377,9 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 searchTerm={currentSearchTerm}
                                 matchCase={matchCase}
                                 selectedRows={selectedRows}
+                                previewedUuid={sidePanel.previewedUuid}
                                 onSelectionChange={setSelectedRows}
+                                onOpenSidePanel={handleOpenSidePanel}
                             />
                         )}
                     </section>
@@ -390,6 +399,21 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                 )}
             </div>
         </LayoutContent>
+    );
+};
+
+/**
+ * Search and Replace: find a term in a site and replace it in the properties the editor selects.
+ * jContent's side panel opens at the right of the screen, and the results stay beside it.
+ */
+export const SearchAndReplace = (props: SearchAndReplaceProps) => {
+    const sidePanel = useResultSidePanel();
+
+    return (
+        <div className={styles.root}>
+            <SearchAndReplaceScreen {...props} sidePanel={sidePanel}/>
+            <ResultSidePanel node={sidePanel.node}/>
+        </div>
     );
 };
 

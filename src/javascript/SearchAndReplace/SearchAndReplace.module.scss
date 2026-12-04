@@ -1,13 +1,28 @@
 @use 'shared' as *;
 
-// Panel root: full width of the jContent panel (LayoutContent's padding is the margin), sized on its
-// container rather than on its widest content, and a stacking context so the DataTable rows cannot
-// paint over the Moonstone Modal portaled to <body>.
-.layout {
+// A row: the screen, and at its right jContent's side panel, which sets its own width (600 px)
+.root {
+    display: flex;
+    flex: 1 1 auto;
     width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+
+// The screen: the rest of the width (LayoutContent's padding is the margin), sized on its container
+// rather than on its widest content, and a stacking context so the DataTable rows cannot paint over
+// the Moonstone Modal portaled to <body>.
+.layout {
+    flex: 1 1 0;
     min-width: 0;
     contain: inline-size;
     isolation: isolate;
+}
+
+// Hidden, not removed, while the side panel takes the whole screen: the table keeps its sort and page
+.hidden {
+    display: none;
 }
 
 .content {
@@ -68,18 +83,8 @@
     gap: $spacing-unit * 2;
 }
 
-// The filter bar on the left, the Replace button at the right edge of the table
+// The Replace button above the table, at its right edge
 .tableToolbar {
     display: flex;
-    align-items: flex-start;
-    gap: $spacing-unit * 2;
-
-    > :first-child {
-        flex: 1 1 auto;
-        min-width: 0;
-    }
-}
-
-.replaceButton {
-    flex: none;
+    justify-content: flex-end;
 }
