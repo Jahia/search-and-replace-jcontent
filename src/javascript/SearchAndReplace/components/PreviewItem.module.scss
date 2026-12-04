@@ -1,0 +1,85 @@
+@use '../shared' as *;
+
+// One item of the preview: a bordered card, its header on one line
+.previewItem {
+    min-width: 0;
+    border: 1px solid var(--color-gray_light, #dadada);
+    border-radius: $spacing-unit;
+}
+
+// The toggle on the left, the path on the right
+.header {
+    display: flex;
+    align-items: center;
+    gap: var(--moon-spacing-small, 8px);
+    padding-right: var(--moon-spacing-small, 8px);
+    border-radius: $spacing-unit $spacing-unit 0 0;
+}
+
+// An unfolded item keeps its header in view while its values scroll, as Moonstone's Collapsible does
+.headerExpanded {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-white, #fff);
+}
+
+.toggle {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--moon-spacing-small, 8px);
+    min-width: 0;
+    padding: var(--moon-spacing-small, 8px);
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+        color: var(--color-gray_dark, #293136);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-accent_light, #75bfeb);
+        outline-offset: 2px;
+    }
+}
+
+.chevron {
+    flex: none;
+    transition: transform 0.2s ease-in-out;
+}
+
+.chevronExpanded {
+    transform: rotate(90deg);
+}
+
+// A long name ends with an ellipsis; the type and the summary keep their width
+.name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.type,
+.summary {
+    flex: none;
+}
+
+.summary {
+    color: var(--color-gray, #7a7f88);
+}
+
+// At most 80 characters, cut on the left in code; the full path on hover
+.path {
+    flex: none;
+    margin-left: auto;
+    color: var(--color-gray, #7a7f88);
+}
+
+.content {
+    padding: var(--moon-spacing-medium, 16px) var(--moon-spacing-big, 40px);
+}
