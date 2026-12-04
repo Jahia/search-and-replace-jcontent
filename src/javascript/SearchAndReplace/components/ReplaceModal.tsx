@@ -7,7 +7,6 @@ import {
     Input,
     Typography,
     Chip,
-    Collapsible,
     Loader,
     Modal,
     ModalBody,
@@ -16,8 +15,9 @@ import {
     Pagination
 } from '@jahia/moonstone';
 import {PREVIEW_REPLACE_QUERY, REPLACE_IN_NODES_MUTATION} from '../SearchAndReplace.gql-queries.ts';
-import type {NodePreview, PreviewReplaceData, ReplaceInNodesData, ReplaceResult, ResultRow} from '../SearchAndReplace.types.ts';
+import type {NodePreview, PreviewReplaceData, PropertyPreview, ReplaceInNodesData, ReplaceResult, ResultRow} from '../SearchAndReplace.types.ts';
 import {groupByItem, toPropertyRefs} from '../utils/rows.utils.ts';
+import {PreviewItem} from './PreviewItem.tsx';
 import styles from './ReplaceModal.module.scss';
 import DOMPurify from 'dompurify';
 import {PREVIEW_HTML_CONFIG, isHtmlContent, renderHighlightedText, sanitizeAndHighlightHtml} from '../utils/highlight.utils.tsx';
@@ -34,6 +34,9 @@ type Step = 'input' | 'preview' | 'progress' | 'complete';
 // Items of the preview per page: about as many folded items as the dialog shows without scrolling
 const DEFAULT_PREVIEW_ITEMS_PER_PAGE = 20;
 const PREVIEW_ITEMS_PER_PAGE_OPTIONS = [10, 20, 50];
+
+// The display name of a property, then its technical name: "Title (jcr:title)"; the technical name alone when they are the same
+const propertyLabel = (prop: PropertyPreview) => (prop.label && prop.label !== prop.name ? `${prop.label} (${prop.name})` : prop.name);
 
 interface ReplaceModalProps {
     readonly isOpen: boolean;
@@ -117,22 +120,19 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
         setStep('preview');
     }, [loadPreviewPage, previewItemsPerPage]);
 
-    const nodeLabel = useCallback((preview: NodePreview) => {
-        const row = selectedRows.find(item => item.uuid === preview.nodeUuid);
-        return row?.displayName || row?.name || preview.nodePath || preview.nodeUuid;
-    }, [selectedRows]);
+    // The selected row of a previewed item: its name, type and path
+    const rowOf = useCallback((preview: NodePreview) => selectedRows.find(item => item.uuid === preview.nodeUuid), [selectedRows]);
 
-    // The header of a folded result: the name of the item and how many of its properties change
-    const itemHeader = useCallback((preview: NodePreview) => {
-        const name = nodeLabel(preview);
+    // What changes in a folded result: how many of its properties, or that it has no preview
+    const itemSummary = useCallback((preview: NodePreview) => {
         if (preview.error) {
-            return t('label.previewItemError', {name, interpolation: {escapeValue: false}});
+            return t('label.previewItemError');
         }
 
         // One key per form, as the other counts of the screen: the i18next of jContent takes no plural suffix
         const count = (preview.propertyPreviews || []).length;
-        return t(count === 1 ? 'label.previewItemOneProperty' : 'label.previewItemProperties', {name, count, interpolation: {escapeValue: false}});
-    }, [nodeLabel, t]);
+        return t(count === 1 ? 'label.previewItemOneProperty' : 'label.previewItemProperties', {count});
+    }, [t]);
 
     const renderPreviewValue = useCallback((value: string | null | undefined, highlightTerm: string, valueClassName: string) => {
         if (isHtmlContent(value)) {
@@ -241,38 +241,38 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                                 )}
                                 {!previewLoading && previews
                                     .filter(preview => preview.error || (preview.propertyPreviews || []).length > 0)
-                                    .map(preview => (
-                                        // Folded by default; an item the server could not preview opens on its error
-                                        <Collapsible
-                                            key={preview.nodeUuid}
-                                            id={`snr-preview-${preview.nodeUuid}`}
-                                            data-snr-role="preview-item"
-                                            className={styles.modalPreviewNode}
-                                            label={itemHeader(preview)}
-                                            isDefaultExpanded={Boolean(preview.error)}
-                                        >
-                                            {preview.error && (
-                                                <Typography variant="caption" color="danger">{preview.error}</Typography>
-                                            )}
-                                            {(preview.propertyPreviews || []).map(prop => (
-                                                <div key={`${preview.nodeUuid}-${prop.label}`} className={styles.modalPreviewProperty}>
-                                                    <Typography variant="caption" weight="bold">
-                                                        {prop.label || prop.name}
-                                                    </Typography>
-                                                    <div className={styles.modalPreviewValues}>
-                                                        <div className={styles.modalPreviewValueItem}>
-                                                            <Chip label={t('label.before')}/>
+                                    .map(preview => {
+                                        const row = rowOf(preview);
+                                        return (
+                                            // Folded by default; an item the server could not preview opens on its error
+                                            <PreviewItem
+                                                key={preview.nodeUuid}
+                                                id={`snr-preview-${preview.nodeUuid}`}
+                                                name={row?.displayName || row?.name || preview.nodePath || preview.nodeUuid}
+                                                typeLabel={row?.nodeTypeLabel}
+                                                nodeType={row?.nodeType}
+                                                path={row?.path || preview.nodePath}
+                                                summary={itemSummary(preview)}
+                                                isDefaultExpanded={Boolean(preview.error)}
+                                            >
+                                                {preview.error && (
+                                                    <Typography variant="caption" color="danger">{preview.error}</Typography>
+                                                )}
+                                                {(preview.propertyPreviews || []).map(prop => (
+                                                    <div key={`${preview.nodeUuid}-${prop.name}`} className={styles.modalPreviewProperty} data-snr-role="preview-property">
+                                                        <Typography variant="body" weight="bold">
+                                                            {propertyLabel(prop)}
+                                                        </Typography>
+                                                        {/* The current value on the left, the new value on the right */}
+                                                        <div className={styles.modalPreviewValues}>
                                                             {renderPreviewValue(prop.currentValue, searchTerm, styles.modalOldValue)}
-                                                        </div>
-                                                        <div className={styles.modalPreviewValueItem}>
-                                                            <Chip label={t('label.after')} color="accent"/>
                                                             {renderPreviewValue(prop.newValue, replacementTerm || searchTerm, styles.modalNewValue)}
                                                         </div>
                                                     </div>
-                                                </div>
-                                            ))}
-                                        </Collapsible>
-                                    ))}
+                                                ))}
+                                            </PreviewItem>
+                                        );
+                                    })}
                             </div>
                         </DialogContent>
                         {/* Under the list and outside its scroll, so a page change needs no scroll */}
