@@ -65,6 +65,12 @@
   `filters`, and Search copies them to `appliedFilters`, the variables of the search query: a change of
   filter keeps the results and the selection. Language, match case and deep search still run the search
   again at once.
+- 2026-12-04: one click on Search runs the search while a selector is open
+  (Jahia/search-and-replace-jcontent#62). An open selector of the CollectionBar lays an overlay over
+  the page, which takes the first click outside it, as Moonstone's menus do. `FilterBar` exports
+  `useClickThroughSelectorOverlay`: a press and a release of the overlay over the Search button also
+  click the button. The fix stays in the module, so the vendored copy keeps the code of Moonstone. The
+  line "Click Search to apply the filters" shows only while Search can run.
 - 2026-12-03: one row per matching property (Jahia/search-and-replace-jcontent#15). The preview and
   the replacement take pairs of item and property, and the walk down to the next page, main resource
   or folder is gone: a match in a page's area is a row of its area content. The search limit still

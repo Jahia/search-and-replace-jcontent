@@ -1,4 +1,4 @@
-import {useState, useCallback, useMemo, useEffect} from 'react';
+import {useState, useCallback, useMemo, useEffect, useRef} from 'react';
 import type {ChangeEvent, KeyboardEvent} from 'react';
 import {useTranslation} from 'react-i18next';
 import {useQuery} from '@apollo/client';
@@ -17,7 +17,8 @@ import {GET_SITE_LANGUAGES_QUERY, GET_SITE_NODE_TYPES_QUERY, SEARCH_NODES_QUERY}
 import type {ResultRow, SearchFiltersValue, SearchNode, SearchNodesData, SiteLanguagesData, SiteNodeTypesData} from './SearchAndReplace.types.ts';
 import {toResultRows} from './utils/rows.utils.ts';
 import {sameFilters} from './utils/filters.utils.ts';
-import {FilterBar} from './components/FilterBar.tsx';
+import {Button as ButtonWithRef} from '../vendor/moonstone/Button.tsx';
+import {FilterBar, useClickThroughSelectorOverlay} from './components/FilterBar.tsx';
 import type {NodeTypeOption} from './components/FilterBar.tsx';
 import {ResultsTable} from './components/ResultsTable.tsx';
 import {ReplaceModal} from './components/ReplaceModal.tsx';
@@ -200,7 +201,12 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
     const resultRows = useMemo(() => toResultRows(resultNodes), [resultNodes]);
     const hasResults = resultRows.length > 0;
     const appliedFilterCount = Object.keys(appliedFilters).length;
-    const filtersPending = Boolean(currentSearchTerm) && !sameFilters(filters, appliedFilters);
+    const canSearch = Boolean(searchTerm.trim());
+    // Said only while Search can apply the filters
+    const filtersPending = canSearch && Boolean(currentSearchTerm) && !sameFilters(filters, appliedFilters);
+    // With a filter selector open, one click on Search closes the selector and runs the search
+    const searchButtonRef = useRef<HTMLButtonElement>(null);
+    useClickThroughSelectorOverlay(searchButtonRef);
 
     // The content types of the filter: the editorial types of the site, and the types of the results, such as pages
     const {data: nodeTypesData} = useQuery<SiteNodeTypesData>(GET_SITE_NODE_TYPES_QUERY, {
@@ -322,12 +328,13 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                                     <Typography variant="caption" data-snr-role="filters-pending">{t('label.filterBar.applyOnSearch')}</Typography>
                                 )}
                             </div>
-                            <Button
+                            <ButtonWithRef
+                                ref={searchButtonRef}
                                 className={styles.searchButton}
                                 label={t('label.searchButton')}
                                 color="accent"
                                 size="big"
-                                isDisabled={!searchTerm.trim()}
+                                isDisabled={!canSearch}
                                 data-snr-role="search"
                                 onClick={handleSearch}
                             />

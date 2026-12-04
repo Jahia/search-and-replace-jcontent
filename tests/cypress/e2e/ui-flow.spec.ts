@@ -574,6 +574,50 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-snr-role="filters-pending"]').should('not.exist');
     });
 
+    it('runs the search with one click on Search while a filter selector is open', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('quokka{enter}');
+        // The three rows of the Quokka page, and the rich text
+        cy.get('table tbody tr').should('have.length', 4);
+        cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').contains('button', 'Content type').click();
+        cy.get('[role=dialog][data-filter="contentType"] input[value="jnt:bigText"]').check();
+        cy.get('[data-snr-role="filters-pending"]').should('be.visible');
+        // The selector stays open, and its overlay lies over Search
+        cy.get('[role=dialog][data-filter="contentType"]').should('be.visible');
+        cy.get('[data-snr-role="search"]').should($search => {
+            const box = $search[0].getBoundingClientRect();
+            const top = $search[0].ownerDocument.elementFromPoint(box.left + (box.width / 2), box.top + (box.height / 2));
+            expect(top?.classList.contains('moonstone-collectionBar_overlay'), 'the overlay of the selector over Search').to.equal(true);
+        });
+        // One click of the real pointer closes the selector and runs the search with the type picked
+        cy.get('[data-snr-role="search"]').then(clickWithPointer);
+        cy.get('[role=dialog][data-filter="contentType"]').should('not.exist');
+        cy.get('table tbody tr').should('have.length', 1).and('not.contain.text', 'Quokka page');
+        cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').should('not.have.class', 'moonstone-empty');
+        cy.get('[data-snr-role="filters-pending"]').should('not.exist');
+    });
+
+    it('says to click Search to apply the filters only while Search can run', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.get('[data-snr-role="filter-bar"] [data-filter="path"]').contains('button', 'Path').click();
+        cy.get('[role=dialog][data-filter="path"] input').type(`/sites/${siteKey}/contents/snr/sort-zebra{enter}`);
+        cy.get('[role=dialog][data-filter="path"]').should('not.exist');
+        cy.get('[data-snr-role="filters-pending"]').should('be.visible');
+        // An empty field greys Search out: the line goes, and the results stay
+        cy.get('input[placeholder="Enter text to search for..."]').clear();
+        cy.get('[data-snr-role="search"]').should('be.disabled');
+        cy.get('[data-snr-role="filters-pending"]').should('not.exist');
+        cy.get('table tbody tr').should('have.length', 2);
+        // A term again: Search can run, and the line is back
+        cy.get('input[placeholder="Enter text to search for..."]').type('wombat');
+        cy.get('[data-snr-role="search"]').should('be.enabled');
+        cy.get('[data-snr-role="filters-pending"]').should('be.visible');
+    });
+
     it('shows the Preview replacement button above the results table, at its right edge: greyed out until a row is selected, the count in the chip', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);

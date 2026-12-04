@@ -24,8 +24,9 @@
   editor picks a value, and Add filter offers created date and modified date. A chip changes or clears its filter. The Filters button
   and its panel are gone. The filters apply when the editor clicks Search or presses Enter: a change of
   filter no longer runs the search again, so the results and the selection stay, and a line beside the
-  Search button says to click Search. A value picked in a filter shows on its chip at once, and the
-  selectors have a Close button instead of Cancel and Apply. With no results, Clear filters empties
+  Search button says to click Search, while Search can run. A value picked in a filter shows on its chip at once, and the
+  selectors have a Close button instead of Cancel and Apply. With a selector open, one click on Search
+  closes it and runs the search (Jahia/search-and-replace-jcontent#62). With no results, Clear filters empties
   the bar and runs the search again. The bar is a copy of the Moonstone `CollectionBar`, which no Moonstone release
   has yet.
 - New path filter: the results keep the item at a path and the items below it, such as

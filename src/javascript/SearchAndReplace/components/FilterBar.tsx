@@ -1,5 +1,5 @@
-import {useRef, useState} from 'react';
-import type {KeyboardEvent} from 'react';
+import {useEffect, useRef, useState} from 'react';
+import type {KeyboardEvent, RefObject} from 'react';
 import {useTranslation} from 'react-i18next';
 import type {TFunction} from 'i18next';
 import {Button, CheckboxGroup, CheckboxItem, DateTimeInput, FolderOpen, Input, SearchInput, Typography} from '@jahia/moonstone';
@@ -29,6 +29,51 @@ const DISPLAYED_BY_DEFAULT: ReadonlyArray<FilterKey> = ['contentType', 'path'];
 
 // From this many content types on, the selector has a search field above the list
 const SEARCH_FROM = 12;
+
+// The overlay that an open selector lays over the page, a class of the CollectionBar
+const SELECTOR_OVERLAY = '.moonstone-collectionBar_overlay';
+
+const isOnSelectorOverlay = (event: MouseEvent) => event.target instanceof Element && Boolean(event.target.closest(SELECTOR_OVERLAY));
+
+const isOver = (element: Element, event: MouseEvent) => {
+    const box = element.getBoundingClientRect();
+    return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+};
+
+/**
+ * An open selector lays an overlay over the page, so a click outside it only closes it. A press and a release
+ * on the overlay, both over `control`, also click the control: an editor who picks a value and goes straight
+ * to Search runs the search in one click. A disabled control takes no click.
+ */
+export const useClickThroughSelectorOverlay = (control: RefObject<HTMLElement>) => {
+    useEffect(() => {
+        const isOverControl = (event: MouseEvent) => {
+            const element = control.current;
+            return element !== null && isOnSelectorOverlay(event) && isOver(element, event);
+        };
+
+        let pressedOverControl = false;
+        const handlePointerDown = (event: PointerEvent) => {
+            pressedOverControl = isOverControl(event);
+        };
+
+        const handleClick = (event: MouseEvent) => {
+            if (pressedOverControl && isOverControl(event)) {
+                control.current?.click();
+            }
+
+            pressedOverControl = false;
+        };
+
+        // Capture: the click reaches this listener whatever stops it on the way
+        document.addEventListener('pointerdown', handlePointerDown, true);
+        document.addEventListener('click', handleClick, true);
+        return () => {
+            document.removeEventListener('pointerdown', handlePointerDown, true);
+            document.removeEventListener('click', handleClick, true);
+        };
+    }, [control]);
+};
 
 const formatDay = (day: string, locale: string) => {
     const date = new Date(`${day}T00:00:00`);

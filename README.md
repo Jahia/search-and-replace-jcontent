@@ -109,9 +109,10 @@ It provides:
   modified date. A click on a chip changes its filter, its cross clears it, and Clear all clears every
   filter. A value picked in a filter shows on its chip at once; the selectors have a Close button and
   no Apply button. The filters apply to the next search, when the editor clicks Search or presses Enter:
-  a change of filter leaves the results and the selection as they are. While the bar differs from the
-  filters of the results shown, a line beside the Search button says "Click Search to apply the
-  filters". With no results, Clear filters empties the bar and runs the search again.
+  a change of filter leaves the results and the selection as they are. With a selector open, one click
+  on Search closes it and runs the search. While Search can run and the bar differs from the filters of
+  the results shown, a line beside the Search button says "Click Search to apply the filters". With no
+  results, Clear filters empties the bar and runs the search again.
   - Content type: one or more of the editorial types of the site and of the types of the results, with
     a search above a long list.
   - Created and modified dates: a first day, a last day, or both.
