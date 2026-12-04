@@ -46,6 +46,8 @@ public class SearchAndReplaceQueries {
     private static final SimpleDateFormat ISO_DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
     private static final SimpleDateFormat DATE_FILTER_FORMAT = new SimpleDateFormat("yyyy-MM-dd");
     private static final int MAX_SCAN_CANDIDATES = 250000;
+    // Jahia keeps the system name in this hidden property too: the row names it, and replaceInNodes never changes it
+    private static final String SYSTEM_NAME_PROPERTY = "j:nodename";
     private static final Pattern DIACRITICS_PATTERN = Pattern.compile("\\p{M}+");
     private static final DateTimeFormatter DAY_MONTH_YEAR_SLASH_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DAY_MONTH_YEAR_DASH_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
@@ -99,14 +101,11 @@ public class SearchAndReplaceQueries {
             throw e;
         }
 
-        List<GqlSearchResultNode> resultNodes = new ArrayList<>();
-        Set<String> processedNodeIds = new HashSet<>();
-        int[] counters = {0, 0, skip};
-        boolean truncated = collectResults(session, queryResult.getNodes(), normalizedSearchTerm, mode, safeFilters,
-                normalizedLanguage, maxResults, resultNodes, processedNodeIds, counters);
+        SearchRun run = new SearchRun(session, normalizedSearchTerm, mode, safeFilters, normalizedLanguage, scopePath, maxResults, skip);
+        boolean truncated = collectResults(run, queryResult.getNodes());
 
         // The scan reads every node of the site: only on request, and only when the index found nothing.
-        if (resultNodes.isEmpty() && processedNodeIds.isEmpty() && Boolean.TRUE.equals(deepSearch)) {
+        if (run.resultNodes.isEmpty() && run.processedNodeIds.isEmpty() && Boolean.TRUE.equals(deepSearch)) {
             Query fallbackQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, scopePath, safeFilters, false);
             QueryResult fallbackResult;
             try {
@@ -116,13 +115,22 @@ public class SearchAndReplaceQueries {
                 logger.error("Fallback scan query failed for siteKey={} term='{}': {}", validatedSiteKey, normalizedSearchTerm, e.getMessage(), e);
                 throw e;
             }
-            truncated = collectResults(session, fallbackResult.getNodes(), normalizedSearchTerm, mode, safeFilters,
-                    normalizedLanguage, maxResults, resultNodes, processedNodeIds, counters) || truncated;
+            truncated = collectResults(run, fallbackResult.getNodes()) || truncated;
+        }
+
+        // The items that refer to a hit come after the hits, so an offset still pages through both.
+        if (!truncated) {
+            if (safeFilters != null && safeFilters.getPath() != null) {
+                // The path filter bounds the items that refer, not the items they point to: those are in the whole site.
+                Query siteQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, "/sites/" + validatedSiteKey, null, true);
+                collectReferenceTargets(run, siteQuery.execute().getNodes());
+            }
+            truncated = collectReferrers(run);
         }
 
         GqlSearchNodesResult result = new GqlSearchNodesResult();
-        result.setNodes(resultNodes);
-        result.setTotalCount(counters[0]);
+        result.setNodes(run.resultNodes);
+        result.setTotalCount(run.resultNodes.size());
         result.setTruncated(truncated);
         return result;
     }
@@ -242,36 +250,115 @@ public class SearchAndReplaceQueries {
         return name;
     }
 
-    /**
-     * Turns query hits into result rows until the limit; returns whether hits were left over.
-     * {@code counters[0]} counts returned rows, {@code counters[1]} scanned candidates,
-     * {@code counters[2]} rows still to skip for the offset.
-     */
-    private boolean collectResults(JCRSessionWrapper session, NodeIterator nodes, String searchTerm, TextReplacer.Mode mode,
-                                   GqlSearchFiltersInput filters, String language, int maxResults,
-                                   List<GqlSearchResultNode> resultNodes, Set<String> processedNodeIds,
-                                   int[] counters) throws RepositoryException {
-        while (nodes.hasNext() && counters[0] < maxResults && counters[1] < MAX_SCAN_CANDIDATES) {
-            Node node = nodes.nextNode();
-            counters[1]++;
-            JCRNodeWrapper wrapper = session.getNodeByIdentifier(node.getIdentifier());
-            JCRNodeWrapper searchableNode = resolveSearchableNode(wrapper);
-            if (searchableNode == null || processedNodeIds.contains(searchableNode.getIdentifier())) {
-                continue;
-            }
+    /** One search: its arguments, the rows found so far, and the hits whose system name or title holds the term. */
+    private static final class SearchRun {
+        private final JCRSessionWrapper session;
+        private final String term;
+        private final TextReplacer.Mode mode;
+        private final GqlSearchFiltersInput filters;
+        private final String language;
+        private final String scopePath;
+        private final int maxResults;
+        private final List<GqlSearchResultNode> resultNodes = new ArrayList<>();
+        private final Set<String> processedNodeIds = new HashSet<>();
+        /** The items that a reference row may point to: the query never finds the items that refer to them. */
+        private final Set<String> referenceTargets = new LinkedHashSet<>();
+        private int scanned;
+        private int toSkip;
 
-            GqlSearchResultNode resultNode = createSearchResultNode(searchableNode, searchTerm, mode, filters, language);
-            if (resultNode != null) {
-                processedNodeIds.add(searchableNode.getIdentifier());
-                if (counters[2] > 0) {
-                    counters[2]--;
-                    continue;
+        private SearchRun(JCRSessionWrapper session, String term, TextReplacer.Mode mode, GqlSearchFiltersInput filters,
+                          String language, String scopePath, int maxResults, int toSkip) {
+            this.session = session;
+            this.term = term;
+            this.mode = mode;
+            this.filters = filters;
+            this.language = language;
+            this.scopePath = scopePath;
+            this.maxResults = maxResults;
+            this.toSkip = toSkip;
+        }
+
+        private boolean hasRoom() {
+            return resultNodes.size() < maxResults && scanned < MAX_SCAN_CANDIDATES;
+        }
+
+        /** Whether the path is below the scope, or at the path of the path filter, as the query keeps it. */
+        private boolean inScope(String path) {
+            return path.startsWith(scopePath + "/") || (filters != null && filters.getPath() != null && path.equals(scopePath));
+        }
+    }
+
+    /** Turns query hits into result rows until the limit; returns whether hits were left over. */
+    private boolean collectResults(SearchRun run, NodeIterator nodes) throws RepositoryException {
+        while (nodes.hasNext() && run.hasRoom()) {
+            Node node = nodes.nextNode();
+            run.scanned++;
+            JCRNodeWrapper searchableNode = resolveSearchableNode(run.session.getNodeByIdentifier(node.getIdentifier()));
+            addReferenceTarget(run, searchableNode);
+            addResult(run, searchableNode);
+        }
+        return nodes.hasNext() || run.scanned >= MAX_SCAN_CANDIDATES;
+    }
+
+    /** Keeps, of the hits, the items whose system name or title holds the term, without adding their rows. */
+    private void collectReferenceTargets(SearchRun run, NodeIterator nodes) throws RepositoryException {
+        while (nodes.hasNext() && run.scanned < MAX_SCAN_CANDIDATES) {
+            Node node = nodes.nextNode();
+            run.scanned++;
+            addReferenceTarget(run, resolveSearchableNode(run.session.getNodeByIdentifier(node.getIdentifier())));
+        }
+    }
+
+    private void addReferenceTarget(SearchRun run, JCRNodeWrapper item) throws RepositoryException {
+        if (item != null && !run.referenceTargets.contains(item.getIdentifier()) && nameOrTitleHolds(run, item)) {
+            run.referenceTargets.add(item.getIdentifier());
+        }
+    }
+
+    /**
+     * Adds the items of the scope that refer, by a reference or a weak reference, to a hit whose system name or
+     * title holds the term: the index holds no text of a referenced item, so the query never finds them. The
+     * targets are hits of the site, so a reference to an item of another site gives a row only when its item is a
+     * hit. Returns whether references were left over at the limit.
+     */
+    private boolean collectReferrers(SearchRun run) {
+        for (String targetId : run.referenceTargets) {
+            try {
+                JCRNodeWrapper target = run.session.getNodeByIdentifier(targetId);
+                for (PropertyIterator references : Arrays.asList(target.getWeakReferences(), target.getReferences())) {
+                    while (references.hasNext()) {
+                        Property reference = references.nextProperty();
+                        if (!run.hasRoom()) {
+                            return true;
+                        }
+                        run.scanned++;
+                        JCRNodeWrapper referrer = resolveSearchableNode(run.session.getNodeByIdentifier(reference.getParent().getIdentifier()));
+                        if (referrer != null && run.inScope(referrer.getPath())) {
+                            addResult(run, referrer);
+                        }
+                    }
                 }
-                resultNodes.add(resultNode);
-                counters[0]++;
+            } catch (RepositoryException e) {
+                logger.debug("Cannot read the references to {}: {}", targetId, e.getMessage());
             }
         }
-        return nodes.hasNext() || counters[1] >= MAX_SCAN_CANDIDATES;
+        return false;
+    }
+
+    /** Adds the row of an item once, when it has a match; the first rows count for the offset instead. */
+    private void addResult(SearchRun run, JCRNodeWrapper item) throws RepositoryException {
+        if (item == null || run.processedNodeIds.contains(item.getIdentifier())) {
+            return;
+        }
+        GqlSearchResultNode resultNode = createSearchResultNode(run, item);
+        if (resultNode != null) {
+            run.processedNodeIds.add(item.getIdentifier());
+            if (run.toSkip > 0) {
+                run.toSkip--;
+                return;
+            }
+            run.resultNodes.add(resultNode);
+        }
     }
 
     /** Whether the node is of one of the types, or the filter names no type. */
@@ -334,8 +421,9 @@ public class SearchAndReplaceQueries {
         return "\"" + escapedRaw + "\"";
     }
 
-    private GqlSearchResultNode createSearchResultNode(JCRNodeWrapper node, String searchTerm, TextReplacer.Mode mode,
-                                                       GqlSearchFiltersInput filters, String language) {
+    private GqlSearchResultNode createSearchResultNode(SearchRun run, JCRNodeWrapper node) {
+        GqlSearchFiltersInput filters = run.filters;
+        String language = run.language;
         try {
             if (node.getName() != null && node.getName().startsWith("j:translation_")) {
                 return null;
@@ -363,12 +451,15 @@ public class SearchAndReplaceQueries {
             resultNode.setParentPath(node.getParent().getPath());
             resultNode.setParentContainerPath(findParentContainerPath(node));
 
-            List<String> propertyFilter = filters != null ? filters.getProperties() : null;
             Map<String, GqlPropertyMatch> matches = new LinkedHashMap<>();
             if (translationNode != null) {
-                collectMatchingProperties(translationNode, node, searchTerm, mode, propertyFilter, matches);
+                collectMatchingProperties(run, translationNode, node, matches);
             }
-            collectMatchingProperties(node, node, searchTerm, mode, propertyFilter, matches);
+            collectMatchingProperties(run, node, node, matches);
+            if (isListed(run, SYSTEM_NAME_PROPERTY) && contains(node.getName(), run.term, run.mode)) {
+                matches.put(SYSTEM_NAME_PROPERTY, new GqlPropertyMatch(SYSTEM_NAME_PROPERTY, node.getName(), SYSTEM_NAME_PROPERTY,
+                        GqlNotReplaceableReason.SYSTEM_NAME));
+            }
             List<GqlPropertyMatch> matchingProperties = new ArrayList<>(matches.values());
             if (matchingProperties.isEmpty()) {
                 return null;
@@ -383,47 +474,89 @@ public class SearchAndReplaceQueries {
     }
 
     /**
-     * Adds, once per property name, the string properties of {@code sourceNode} that contain the term.
-     * A match is replaceable when the property is a text field of {@code ownerNode} ({@link TextFields});
-     * for a translation node, the owner is the translated node. The values of a multiple property that
-     * contain the term make one match, joined with a line break. With {@code EXACT_MATCH}, only the case of
-     * the term matches; accents and markup are ignored in both modes. A hidden property, such as
+     * Adds, once per property name, the properties of {@code sourceNode} that hold the term: a string property
+     * whose value contains it, or a reference whose target's system name or title contains it.
+     * A string match is replaceable when the property is a text field of {@code ownerNode} ({@link TextFields});
+     * for a translation node, the owner is the translated node. A reference match never is. The values of a
+     * multiple property that hold the term make one match, joined with a line break. With {@code EXACT_MATCH},
+     * only the case of the term matches; accents and markup are ignored in both modes. A hidden property, such as
      * {@code j:fullpath}, is left out: an editor never sees it, and it would add a row to every item.
      */
-    private void collectMatchingProperties(JCRNodeWrapper sourceNode,
+    private void collectMatchingProperties(SearchRun run,
+                                           JCRNodeWrapper sourceNode,
                                            JCRNodeWrapper ownerNode,
-                                           String searchTerm,
-                                           TextReplacer.Mode mode,
-                                           List<String> propertyFilter,
                                            Map<String, GqlPropertyMatch> matches) {
         try {
             PropertyIterator properties = sourceNode.getProperties();
             while (properties.hasNext()) {
                 Property property = properties.nextProperty();
                 String propName = property.getName();
+                int type = property.getType();
+                boolean reference = type == PropertyType.REFERENCE || type == PropertyType.WEAKREFERENCE;
 
-                if (matches.containsKey(propName) || (propertyFilter != null && !propertyFilter.contains(propName))) {
+                if (matches.containsKey(propName) || !isListed(run, propName)) {
                     continue;
                 }
-                if (property.getType() != PropertyType.STRING || isHidden(sourceNode, ownerNode, propName)) {
+                if ((type != PropertyType.STRING && !reference) || isHidden(sourceNode, ownerNode, propName)) {
                     continue;
                 }
 
                 List<String> matchingValues = new ArrayList<>();
                 for (Value value : property.isMultiple() ? property.getValues() : new Value[]{property.getValue()}) {
-                    String raw = value != null ? value.getString() : null;
-                    if (contains(raw, searchTerm, mode)) {
-                        matchingValues.add(raw);
+                    String shown = reference ? matchingTarget(run, value) : matchingText(run, value);
+                    if (shown != null) {
+                        matchingValues.add(shown);
                     }
                 }
-                if (!matchingValues.isEmpty()) {
-                    String raw = String.join("\n", matchingValues);
-                    TextFields.Kind kind = TextFields.kindOf(ownerNode, propName);
-                    matches.put(propName, new GqlPropertyMatch(propName, raw, propName, notReplaceableReason(raw, searchTerm, mode, kind)));
+                if (matchingValues.isEmpty()) {
+                    continue;
                 }
+                String raw = String.join("\n", matchingValues);
+                GqlNotReplaceableReason reason = reference ? GqlNotReplaceableReason.REFERENCE
+                        : notReplaceableReason(raw, run.term, run.mode, TextFields.kindOf(ownerNode, propName));
+                matches.put(propName, new GqlPropertyMatch(propName, raw, propName, reason));
             }
         } catch (RepositoryException e) {
             logger.debug("Unable to inspect matching properties on node {}", sourceNode, e);
+        }
+    }
+
+    /** Whether the property filter of the search, if any, names the property. */
+    private static boolean isListed(SearchRun run, String propertyName) {
+        List<String> propertyFilter = run.filters != null ? run.filters.getProperties() : null;
+        return propertyFilter == null || propertyFilter.contains(propertyName);
+    }
+
+    /** The string value when it contains the term, or {@code null}. */
+    private String matchingText(SearchRun run, Value value) throws RepositoryException {
+        String raw = value != null ? value.getString() : null;
+        return contains(raw, run.term, run.mode) ? raw : null;
+    }
+
+    /**
+     * The title and path of the item a reference value points to, when the item is in a site and its system name
+     * or title holds the term; {@code null} otherwise, as for a dangling weak reference or an item the user cannot read.
+     */
+    private String matchingTarget(SearchRun run, Value value) {
+        try {
+            JCRNodeWrapper target = run.session.getNodeByIdentifier(value.getString());
+            if (!target.getPath().startsWith("/sites/") || !nameOrTitleHolds(run, target)) {
+                return null;
+            }
+            String title = titleOf(target, run.language);
+            return title != null ? title + " (" + target.getPath() + ")" : target.getPath();
+        } catch (RepositoryException e) {
+            return null;
+        }
+    }
+
+    /** Whether the system name of the item, or its title in the language of the search, holds the term. */
+    private boolean nameOrTitleHolds(SearchRun run, JCRNodeWrapper node) {
+        try {
+            return contains(node.getName(), run.term, run.mode) || contains(titleOf(node, run.language), run.term, run.mode);
+        } catch (RepositoryException e) {
+            logger.debug("Cannot read the title of {}: {}", node.getPath(), e.getMessage());
+            return false;
         }
     }
 
@@ -497,12 +630,17 @@ public class SearchAndReplaceQueries {
         return withoutTags.replaceAll("\\s+", " ").trim();
     }
 
+    /**
+     * The item a hit belongs to: the item of a translation node, the item whose rich text holds a link
+     * ({@code jnt:referenceInField}), else the hit itself.
+     */
     private JCRNodeWrapper resolveSearchableNode(JCRNodeWrapper hitNode) throws RepositoryException {
         if (hitNode == null) {
             return null;
         }
+        JCRNodeWrapper item = hitNode.isNodeType("jnt:referenceInField") ? hitNode.getParent() : hitNode;
 
-        JCRNodeWrapper current = hitNode;
+        JCRNodeWrapper current = item;
         while (current != null) {
             String currentName = current.getName();
             if (currentName != null && currentName.startsWith("j:translation_")) {
@@ -514,22 +652,23 @@ public class SearchAndReplaceQueries {
             current = current.getParent();
         }
 
-        return hitNode;
+        return item;
     }
 
     private String resolveDisplayName(JCRNodeWrapper node, String language) throws RepositoryException {
-        String translatedTitle = getNodeTitle(getTranslationNode(node, language));
-        if (StringUtils.isNotBlank(translatedTitle)) {
-            return translatedTitle;
-        }
-
-        String localTitle = getNodeTitle(node);
-        if (StringUtils.isNotBlank(localTitle)) {
-            return localTitle;
+        String title = titleOf(node, language);
+        if (title != null) {
+            return title;
         }
 
         String displayableName = StringUtils.trimToNull(node.getDisplayableName());
         return displayableName != null ? displayableName : node.getName();
+    }
+
+    /** The title of the item in the language, else its own title, or {@code null}. */
+    private String titleOf(JCRNodeWrapper node, String language) throws RepositoryException {
+        String translatedTitle = getNodeTitle(getTranslationNode(node, language));
+        return translatedTitle != null ? translatedTitle : getNodeTitle(node);
     }
 
     private String getNodeTitle(JCRNodeWrapper node) throws RepositoryException {

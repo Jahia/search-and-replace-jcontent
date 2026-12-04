@@ -60,6 +60,11 @@
   and "News entry", and its path at the top right. A path longer than 80 characters keeps its end, such
   as "…/news/2026/agence-paris", and shows whole on hover. Two items with the same name no longer look
   the same.
+- The results list every place the term appears, also those a replacement does not change, as rows that
+  cannot be selected. New: a row for the system name of an item, such as `agence-paris` for "agence",
+  and a row for a reference to an item whose system name or title holds the term, which shows that
+  item's title and path. Such an item, or a content reference to it, used to be missing from the
+  results.
 - An unfolded item of the preview names each property by its label, one size bigger, then its technical
   name, such as "Title (jcr:title)"; a property with no label shows its technical name once. The
   "Before" and "After" badges are gone: the current value stays on the left and the new value on the
@@ -89,6 +94,12 @@
   longer listed. The limit still counts items.
 - `searchNodes` takes `matchCase`, off by default: on, a value matches only when it holds the term in
   its case. Accents and markup still fold.
+- `SearchAndReplaceNotReplaceableReason` has `SYSTEM_NAME` and `REFERENCE`. `searchNodes` lists the
+  system name of an item as a match named `j:nodename`, and a reference or weak reference to an item
+  whose system name or title holds the term as a match named after the reference property, with that
+  item's title and path as its value. It also returns the items of the scope that refer to an item of the
+  site whose system name or title holds the term: the index never finds them. They come after the items
+  the index finds. `j:fullpath` stays out, so the name of a parent adds no match to its children.
 
 ### Build
 

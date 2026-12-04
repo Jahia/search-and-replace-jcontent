@@ -64,6 +64,15 @@
   or folder is gone: a match in a page's area is a row of its area content. The search limit still
   counts items, so a search can show more rows than items. Hidden properties (`j:fullpath`,
   `j:nodename`) are left out of the search, since every item would add a row for them.
+- 2026-12-04: the search lists every place the term appears, also those a replacement does not change
+  (Jahia/search-and-replace-jcontent#41). The system name of an item is a row of its own, named
+  `j:nodename` and read from the item's name, so a parent's name, which only `j:fullpath` holds, adds no
+  row to its children. A reference or weak reference to an item of a site whose system name or title holds
+  the term is a row, with that item's title and path. The index holds no text of the referenced item, so
+  after the hits the search asks each hit whose name or title holds the term for its references, and adds
+  the referring items of the scope. With a path filter, these targets come from a second query over the
+  whole site: the filter bounds the rows, not what they point to. A link in a rich text
+  (`jnt:referenceInField`) belongs to its item and gives no row.
 - 2026-12-04: the actions of a row sit in a three-dots menu (Jahia/search-and-replace-jcontent#14):
   exactly Edit, Open parent in jContent and Open in side panel, not jContent's whole content menu.
   Edit opens in the language of the search, where the match is. The parent opens in a new tab, so the
