@@ -8,10 +8,10 @@ import org.apache.commons.lang.StringEscapeUtils;
 import org.apache.commons.lang.StringUtils;
 import org.jahia.modules.searchandreplace.graphql.model.*;
 import org.jahia.modules.searchandreplace.service.ReplaceEngine;
-import org.jahia.modules.searchandreplace.service.ReplaceScope;
 import org.jahia.modules.searchandreplace.service.TextFields;
 import org.jahia.modules.searchandreplace.service.TextReplacer;
 import org.jahia.services.content.*;
+import org.jahia.services.content.nodetypes.ExtendedPropertyDefinition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -55,7 +55,8 @@ public class SearchAndReplaceQueries {
     @GraphQLDescription("Search for nodes containing a specific term, through the full-text index. "
             + "Returns at most `limit` rows (default 200, maximum 1000) after skipping `offset` rows; `truncated` "
             + "tells that more rows exist. `deepSearch` also scans every node of the site when the index finds "
-            + "nothing (finds parts of words, slow on large sites). Requires the searchAndReplace permission on the site.")
+            + "nothing (finds parts of words, slow on large sites). `matchCase` keeps only the matches in the case of the term "
+            + "(default false: any case). Requires the searchAndReplace permission on the site.")
     public GqlSearchNodesResult searchNodes(
             @GraphQLName("termToSearch") @GraphQLNonNull String termToSearch,
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
@@ -63,7 +64,8 @@ public class SearchAndReplaceQueries {
             @GraphQLName("filters") GqlSearchFiltersInput filters,
             @GraphQLName("limit") Integer limit,
             @GraphQLName("offset") Integer offset,
-            @GraphQLName("deepSearch") Boolean deepSearch
+            @GraphQLName("deepSearch") Boolean deepSearch,
+            @GraphQLName("matchCase") Boolean matchCase
     ) throws RepositoryException {
         String normalizedSearchTerm = InputValidation.normalizeSearchTerm(termToSearch);
         String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
@@ -71,6 +73,7 @@ public class SearchAndReplaceQueries {
         GqlSearchFiltersInput safeFilters = InputValidation.sanitizeFilters(filters);
         int maxResults = InputValidation.resolveLimit(limit);
         int skip = offset != null && offset > 0 ? offset : 0;
+        TextReplacer.Mode mode = Boolean.TRUE.equals(matchCase) ? TextReplacer.Mode.EXACT_MATCH : TextReplacer.Mode.CASE_INSENSITIVE;
 
         JCRSessionWrapper session = SiteAccess.openEditSession(normalizedLanguage);
         SiteAccess.requirePermission(session, validatedSiteKey);
@@ -79,8 +82,13 @@ public class SearchAndReplaceQueries {
             return new GqlSearchNodesResult(new ArrayList<>(), 0, false);
         }
 
+        String scopePath = InputValidation.resolveSearchScope(safeFilters, validatedSiteKey);
+        if (!nodeExists(session, scopePath)) {
+            throw InputValidation.invalid("The path filter names no item of the site: " + scopePath);
+        }
+
         QueryManager qm = session.getWorkspace().getQueryManager();
-        Query indexedQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, validatedSiteKey, safeFilters, true);
+        Query indexedQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, scopePath, safeFilters, true);
 
         QueryResult queryResult;
         try {
@@ -94,12 +102,12 @@ public class SearchAndReplaceQueries {
         List<GqlSearchResultNode> resultNodes = new ArrayList<>();
         Set<String> processedNodeIds = new HashSet<>();
         int[] counters = {0, 0, skip};
-        boolean truncated = collectResults(session, queryResult.getNodes(), normalizedSearchTerm, safeFilters,
+        boolean truncated = collectResults(session, queryResult.getNodes(), normalizedSearchTerm, mode, safeFilters,
                 normalizedLanguage, maxResults, resultNodes, processedNodeIds, counters);
 
         // The scan reads every node of the site: only on request, and only when the index found nothing.
         if (resultNodes.isEmpty() && processedNodeIds.isEmpty() && Boolean.TRUE.equals(deepSearch)) {
-            Query fallbackQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, validatedSiteKey, safeFilters, false);
+            Query fallbackQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, scopePath, safeFilters, false);
             QueryResult fallbackResult;
             try {
                 logger.debug("Indexed query returned no results, running fallback scan query: {}", fallbackQuery.getStatement());
@@ -108,7 +116,7 @@ public class SearchAndReplaceQueries {
                 logger.error("Fallback scan query failed for siteKey={} term='{}': {}", validatedSiteKey, normalizedSearchTerm, e.getMessage(), e);
                 throw e;
             }
-            truncated = collectResults(session, fallbackResult.getNodes(), normalizedSearchTerm, safeFilters,
+            truncated = collectResults(session, fallbackResult.getNodes(), normalizedSearchTerm, mode, safeFilters,
                     normalizedLanguage, maxResults, resultNodes, processedNodeIds, counters) || truncated;
         }
 
@@ -167,16 +175,15 @@ public class SearchAndReplaceQueries {
     }
 
     @GraphQLField
-    @GraphQLDescription("Preview, without writing, every property that replaceInNodes would change for each selected node. "
-            + "Same arguments and rules as replaceInNodes; one preview per node, with an error instead of changes when the "
-            + "node cannot be read. Requires the searchAndReplace permission on the site.")
+    @GraphQLDescription("Preview, without writing, how replaceInNodes would change the given properties. "
+            + "Same arguments and rules as replaceInNodes; one preview per content item, in the order of the list, with an "
+            + "error instead of changes when the item cannot be read. Requires the searchAndReplace permission on the site.")
     public List<GqlReplacePreview> previewReplace(
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
-            @GraphQLName("nodeUuids") @GraphQLNonNull List<String> nodeUuids,
+            @GraphQLName("properties") @GraphQLNonNull List<GqlPropertyRefInput> properties,
             @GraphQLName("termToReplace") @GraphQLNonNull String termToReplace,
             @GraphQLName("replacementTerm") @GraphQLNonNull String replacementTerm,
             @GraphQLName("language") @GraphQLNonNull String language,
-            @GraphQLName("propertiesToReplace") List<String> propertiesToReplace,
             @GraphQLName("searchMode") GqlSearchMode searchMode
     ) throws RepositoryException {
         String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
@@ -185,28 +192,25 @@ public class SearchAndReplaceQueries {
         if (normalizedTerm.isEmpty()) {
             throw InputValidation.invalid("termToReplace is required");
         }
-        if (nodeUuids.size() > InputValidation.MAX_NODES_PER_REPLACE) {
-            throw InputValidation.invalid("At most " + InputValidation.MAX_NODES_PER_REPLACE + " nodes per call");
-        }
+        Map<String, Set<String>> propertiesByNode = InputValidation.groupProperties(properties);
         ReplaceEngine.Request request = new ReplaceEngine.Request(normalizedTerm, replacementTerm,
-                InputValidation.toMode(searchMode, normalizedTerm), InputValidation.sanitizePropertyNames(propertiesToReplace));
+                InputValidation.toMode(searchMode, normalizedTerm));
 
         JCRSessionWrapper session = SiteAccess.openEditSession(normalizedLanguage);
         SiteAccess.requirePermission(session, validatedSiteKey);
 
         List<GqlReplacePreview> previews = new ArrayList<>();
-        for (String uuid : nodeUuids) {
+        for (Map.Entry<String, Set<String>> entry : propertiesByNode.entrySet()) {
+            String uuid = entry.getKey();
             GqlReplacePreview preview = new GqlReplacePreview();
             preview.setNodeUuid(uuid);
             preview.setPropertyPreviews(new ArrayList<>());
             try {
                 JCRNodeWrapper node = SearchAndReplaceMutations.getNodeInSite(session, uuid, validatedSiteKey);
                 preview.setNodePath(node.getPath());
-                for (ReplaceEngine.Change change : ReplaceEngine.apply(node, request, false)) {
-                    String relativePath = change.getNodePath().substring(node.getPath().length());
-                    String label = StringUtils.removeStart(relativePath + "/" + change.getPropertyName(), "/");
+                for (ReplaceEngine.Change change : ReplaceEngine.apply(node, entry.getValue(), request, false)) {
                     preview.getPropertyPreviews().add(new GqlPropertyPreview(change.getPropertyName(),
-                            change.getOldValue(), change.getNewValue(), label));
+                            change.getOldValue(), change.getNewValue(), change.getPropertyName()));
                 }
             } catch (RepositoryException | RuntimeException e) {
                 preview.setError(e.getMessage());
@@ -223,7 +227,7 @@ public class SearchAndReplaceQueries {
      * {@code counters[0]} counts returned rows, {@code counters[1]} scanned candidates,
      * {@code counters[2]} rows still to skip for the offset.
      */
-    private boolean collectResults(JCRSessionWrapper session, NodeIterator nodes, String searchTerm,
+    private boolean collectResults(JCRSessionWrapper session, NodeIterator nodes, String searchTerm, TextReplacer.Mode mode,
                                    GqlSearchFiltersInput filters, String language, int maxResults,
                                    List<GqlSearchResultNode> resultNodes, Set<String> processedNodeIds,
                                    int[] counters) throws RepositoryException {
@@ -236,7 +240,7 @@ public class SearchAndReplaceQueries {
                 continue;
             }
 
-            GqlSearchResultNode resultNode = createSearchResultNode(searchableNode, searchTerm, filters, language);
+            GqlSearchResultNode resultNode = createSearchResultNode(searchableNode, searchTerm, mode, filters, language);
             if (resultNode != null) {
                 processedNodeIds.add(searchableNode.getIdentifier());
                 if (counters[2] > 0) {
@@ -250,16 +254,43 @@ public class SearchAndReplaceQueries {
         return nodes.hasNext() || counters[1] >= MAX_SCAN_CANDIDATES;
     }
 
-    private Query buildSearchQuery(QueryManager queryManager, ValueFactory valueFactory, String termToSearch,
-                                   String siteKey, GqlSearchFiltersInput filters, boolean withFullText) throws RepositoryException {
-        QueryObjectModelFactory qom = queryManager.getQOMFactory();
-        String selectorType = "nt:base";
-        if (filters != null && StringUtils.isNotBlank(filters.getNodeType())) {
-            selectorType = filters.getNodeType();
+    /** Whether the node is of one of the types, or the filter names no type. */
+    private static boolean isOfType(JCRNodeWrapper node, List<String> nodeTypes) throws RepositoryException {
+        if (nodeTypes == null || nodeTypes.isEmpty()) {
+            return true;
         }
-        Selector selector = qom.selector(selectorType, "s");
+        for (String nodeType : nodeTypes) {
+            if (node.isNodeType(nodeType)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
-        Constraint constraint = qom.descendantNode("s", "/sites/" + siteKey);
+    /** Whether the session reads a node at this path; a malformed path reads none. */
+    private static boolean nodeExists(JCRSessionWrapper session, String path) {
+        try {
+            return session.nodeExists(path);
+        } catch (RepositoryException e) {
+            logger.debug("Cannot read the path filter {}: {}", path, e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * The query of the nodes below {@code scopePath}, the site or the path filter. The path filter
+     * also keeps the node at that path. The type filter applies to each result, not to the query: an
+     * i18n match is a hit on the translation node, whose type is jnt:translation.
+     */
+    private Query buildSearchQuery(QueryManager queryManager, ValueFactory valueFactory, String termToSearch,
+                                   String scopePath, GqlSearchFiltersInput filters, boolean withFullText) throws RepositoryException {
+        QueryObjectModelFactory qom = queryManager.getQOMFactory();
+        Selector selector = qom.selector("nt:base", "s");
+
+        Constraint constraint = qom.descendantNode("s", scopePath);
+        if (filters != null && filters.getPath() != null) {
+            constraint = qom.or(qom.sameNode("s", scopePath), constraint);
+        }
         if (withFullText) {
             // Use QOM fullTextSearch with null property to search across all indexed properties.
             String fullTextExpression = buildFullTextSearchExpression(termToSearch);
@@ -283,14 +314,14 @@ public class SearchAndReplaceQueries {
         return "\"" + escapedRaw + "\"";
     }
 
-    private GqlSearchResultNode createSearchResultNode(JCRNodeWrapper node, String searchTerm,
+    private GqlSearchResultNode createSearchResultNode(JCRNodeWrapper node, String searchTerm, TextReplacer.Mode mode,
                                                        GqlSearchFiltersInput filters, String language) {
         try {
             if (node.getName() != null && node.getName().startsWith("j:translation_")) {
                 return null;
             }
 
-            if (filters != null && StringUtils.isNotBlank(filters.getNodeType()) && !node.isNodeType(filters.getNodeType())) {
+            if (filters != null && !isOfType(node, filters.getNodeTypes())) {
                 return null;
             }
 
@@ -313,9 +344,12 @@ public class SearchAndReplaceQueries {
             resultNode.setParentContainerPath(findParentContainerPath(node));
 
             List<String> propertyFilter = filters != null ? filters.getProperties() : null;
-            List<GqlPropertyMatch> matches = new ArrayList<>();
-            collectMatchingPropertiesInScope(node, searchTerm, propertyFilter, language, "", matches);
-            List<GqlPropertyMatch> matchingProperties = dedupeMatches(matches);
+            Map<String, GqlPropertyMatch> matches = new LinkedHashMap<>();
+            if (translationNode != null) {
+                collectMatchingProperties(translationNode, node, searchTerm, mode, propertyFilter, matches);
+            }
+            collectMatchingProperties(node, node, searchTerm, mode, propertyFilter, matches);
+            List<GqlPropertyMatch> matchingProperties = new ArrayList<>(matches.values());
             if (matchingProperties.isEmpty()) {
                 return null;
             }
@@ -329,115 +363,96 @@ public class SearchAndReplaceQueries {
     }
 
     /**
-     * Collects the matching properties of a node, its translation node and its descendants within
-     * {@link ReplaceScope}, the same scope a replacement covers.
+     * Adds, once per property name, the string properties of {@code sourceNode} that contain the term.
+     * A match is replaceable when the property is a text field of {@code ownerNode} ({@link TextFields});
+     * for a translation node, the owner is the translated node. The values of a multiple property that
+     * contain the term make one match, joined with a line break. With {@code EXACT_MATCH}, only the case of
+     * the term matches; accents and markup are ignored in both modes. A hidden property, such as
+     * {@code j:fullpath}, is left out: an editor never sees it, and it would add a row to every item.
      */
-    private void collectMatchingPropertiesInScope(JCRNodeWrapper currentNode,
-                                                  String searchTerm,
-                                                  List<String> propertyFilter,
-                                                  String language,
-                                                  String nodePathPrefix,
-                                                  List<GqlPropertyMatch> matches) throws RepositoryException {
-        String prefix = StringUtils.isBlank(nodePathPrefix) ? "" : nodePathPrefix + "/";
-
-        JCRNodeWrapper translationNode = getTranslationNode(currentNode, language);
-        if (translationNode != null) {
-            matches.addAll(collectMatchingProperties(translationNode, currentNode, searchTerm, propertyFilter, prefix));
-        }
-        matches.addAll(collectMatchingProperties(currentNode, currentNode, searchTerm, propertyFilter, prefix));
-
-        if (!ReplaceScope.coversChildrenOf(currentNode)) {
-            return;
-        }
-        NodeIterator children = currentNode.getNodes();
-        while (children.hasNext()) {
-            JCRNodeWrapper child = toNodeWrapper(currentNode, children.nextNode());
-            if (child == null || ReplaceScope.isOutside(child)) {
-                continue;
-            }
-            collectMatchingPropertiesInScope(child, searchTerm, propertyFilter, language, prefix + child.getName(), matches);
-        }
-    }
-
-    /**
-     * Lists the string properties of {@code sourceNode} that contain the term. A match is replaceable
-     * when the property is a text field of {@code ownerNode} ({@link TextFields}); for a translation
-     * node, the owner is the translated node.
-     */
-    private List<GqlPropertyMatch> collectMatchingProperties(JCRNodeWrapper sourceNode,
-                                                             JCRNodeWrapper ownerNode,
-                                                             String searchTerm,
-                                                             List<String> propertyFilter,
-                                                             String propertyPrefix) {
-        List<GqlPropertyMatch> matches = new ArrayList<>();
-
+    private void collectMatchingProperties(JCRNodeWrapper sourceNode,
+                                           JCRNodeWrapper ownerNode,
+                                           String searchTerm,
+                                           TextReplacer.Mode mode,
+                                           List<String> propertyFilter,
+                                           Map<String, GqlPropertyMatch> matches) {
         try {
             PropertyIterator properties = sourceNode.getProperties();
             while (properties.hasNext()) {
                 Property property = properties.nextProperty();
                 String propName = property.getName();
 
-                if (propertyFilter != null && !propertyFilter.contains(propName)) {
+                if (matches.containsKey(propName) || (propertyFilter != null && !propertyFilter.contains(propName))) {
                     continue;
                 }
-                if (property.getType() != PropertyType.STRING) {
+                if (property.getType() != PropertyType.STRING || isHidden(sourceNode, ownerNode, propName)) {
                     continue;
                 }
 
-                TextFields.Kind kind = TextFields.kindOf(ownerNode, propName);
-                String label = propertyPrefix + propName;
-
-                if (property.isMultiple()) {
-                    for (Value value : property.getValues()) {
-                        String raw = value != null ? value.getString() : null;
-                        if (containsIgnoreCase(raw, searchTerm)) {
-                            matches.add(new GqlPropertyMatch(propName, raw, label, notReplaceableReason(raw, searchTerm, kind)));
-                        }
+                List<String> matchingValues = new ArrayList<>();
+                for (Value value : property.isMultiple() ? property.getValues() : new Value[]{property.getValue()}) {
+                    String raw = value != null ? value.getString() : null;
+                    if (contains(raw, searchTerm, mode)) {
+                        matchingValues.add(raw);
                     }
-                    continue;
                 }
-
-                String raw = property.getString();
-                if (containsIgnoreCase(raw, searchTerm)) {
-                    matches.add(new GqlPropertyMatch(propName, raw, label, notReplaceableReason(raw, searchTerm, kind)));
+                if (!matchingValues.isEmpty()) {
+                    String raw = String.join("\n", matchingValues);
+                    TextFields.Kind kind = TextFields.kindOf(ownerNode, propName);
+                    matches.put(propName, new GqlPropertyMatch(propName, raw, propName, notReplaceableReason(raw, searchTerm, mode, kind)));
                 }
             }
         } catch (RepositoryException e) {
             logger.debug("Unable to inspect matching properties on node {}", sourceNode, e);
         }
+    }
 
-        return matches;
+    /** Whether the definition of the property, on the owner node or else on the node that holds it, is hidden. */
+    private static boolean isHidden(JCRNodeWrapper sourceNode, JCRNodeWrapper ownerNode, String propertyName) {
+        for (JCRNodeWrapper node : new JCRNodeWrapper[]{ownerNode, sourceNode}) {
+            try {
+                ExtendedPropertyDefinition definition = node.getApplicablePropertyDefinition(propertyName);
+                if (definition != null) {
+                    return definition.isHidden();
+                }
+            } catch (RepositoryException e) {
+                // No definition on this node: try the next one.
+            }
+        }
+        return false;
     }
 
     /**
-     * Tells why the replacement the UI runs (case-insensitive, text only) would not change the value,
-     * or {@code null} when it would. Search also finds a term written with other accents or split by
+     * Tells why the replacement the UI runs (in the case mode of the search, text only) would not change
+     * the value, or {@code null} when it would. Search also finds a term written with other accents or split by
      * markup ("Caf&eacute;", "Ac&lt;em&gt;me"); such a match is shown but is not replaceable.
      */
-    private GqlNotReplaceableReason notReplaceableReason(String value, String searchTerm, TextFields.Kind kind) {
+    private GqlNotReplaceableReason notReplaceableReason(String value, String searchTerm, TextReplacer.Mode mode, TextFields.Kind kind) {
         if (kind == null) {
             return GqlNotReplaceableReason.NOT_A_TEXT_FIELD;
         }
-        if (value == null || value.equals(TextReplacer.replace(value, searchTerm, "\u0000", TextReplacer.Mode.CASE_INSENSITIVE, kind))) {
+        if (value == null || value.equals(TextReplacer.replace(value, searchTerm, "\u0000", mode, kind))) {
             return GqlNotReplaceableReason.DIFFERENT_SPELLING;
         }
         return null;
     }
 
-    private boolean containsIgnoreCase(String value, String searchTerm) {
+    /** Whether the value contains the term, with other accents or markup too; in any case unless {@code EXACT_MATCH}. */
+    private boolean contains(String value, String searchTerm, TextReplacer.Mode mode) {
         if (value == null || searchTerm == null) {
             return false;
         }
 
-        String valueLower = value.toLowerCase(Locale.ROOT);
-        String normalizedValue = normalizeTextForSearch(valueLower);
-        String termLower = searchTerm.toLowerCase(Locale.ROOT);
-        String normalizedTerm = normalizeTextForSearch(termLower);
+        boolean ignoreCase = mode != TextReplacer.Mode.EXACT_MATCH;
+        String valueCased = ignoreCase ? value.toLowerCase(Locale.ROOT) : value;
+        String normalizedValue = normalizeTextForSearch(valueCased);
+        String termCased = ignoreCase ? searchTerm.toLowerCase(Locale.ROOT) : searchTerm;
+        String normalizedTerm = normalizeTextForSearch(termCased);
 
-        if (valueLower.contains(termLower)) {
+        if (valueCased.contains(termCased)) {
             return true;
         }
-        if (stripDiacritics(valueLower).contains(stripDiacritics(termLower))) {
+        if (stripDiacritics(valueCased).contains(stripDiacritics(termCased))) {
             return true;
         }
         if (normalizedValue.contains(normalizedTerm)) {
@@ -480,17 +495,6 @@ public class SearchAndReplaceQueries {
         }
 
         return hitNode;
-    }
-
-    private List<GqlPropertyMatch> dedupeMatches(List<GqlPropertyMatch> matches) {
-        Map<String, GqlPropertyMatch> unique = new LinkedHashMap<>();
-        for (GqlPropertyMatch match : matches) {
-            if (match == null) {
-                continue;
-            }
-            unique.putIfAbsent(match.getLabel() + "::" + match.getValue(), match);
-        }
-        return new ArrayList<>(unique.values());
     }
 
     private String resolveDisplayName(JCRNodeWrapper node, String language) throws RepositoryException {
@@ -589,19 +593,6 @@ public class SearchAndReplaceQueries {
             current = current.getParent();
         }
         return node.getParent() != null ? node.getParent().getPath() : null;
-    }
-
-    private JCRNodeWrapper toNodeWrapper(JCRNodeWrapper contextNode, Node node) throws RepositoryException {
-        if (node instanceof JCRNodeWrapper) {
-            return (JCRNodeWrapper) node;
-        }
-
-        Session session = contextNode.getSession();
-        if (session instanceof JCRSessionWrapper) {
-            return ((JCRSessionWrapper) session).getNodeByIdentifier(node.getIdentifier());
-        }
-
-        return null;
     }
 
     private Calendar parseDateFilter(String dateFilter, boolean endOfDay) {

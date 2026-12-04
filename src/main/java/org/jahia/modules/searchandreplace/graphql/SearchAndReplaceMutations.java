@@ -4,6 +4,7 @@ import graphql.annotations.annotationTypes.GraphQLDescription;
 import graphql.annotations.annotationTypes.GraphQLField;
 import graphql.annotations.annotationTypes.GraphQLName;
 import graphql.annotations.annotationTypes.GraphQLNonNull;
+import org.jahia.modules.searchandreplace.graphql.model.GqlPropertyRefInput;
 import org.jahia.modules.searchandreplace.graphql.model.GqlReplaceError;
 import org.jahia.modules.searchandreplace.graphql.model.GqlReplaceResult;
 import org.jahia.modules.searchandreplace.graphql.model.GqlSearchMode;
@@ -17,17 +18,19 @@ import javax.jcr.ItemNotFoundException;
 import javax.jcr.RepositoryException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Search and replace write operations, exposed under {@code Mutation.searchAndReplace} only.
  * <p>
  * Runs with the calling user's session in the {@code default} workspace and the target language
  * ({@link SiteAccess}): the caller needs the {@code searchAndReplace} permission on the site, and the
- * repository refuses any node the user may not change. For each selected node the replacement covers
- * the node and its content down to the next page, main resource or folder, and only its text fields
- * ({@link ReplaceEngine}). Each node is saved on its own: a node that fails (missing right, lock,
+ * repository refuses any node the user may not change. The caller names each property to change with
+ * its content item, as the search lists them; only those that are text fields change
+ * ({@link ReplaceEngine}). Each item is saved on its own: an item that fails (missing right, lock,
  * regular expression timeout) is reported and its partial changes discarded, and the others are kept.
- * At most {@value InputValidation#MAX_NODES_PER_REPLACE} nodes per call. Nothing is published.
+ * At most {@value InputValidation#MAX_NODES_PER_REPLACE} items per call. Nothing is published.
  */
 @GraphQLName("SearchAndReplaceMutations")
 @GraphQLDescription("Search and replace write operations")
@@ -36,28 +39,24 @@ public class SearchAndReplaceMutations {
     private static final Logger logger = LoggerFactory.getLogger(SearchAndReplaceMutations.class);
 
     @GraphQLField
-    @GraphQLDescription("Replace text in the text fields of the selected nodes and of their content (sub-pages excluded). "
-            + "propertiesToReplace limits the change to these property names; null means every text field. "
-            + "Each node is saved on its own; at most 200 nodes per call. "
+    @GraphQLDescription("Replace text in the given properties, each named with its content item as searchNodes lists them. "
+            + "Only text fields change; nothing else of the item, and nothing below it. "
+            + "Each item is saved on its own; at most 200 items and 2000 properties per call. "
             + "Requires the searchAndReplace permission on the site.")
     public GqlReplaceResult replaceInNodes(
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
-            @GraphQLName("nodeUuids") @GraphQLNonNull List<String> nodeUuids,
+            @GraphQLName("properties") @GraphQLNonNull List<GqlPropertyRefInput> properties,
             @GraphQLName("termToReplace") @GraphQLNonNull String termToReplace,
             @GraphQLName("replacementTerm") @GraphQLNonNull String replacementTerm,
             @GraphQLName("language") @GraphQLNonNull String language,
-            @GraphQLName("propertiesToReplace") List<String> propertiesToReplace,
             @GraphQLName("searchMode") GqlSearchMode searchMode
     ) throws RepositoryException {
         String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
         String normalizedLanguage = InputValidation.normalizeLanguage(language);
         String normalizedTerm = InputValidation.normalizeSearchTerm(termToReplace);
         ReplaceEngine.Request request = new ReplaceEngine.Request(normalizedTerm, replacementTerm,
-                InputValidation.toMode(searchMode, normalizedTerm), InputValidation.sanitizePropertyNames(propertiesToReplace));
-
-        if (nodeUuids != null && nodeUuids.size() > InputValidation.MAX_NODES_PER_REPLACE) {
-            throw InputValidation.invalid("At most " + InputValidation.MAX_NODES_PER_REPLACE + " nodes per call");
-        }
+                InputValidation.toMode(searchMode, normalizedTerm));
+        Map<String, Set<String>> propertiesByNode = InputValidation.groupProperties(properties);
 
         JCRSessionWrapper session = SiteAccess.openEditSession(normalizedLanguage);
         SiteAccess.requirePermission(session, validatedSiteKey);
@@ -68,16 +67,17 @@ public class SearchAndReplaceMutations {
         result.setTotalPropertiesUpdated(0);
         result.setErrors(new ArrayList<>());
 
-        if (nodeUuids == null || nodeUuids.isEmpty() || normalizedTerm.isEmpty()) {
+        if (propertiesByNode.isEmpty() || normalizedTerm.isEmpty()) {
             return result;
         }
 
-        for (String uuid : nodeUuids) {
+        for (Map.Entry<String, Set<String>> entry : propertiesByNode.entrySet()) {
+            String uuid = entry.getKey();
             String path = null;
             try {
                 JCRNodeWrapper node = getNodeInSite(session, uuid, validatedSiteKey);
                 path = node.getPath();
-                int propsUpdated = ReplaceEngine.apply(node, request, true).size();
+                int propsUpdated = ReplaceEngine.apply(node, entry.getValue(), request, true).size();
                 if (propsUpdated > 0) {
                     session.save();
                     result.getSuccessfulNodes().add(uuid);
