@@ -50,6 +50,10 @@
   but for a 32 px margin. The preview folds each item: its header names the item and counts the
   properties that change, such as "Globex page: 2 properties change". A click unfolds it, with each
   value before and after side by side.
+- The preview of the replace dialog shows one page of items at a time, 20 by default, with the Moonstone
+  pagination under the list. Each page asks the server for the preview of its items only, so a preview
+  of 200 items no longer loads them all at once. The replacement still applies to every selected item,
+  on every page, and the dialog says so when the selection takes more than one page.
 
 ### API
 

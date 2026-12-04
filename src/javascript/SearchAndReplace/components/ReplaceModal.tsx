@@ -12,11 +12,12 @@ import {
     Modal,
     ModalBody,
     ModalFooter,
-    ModalHeader
+    ModalHeader,
+    Pagination
 } from '@jahia/moonstone';
 import {PREVIEW_REPLACE_QUERY, REPLACE_IN_NODES_MUTATION} from '../SearchAndReplace.gql-queries.ts';
 import type {NodePreview, PreviewReplaceData, ReplaceInNodesData, ReplaceResult, ResultRow} from '../SearchAndReplace.types.ts';
-import {toPropertyRefs} from '../utils/rows.utils.ts';
+import {groupByItem, toPropertyRefs} from '../utils/rows.utils.ts';
 import styles from './ReplaceModal.module.scss';
 import DOMPurify from 'dompurify';
 import {PREVIEW_HTML_CONFIG, isHtmlContent, renderHighlightedText, sanitizeAndHighlightHtml} from '../utils/highlight.utils.tsx';
@@ -29,6 +30,10 @@ const DialogContentText = ({children}: {readonly children?: ReactNode}) => <div>
 const DialogActions = ({children}: {readonly children?: ReactNode}) => <ModalFooter>{children}</ModalFooter>;
 
 type Step = 'input' | 'preview' | 'progress' | 'complete';
+
+// Items of the preview per page: about as many folded items as the dialog shows without scrolling
+const DEFAULT_PREVIEW_ITEMS_PER_PAGE = 20;
+const PREVIEW_ITEMS_PER_PAGE_OPTIONS = [10, 20, 50];
 
 interface ReplaceModalProps {
     readonly isOpen: boolean;
@@ -52,6 +57,8 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
     const [replacementTerm, setReplacementTerm] = useState('');
     const [step, setStep] = useState<Step>('input');
     const [replaceResult, setReplaceResult] = useState<ReplaceResult | null>(null);
+    const [previewPage, setPreviewPage] = useState(1);
+    const [previewItemsPerPage, setPreviewItemsPerPage] = useState(DEFAULT_PREVIEW_ITEMS_PER_PAGE);
 
     // The server computes the preview with the same rules as the replacement
     const [loadPreview, {data: previewResult, loading: previewLoading, error: previewError}] = useLazyQuery<PreviewReplaceData>(PREVIEW_REPLACE_QUERY, {
@@ -77,8 +84,12 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
     });
 
     const properties = useMemo(() => toPropertyRefs(selectedRows), [selectedRows]);
+    const items = useMemo(() => groupByItem(properties), [properties]);
+    const isOnePage = items.length <= previewItemsPerPage;
     const previews = previewResult?.searchAndReplace?.previewReplace || [];
     const hasChanges = previews.some(preview => (preview.propertyPreviews || []).length > 0);
+    // A page with no change says nothing of the other pages: the replacement stays possible
+    const canReplace = !previewLoading && !previewError && (hasChanges || !isOnePage);
 
     const variables = useMemo(() => ({
         siteKey,
@@ -94,10 +105,17 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
         replaceInNodes({variables});
     }, [variables, replaceInNodes]);
 
+    // The server computes the preview of the items of one page only; the replacement takes them all
+    const loadPreviewPage = useCallback((page: number, itemsPerPage: number) => {
+        setPreviewPage(page);
+        setPreviewItemsPerPage(itemsPerPage);
+        loadPreview({variables: {...variables, properties: items.slice((page - 1) * itemsPerPage, page * itemsPerPage).flat()}});
+    }, [loadPreview, variables, items]);
+
     const handlePreview = useCallback(() => {
-        loadPreview({variables});
+        loadPreviewPage(1, previewItemsPerPage);
         setStep('preview');
-    }, [loadPreview, variables]);
+    }, [loadPreviewPage, previewItemsPerPage]);
 
     const nodeLabel = useCallback((preview: NodePreview) => {
         const row = selectedRows.find(item => item.uuid === preview.nodeUuid);
@@ -206,6 +224,11 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                                 <Typography variant="body">
                                     {t('label.previewDescription')}
                                 </Typography>
+                                {!isOnePage && (
+                                    <Typography variant="body">
+                                        {t('label.previewEveryPage', {count: items.length})}
+                                    </Typography>
+                                )}
                             </DialogContentText>
 
                             <div className={styles.modalPreviewSection}>
@@ -214,7 +237,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                                     <Typography variant="body" color="danger">{previewError.message}</Typography>
                                 )}
                                 {!previewLoading && !previewError && !hasChanges && (
-                                    <Typography variant="body">{t('label.previewNothing')}</Typography>
+                                    <Typography variant="body">{t(isOnePage ? 'label.previewNothing' : 'label.previewNothingOnPage')}</Typography>
                                 )}
                                 {!previewLoading && previews
                                     .filter(preview => preview.error || (preview.propertyPreviews || []).length > 0)
@@ -252,6 +275,17 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                                     ))}
                             </div>
                         </DialogContent>
+                        {/* Under the list and outside its scroll, so a page change needs no scroll */}
+                        <Pagination
+                            className={styles.modalPagination}
+                            currentPage={previewPage}
+                            itemsPerPage={previewItemsPerPage}
+                            itemsPerPageOptions={PREVIEW_ITEMS_PER_PAGE_OPTIONS}
+                            totalOfItems={items.length}
+                            i18n={{itemsPerPage: t('label.previewItemsPerPage'), of: t('label.of')}}
+                            onPageChange={page => loadPreviewPage(page, previewItemsPerPage)}
+                            onItemsPerPageChange={size => loadPreviewPage(1, size)}
+                        />
                         <DialogActions>
                             <Button
                                 label={t('label.back')}
@@ -261,7 +295,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                             <Button
                                 label={t('label.executeReplace')}
                                 color="accent"
-                                isDisabled={previewLoading || !hasChanges}
+                                isDisabled={!canReplace}
                                 onClick={handleExecuteReplace}
                             />
                         </DialogActions>

@@ -107,6 +107,12 @@ $modal-margin: 32px;
     }
 }
 
+// The pagination of the preview, between the list and the buttons
+.modalPagination {
+    flex: none;
+    padding: 0 var(--moon-spacing-medium, 16px);
+}
+
 .modalProgressSection {
     display: grid;
     gap: $spacing-unit * 2;

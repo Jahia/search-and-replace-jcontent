@@ -11,6 +11,17 @@ import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, r
 const HOSTILE_HTML = '<p style="position:fixed;inset:0">Quokka <img src="x" onerror="window.snrXss=1">'
     + '<svg><a xlink:href="javascript:window.snrXss=2"><text>link</text></a></svg> facts</p>';
 
+// More items than one page of the preview, which shows 20
+const PAGER_ITEMS = Array.from({length: 25}, (_, index) => String(index + 1).padStart(2, '0'));
+
+type GraphqlOperation = {operationName?: string; variables?: {properties?: Array<{nodeUuid: string}>}};
+
+/** The items whose preview a GraphQL request asks for */
+const previewedItems = (body: GraphqlOperation | GraphqlOperation[]): string[] => {
+    const operation = ([] as GraphqlOperation[]).concat(body).find(op => op?.operationName === 'PreviewReplaceQuery');
+    return [...new Set((operation?.variables?.properties || []).map(property => property.nodeUuid))];
+};
+
 describe('Search and replace - jContent app', () => {
     const siteKey = 'snr-ui';
     const pagePath = `/sites/${siteKey}/home/snr-page`;
@@ -44,6 +55,13 @@ describe('Search and replace - jContent app', () => {
                 {name: 'case-lower', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a quasar far away'}]},
                 {name: 'long-name', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: `The bilby ${'digs long burrows in the red sand of the desert, '.repeat(8)}`}]}
             ]
+        });
+        addNodeTree(`/sites/${siteKey}/contents`, {
+            name: 'pager', type: 'jnt:contentFolder',
+            children: PAGER_ITEMS.map(number => ({
+                name: `kiwi-${number}`, primaryNodeType: 'jnt:text',
+                properties: [{name: 'text', language: 'en', value: `Kiwi bird ${number}`}]
+            }))
         });
         createTestUser(admin, `/sites/${siteKey}`, ['site-administrator']);
     });
@@ -203,6 +221,38 @@ describe('Search and replace - jContent app', () => {
             expect(label.getBoundingClientRect().top, 'label beside the chevron').to.be.lessThan(chevron.getBoundingClientRect().bottom);
             expect(label.scrollWidth, 'label cut').to.be.greaterThan(label.clientWidth);
             expect(header.getBoundingClientRect().right, 'inside the dialog').to.be.at.most(1440 - 32);
+        });
+    });
+
+    it('previews one page of items at a time, and replaces the items of every page', () => {
+        cy.intercept('POST', '**/modules/graphql', req => {
+            if (previewedItems(req.body).length > 0) {
+                req.alias = 'preview';
+            }
+        });
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('kiwi{enter}');
+        cy.get('table tbody tr').should('have.length', PAGER_ITEMS.length);
+        // The header checkbox selects the rows of the page of the table: all of them
+        cy.get('table thead input[type=checkbox]').click();
+        cy.contains('button', `Replace in ${PAGER_ITEMS.length} properties`).click();
+        cy.get('input[placeholder="Enter replacement text..."]').type('Takahe');
+        cy.contains('button', 'Preview').click();
+        // The server computes the 20 items of the first page only
+        cy.wait('@preview').its('request.body').then(body => expect(previewedItems(body)).to.have.length(20));
+        cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 20);
+        cy.get('[role=dialog]').contains(`The replacement applies to the ${PAGER_ITEMS.length} selected items, on every page.`).should('be.visible');
+        cy.get('[role=dialog]').contains(`1-20 of ${PAGER_ITEMS.length}`).should('be.visible');
+        cy.get('[role=dialog] [data-testid="pagination-button-next-page"]').click();
+        cy.wait('@preview').its('request.body').then(body => expect(previewedItems(body)).to.have.length(5));
+        cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 5);
+        cy.get('[role=dialog]').contains(`21-25 of ${PAGER_ITEMS.length}`).should('be.visible');
+        cy.contains('button', 'Execute Replace').click();
+        cy.contains('Replace completed successfully!').should('be.visible');
+        // Every selected item changed, those of the first page as those of the second
+        PAGER_ITEMS.forEach(number => {
+            readProperty(`/sites/${siteKey}/contents/pager/kiwi-${number}`, 'text', 'en').its('value').should('eq', `Takahe bird ${number}`);
         });
     });
 

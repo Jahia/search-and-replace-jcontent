@@ -18,7 +18,7 @@
   Header + cards), `FilterBar` (the filters, on the CollectionBar of `vendor/moonstone/`), `ResultsTable`
   (Moonstone DataTable and Pagination, one row per matching property from `utils/rows.utils.ts`, sorted
   and paged on the client), `ReplaceModal` (Moonstone Modal, server preview of the selected
-  properties, one folded Moonstone `Collapsible` per item), `ResultSidePanel` (jContent's `ContentSidePanel`, opened by a path in
+  properties, one folded Moonstone `Collapsible` per item, one page of items at a time), `ResultSidePanel` (jContent's `ContentSidePanel`, opened by a path in
   `state.jcontent.sidePanelSelection`).
 - `rowActions/RowActions.register.tsx`: the menu of a result row, registered in the `@jahia/ui-extender`
   registry from jContent's `menuAction`, with jContent's `edit` and `editPage` and two actions of the
@@ -66,6 +66,10 @@
   exactly Edit, Open parent in jContent and Open in side panel, not jContent's whole content menu.
   Edit opens in the language of the search, where the match is. The parent opens in a new tab, so the
   search stays. The side panel is jContent's own, from `@jahia/jcontent` (3.8.0 and later).
+- 2026-12-04: the preview pages by item on the client (Jahia/search-and-replace-jcontent#20). The dialog
+  sends `previewReplace` the pairs of the items of the page shown, so the server computes that page only
+  and the API keeps no `limit` or `offset`. The replacement sends every pair. With more than one page,
+  a page with no change leaves the replacement possible: it says nothing of the other pages.
 - 2026-10-25: the repository moved to the Jahia org as `Jahia/search-and-replace-jcontent`.
   `Jahia/search-and-replace` (private, 2014-2022) holds the legacy module
   `org.jahia.modules:search-and-replace`: same module id, so the two cannot run on one Jahia.
