@@ -41,7 +41,10 @@
 - A Match case box sits under the search field, before the option to find parts of words, off by
   default. Checked, the search finds the term in its case only, a chip says so, and the preview and the
   replacement keep that case: "Acme" changes "Acme Corp" and leaves "ACME CORP" as it is. The search
-  row keeps the field, the language list and the Search button, so the field keeps its width.
+  row keeps the field and the language list, so the field keeps its width.
+- The Search button sits alone on the last line of the search card, at its right edge, below the filter
+  bar and the summary of the search; it was beside the search field. Enter in the field still searches,
+  and the button stays greyed out while the field is empty.
 - Each row ends with three dots, as in browse-content-types. Their menu holds Edit, which opens the
   item in Content Editor in the language of the search; Open parent in jContent, which opens its parent
   page or content folder in a new tab; and Open in side panel, which shows the item in jContent's side

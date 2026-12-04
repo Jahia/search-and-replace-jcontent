@@ -51,7 +51,7 @@
     align-items: center;
 }
 
-// A small basis keeps the button on the line of the field in a narrow card; the field grows to fill it
+// The field grows to fill its row, beside the language list
 .searchInput {
     flex: 1 1 160px;
     min-width: 0;
@@ -93,6 +93,12 @@
     flex-wrap: wrap;
     gap: $spacing-unit;
     align-items: center;
+}
+
+// The Search button alone on the last line of the card, at its right edge
+.searchActions {
+    display: flex;
+    justify-content: flex-end;
 }
 
 // Results card

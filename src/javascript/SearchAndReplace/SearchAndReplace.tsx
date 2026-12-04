@@ -266,13 +266,6 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                                 }
                             }}
                         />
-                        <Button
-                            label={t('label.searchButton')}
-                            color="accent"
-                            size="big"
-                            isDisabled={!searchTerm.trim()}
-                            onClick={handleSearch}
-                        />
                     </div>
                     <div className={styles.searchOptions}>
                         <CheckboxItem
@@ -314,6 +307,17 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                             {matchCase && <Chip label={t('label.matchCase')}/>}
                         </div>
                     )}
+                    {/* Last in the card, where the editor ends reading it; Enter in the field also searches */}
+                    <div className={styles.searchActions}>
+                        <Button
+                            label={t('label.searchButton')}
+                            color="accent"
+                            size="big"
+                            isDisabled={!searchTerm.trim()}
+                            data-snr-role="search"
+                            onClick={handleSearch}
+                        />
+                    </div>
                 </section>
 
                 {currentSearchTerm && (
