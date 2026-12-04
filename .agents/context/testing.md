@@ -16,7 +16,9 @@ Enable the module on a site (Site Settings or `j:installedModules`) to see the j
 `.github/workflows/build.yml`: on every pull request (any base branch) and push to `main`, `jdx/mise-action`
 installs `mise.toml`, the job fails unless Maven is 3.8, runs `mvn -B clean install` (lint, type check,
 Vite, unit tests, bundle) and checks that the jar carries `remoteEntry.js`. Cypress is not run in CI: it needs a
-running Jahia and a licence. A second job, beside the build, runs `yarn typecheck` in `tests/`.
+running Jahia and a licence. A second job, beside the build, runs `yarn typecheck` in `tests/`. The first
+run of a pull request has no Maven or Yarn cache and takes 15 to 20 minutes, a later run about one: the
+build job has 30.
 
 ## Cypress (`tests/`)
 
