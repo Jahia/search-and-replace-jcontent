@@ -9,26 +9,42 @@
 - `graphql/SiteAccess`: the caller's session (`default` workspace, the selected language) and the
   `searchAndReplace` permission check on the site node. Refusals are `BaseGqlClientException` with
   no error type (no graphql-java import; a message GraphQL does not hide).
-- `graphql/InputValidation`: allow-lists for every argument, limits (200 rows by default, 1000 max,
-  200 nodes per replacement).
-- `service/ReplaceScope`, `TextFields`, `TextReplacer`, `ReplaceEngine`: the rules below, shared by
-  search (the `replaceable` flag), preview and replace.
+- `graphql/InputValidation`: allow-lists for every argument, limits (200 items by default, 1000 max,
+  200 items and 2000 properties per replacement).
+- `service/TextFields`, `TextReplacer`, `ReplaceEngine`: the rules below, shared by search (the
+  `replaceable` flag), preview and replace.
 - `src/main/import/permissions.xml`: `searchAndReplace` under `site-admin`.
 - UI: `AdminPanel` (permission and module gate, `key={siteKey}`), `SearchAndReplace` (LayoutContent +
-  Header + cards), `ResultsTable` (Moonstone DataTable), `ReplaceModal` (Moonstone Modal, server preview).
+  Header + cards), `FilterBar` (the filters, on the CollectionBar of `vendor/moonstone/`), `ResultsTable`
+  (Moonstone DataTable and Pagination, one row per matching property from `utils/rows.utils.ts`, sorted
+  and paged on the client), `ReplaceModal` (Moonstone Modal: the terms card above the
+  preview card, server preview of the selected properties, one folded `PreviewItem` per item, one page
+  of items at a time), `PreviewItem` (the
+  header of an item: name, type badge, summary and path; its own header because Moonstone's
+  `Collapsible` takes a string label only), `ResultSidePanel` (jContent's `ContentSidePanel`, opened by a path in
+  `state.jcontent.sidePanelSelection`).
+- `rowActions/RowActions.register.tsx`: the menu of a result row, registered in the `@jahia/ui-extender`
+  registry from jContent's `menuAction`, with jContent's `edit` and `editPage` and two actions of the
+  module. A copy of a jContent action drops its `targets`: composing arrays concatenates them, and the
+  copy would show in jContent's own menus.
+- `src/javascript/vendor/moonstone/`: a copy of the Moonstone `CollectionBar`, taken from
+  browse-content-types. Its README names the source. Delete it once a Moonstone release has
+  `CollectionBar`.
 
 ## Rules of a replacement
 
 - **Who:** the caller's own session; the `searchAndReplace` permission on the site. Never a system
   session: the repository enforces ACLs, per-language write rights and locks on every node.
-- **Scope:** the selected node and its content down to the next page, main resource or folder. A folder
-  or the site covers only its own properties. Search rows list the same scope.
+- **What:** the properties the editor selected, each named with the item that holds it
+  (`nodeUuid`, `name`). Nothing else of the item, and nothing below it. A search row is one such pair;
+  the search lists the properties of each item, never those of its children, and never a hidden one.
+  A translation node is not an item: the language of the request decides which translation changes.
 - **Text fields only:** non-protected `string` properties edited as small text, text area or rich text,
   with no value constraint, outside `jcr:`/`j:`/`wem:`/`rep:`/`mix:`/`nt:` (except `jcr:title` and
   `jcr:description`).
 - **Rich text:** only the text between tags; the replacement is escaped as text.
 - **Language:** i18n fields in the selected language only.
-- **Per node:** one save per node; a failure discards that node's changes and keeps the others.
+- **Per item:** one save per item; a failure discards that item's changes and keeps the others.
 - **Regular expressions:** at most 2 s per value.
 - Nothing is published: the editor publishes as usual.
 
@@ -39,6 +55,68 @@
 - Search stays accent- and markup-insensitive while replace is not: such matches are shown read-only
   rather than replaced with a guess.
 - The full scan of a site runs only on request (`deepSearch`).
+- 2026-12-03: Match case (Jahia/search-and-replace-jcontent#16) is a `matchCase` flag of `searchNodes`,
+  not a `searchMode`: the search still folds accents and markup and has no regular expression. The UI
+  maps it to `EXACT_MATCH` for the preview and the replacement, so a row shown is a row replaced.
+- 2026-12-03: the server applies every filter (Jahia/search-and-replace-jcontent#13); the UI no longer
+  filters the rows it holds. The path filter bounds the query itself, so a narrow path also narrows the
+  200 rows.
+- 2026-12-04: the filters apply at the next search (Jahia/search-and-replace-jcontent#59). The bar edits
+  `filters`, and Search copies them to `appliedFilters`, the variables of the search query: a change of
+  filter keeps the results and the selection. Language, match case and deep search still run the search
+  again at once.
+- 2026-12-04: one click on Search runs the search while a selector is open
+  (Jahia/search-and-replace-jcontent#62). An open selector of the CollectionBar lays an overlay over
+  the page, which takes the first click outside it, as Moonstone's menus do. `FilterBar` exports
+  `useClickThroughSelectorOverlay`: a press and a release of the overlay over the Search button also
+  click the button. The fix stays in the module, so the vendored copy keeps the code of Moonstone. The
+  line "Click Search to apply the filters" shows only while Search can run.
+- 2026-12-03: one row per matching property (Jahia/search-and-replace-jcontent#15). The preview and
+  the replacement take pairs of item and property, and the walk down to the next page, main resource
+  or folder is gone: a match in a page's area is a row of its area content. The search limit still
+  counts items, so a search can show more rows than items. Hidden properties (`j:fullpath`,
+  `j:nodename`) are left out of the search, since every item would add a row for them.
+- 2026-12-04: the search lists every place the term appears, also those a replacement does not change
+  (Jahia/search-and-replace-jcontent#41). The system name of an item is a row of its own, named
+  `j:nodename` and read from the item's name, so a parent's name, which only `j:fullpath` holds, adds no
+  row to its children. A reference or weak reference to an item of a site whose system name or title holds
+  the term is a row, with that item's title and path. The index holds no text of the referenced item, so
+  after the hits the search asks each hit whose name or title holds the term for its references, and adds
+  the referring items of the scope. With a path filter, these targets come from a second query over the
+  whole site: the filter bounds the rows, not what they point to. A link in a rich text
+  (`jnt:referenceInField`) belongs to its item and gives no row.
+- 2026-12-04: the actions of a row sit in a three-dots menu (Jahia/search-and-replace-jcontent#14):
+  exactly Edit, Open parent in jContent and Open in side panel, not jContent's whole content menu.
+  Edit opens in the language of the search, where the match is. The parent opens in a new tab, so the
+  search stays. The side panel is jContent's own, from `@jahia/jcontent` (3.8.0 and later).
+- 2026-12-04: an eye on the row opens the side panel in one click (Jahia/search-and-replace-jcontent#55),
+  as jContent's lists show `visibleContentItemActions`: a ghost big icon button with a tooltip. It is
+  transparent, not hidden with `visibility` as in jContent: a hidden eye stops being focusable as Tab
+  leaves the checkbox, and the focus falls to the page. It also shows on `:focus-visible` within the row
+  and on the previewed row: the row whose eye or menu opened the panel, not every row of its item. It is a plain Moonstone `Button` in a `Tooltip`, not a `DisplayAction`:
+  jContent exports no renderer with a tooltip. The menu entry stays, for touch screens. Rows keep
+  `flex-wrap: nowrap`, as jContent's do: Moonstone wraps them, and the table narrowed by the side panel
+  put the actions under the row.
+- 2026-12-04: the side panel splits the results only, below the search card, which keeps the whole
+  width. `ContentSidePanel` sets its width as a flex item of a row, so it sits in a row with the results
+  card; its wrapper is `display: contents`. The page still scrolls as one: the panel is sticky, and takes
+  `100cqh` of the scroll area of `LayoutContent`, a size container. The results card is a stacking context, so the sticky
+  header of the DataTable stays under the panel. In a window too narrow for 600 px, the panel gives way,
+  so its close button stays in view. Full screen hides both cards, kept mounted so the table keeps its
+  sort and page, and the panel fills the area under the header.
+- 2026-12-04: one replace dialog, the terms above the preview (Jahia/search-and-replace-jcontent#53).
+  Replace sends the replacement term of the preview shown, and stays disabled while the field holds
+  another term, so the editor cannot replace a term they did not preview. A page of the preview keeps
+  that term too.
+- 2026-12-04: the preview pages by item on the client (Jahia/search-and-replace-jcontent#20). The dialog
+  sends `previewReplace` the pairs of the items of the page shown, so the server computes that page only
+  and the API keeps no `limit` or `offset`. The replacement sends every pair. With more than one page,
+  a page with no change leaves the replacement possible: it says nothing of the other pages.
+- 2026-12-04: the server counts the occurrences (Jahia/search-and-replace-jcontent#63). `TextReplacer`
+  counts the matches it replaces, so a count follows the rules of the replacement: case, the text of
+  rich text only. A count in the browser would have to repeat those rules. The summary of the whole
+  selection is its own field, `previewReplaceSummary`, which the dialog calls once per preview: the
+  pages of the preview keep asking `previewReplace` for their own items only.
 - 2026-10-25: the repository moved to the Jahia org as `Jahia/search-and-replace-jcontent`.
   `Jahia/search-and-replace` (private, 2014-2022) holds the legacy module
   `org.jahia.modules:search-and-replace`: same module id, so the two cannot run on one Jahia.
