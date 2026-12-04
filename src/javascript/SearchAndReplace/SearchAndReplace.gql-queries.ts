@@ -164,7 +164,37 @@ export const PREVIEW_REPLACE_QUERY = gql`
                     currentValue
                     newValue
                     label
+                    occurrences
                 }
+            }
+        }
+    }
+`;
+
+/**
+ * Query to sum up what replaceInNodes would change in all the selected properties, on every page of the preview
+ */
+export const PREVIEW_REPLACE_SUMMARY_QUERY = gql`
+    query PreviewReplaceSummaryQuery(
+        $siteKey: String!
+        $properties: [InputSearchAndReplacePropertyRef!]!
+        $termToReplace: String!
+        $replacementTerm: String!
+        $language: String!
+        $searchMode: SearchAndReplaceSearchMode
+    ) {
+        searchAndReplace {
+            previewReplaceSummary(
+                siteKey: $siteKey
+                properties: $properties
+                termToReplace: $termToReplace
+                replacementTerm: $replacementTerm
+                language: $language
+                searchMode: $searchMode
+            ) {
+                occurrences
+                properties
+                items
             }
         }
     }

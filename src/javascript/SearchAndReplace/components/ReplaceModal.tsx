@@ -16,8 +16,16 @@ import {
     Pagination,
     Typography
 } from '@jahia/moonstone';
-import {PREVIEW_REPLACE_QUERY, REPLACE_IN_NODES_MUTATION} from '../SearchAndReplace.gql-queries.ts';
-import type {NodePreview, PreviewReplaceData, PropertyPreview, ReplaceInNodesData, ReplaceResult, ResultRow} from '../SearchAndReplace.types.ts';
+import {PREVIEW_REPLACE_QUERY, PREVIEW_REPLACE_SUMMARY_QUERY, REPLACE_IN_NODES_MUTATION} from '../SearchAndReplace.gql-queries.ts';
+import type {
+    NodePreview,
+    PreviewReplaceData,
+    PreviewReplaceSummaryData,
+    PropertyPreview,
+    ReplaceInNodesData,
+    ReplaceResult,
+    ResultRow
+} from '../SearchAndReplace.types.ts';
 import {groupByItem, toPropertyRefs} from '../utils/rows.utils.ts';
 import {PreviewItem} from './PreviewItem.tsx';
 import styles from './ReplaceModal.module.scss';
@@ -63,6 +71,10 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
 
     // The server computes the preview with the same rules as the replacement
     const [loadPreview, {data: previewResult, loading: previewLoading, error: previewError}] = useLazyQuery<PreviewReplaceData>(PREVIEW_REPLACE_QUERY, {
+        fetchPolicy: 'network-only'
+    });
+    // The counts of the whole selection, every page of the preview included
+    const [loadSummary, {data: summaryResult, loading: summaryLoading, error: summaryError}] = useLazyQuery<PreviewReplaceSummaryData>(PREVIEW_REPLACE_SUMMARY_QUERY, {
         fetchPolicy: 'network-only'
     });
 
@@ -126,8 +138,9 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
     const handlePreview = useCallback(() => {
         if (canPreview) {
             loadPreviewPage(replacementTerm, 1, previewItemsPerPage);
+            loadSummary({variables: {...baseVariables, replacementTerm}});
         }
-    }, [canPreview, loadPreviewPage, replacementTerm, previewItemsPerPage]);
+    }, [canPreview, loadPreviewPage, loadSummary, baseVariables, replacementTerm, previewItemsPerPage]);
 
     // Enter in the replacement field previews, as the Preview button does
     const handleReplacementKeyDown = useCallback((event: KeyboardEvent<HTMLInputElement>) => {
@@ -140,16 +153,26 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
     // The selected row of a previewed item: its name, type and path
     const rowOf = useCallback((preview: NodePreview) => selectedRows.find(item => item.uuid === preview.nodeUuid), [selectedRows]);
 
-    // What changes in a folded result: how many of its properties, or that it has no preview
+    // One key per form, as the other counts of the screen: the i18next of jContent takes no plural suffix
+    const countOf = useCallback((count: number, oneKey: string, manyKey: string) => t(count === 1 ? oneKey : manyKey, {count}), [t]);
+    const occurrencesOf = useCallback((count: number) => countOf(count, 'label.countOneOccurrence', 'label.countOccurrences'), [countOf]);
+    const propertiesOf = useCallback((count: number) => countOf(count, 'label.countOneProperty', 'label.countProperties'), [countOf]);
+
+    // What changes in a folded result: the occurrences replaced and the properties that hold them, or that it has no preview
     const itemSummary = useCallback((preview: NodePreview) => {
         if (preview.error) {
             return t('label.previewItemError');
         }
 
-        // One key per form, as the other counts of the screen: the i18next of jContent takes no plural suffix
-        const count = (preview.propertyPreviews || []).length;
-        return t(count === 1 ? 'label.previewItemOneProperty' : 'label.previewItemProperties', {count});
-    }, [t]);
+        const propertyPreviews = preview.propertyPreviews || [];
+        return t('label.previewItemCounts', {
+            occurrences: occurrencesOf(propertyPreviews.reduce((sum, prop) => sum + prop.occurrences, 0)),
+            properties: propertiesOf(propertyPreviews.length)
+        });
+    }, [t, occurrencesOf, propertiesOf]);
+
+    const summary = summaryResult?.searchAndReplace?.previewReplaceSummary;
+    const isSummaryShown = isPreviewShown && !summaryLoading && !summaryError && Boolean(summary?.occurrences);
 
     const renderPreviewValue = useCallback((value: string | null | undefined, highlightTerm: string, valueClassName: string) => {
         if (isHtmlContent(value)) {
@@ -256,7 +279,6 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                         <Button
                             label={t('label.preview')}
                             size="big"
-                            variant="outlined"
                             color="accent"
                             isDisabled={!canPreview}
                             data-snr-role="preview"
@@ -269,6 +291,16 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                     <Typography component="h3" variant="heading" id="snr-replace-preview-heading">
                         {t('label.previewTitle')}
                     </Typography>
+                    {/* What the replacement changes on every page, above the page shown */}
+                    {isSummaryShown && summary && (
+                        <Typography variant="body" weight="bold" className={isPreviewOutdated ? styles.modalPreviewOutdated : undefined} data-snr-role="preview-summary">
+                            {t('label.previewSummary', {
+                                occurrences: occurrencesOf(summary.occurrences),
+                                properties: propertiesOf(summary.properties),
+                                items: countOf(summary.items, 'label.countOneItem', 'label.countItems')
+                            })}
+                        </Typography>
+                    )}
                     {!isPreviewShown && (
                         <EmptyData className={styles.previewEmpty} message={t('label.previewHint')}/>
                     )}
