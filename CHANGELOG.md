@@ -69,6 +69,13 @@
   name, such as "Title (jcr:title)"; a property with no label shows its technical name once. The
   "Before" and "After" badges are gone: the current value stays on the left and the new value on the
   right.
+- The replace dialog is one dialog, the size of the screen but for a 32 px margin, instead of a small
+  dialog for the replacement term and a large one for the preview. A first card holds the search term,
+  the replacement field and the Preview button; Enter in the field also previews. The preview shows in a
+  second card below, so an editor can try another term without losing sight of it. The Back button is
+  gone. Replace, renamed from "Execute Replace", is a big accent button in the footer, beside Cancel; it
+  stays greyed out until the preview shown matches the replacement term in the field, and a changed term
+  marks the preview out of date.
 
 ### API
 

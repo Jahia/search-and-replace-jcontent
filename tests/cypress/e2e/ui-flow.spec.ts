@@ -14,13 +14,15 @@ const HOSTILE_HTML = '<p style="position:fixed;inset:0">Quokka <img src="x" oner
 // More items than one page of the preview, which shows 20. Their names do not hold the term, or each would add a System name row.
 const PAGER_ITEMS = Array.from({length: 25}, (_, index) => String(index + 1).padStart(2, '0'));
 
-type GraphqlOperation = {operationName?: string; variables?: {properties?: Array<{nodeUuid: string}>}};
+type GraphqlOperation = {operationName?: string; variables?: {properties?: Array<{nodeUuid: string}>; replacementTerm?: string}};
+
+/** The operation of a GraphQL request that has this name */
+const operationOf = (body: GraphqlOperation | GraphqlOperation[], name: string): GraphqlOperation | undefined =>
+    ([] as GraphqlOperation[]).concat(body).find(op => op?.operationName === name);
 
 /** The items whose preview a GraphQL request asks for */
-const previewedItems = (body: GraphqlOperation | GraphqlOperation[]): string[] => {
-    const operation = ([] as GraphqlOperation[]).concat(body).find(op => op?.operationName === 'PreviewReplaceQuery');
-    return [...new Set((operation?.variables?.properties || []).map(property => property.nodeUuid))];
-};
+const previewedItems = (body: GraphqlOperation | GraphqlOperation[]): string[] =>
+    [...new Set((operationOf(body, 'PreviewReplaceQuery')?.variables?.properties || []).map(property => property.nodeUuid))];
 
 describe('Search and replace - jContent app', () => {
     const siteKey = 'snr-ui';
@@ -57,6 +59,7 @@ describe('Search and replace - jContent app', () => {
                 {name: 'sort-aardvark', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Aardvark wombat'}]},
                 {name: 'case-title', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Quasar lights'}]},
                 {name: 'case-lower', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a quasar far away'}]},
+                {name: 'howl', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Dingo howls at night'}]},
                 {name: 'long-name', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: `The bilby ${'digs long burrows in the red sand of the desert, '.repeat(8)}`}]}
             ]
         });
@@ -140,7 +143,7 @@ describe('Search and replace - jContent app', () => {
         cy.get('@item').find('[data-snr-role="preview-property"]').children().first().should('have.text', 'Description (jcr:description)');
         cy.contains('[role=dialog]', 'Initech page').should('not.exist');
         cy.contains('[role=dialog]', 'Child about').should('not.exist');
-        cy.contains('button', 'Execute Replace').click();
+        cy.get('[data-snr-role="run-replace"]').click();
         cy.contains('Replace completed successfully!').should('be.visible');
         readProperty(pagePath, 'jcr:description', 'en').its('value').should('eq', 'All about Initech');
         readProperty(pagePath, 'jcr:title', 'en').its('value').should('eq', 'Globex page');
@@ -201,13 +204,13 @@ describe('Search and replace - jContent app', () => {
         cy.contains('button', 'Preview').click();
         cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Quasar lights').click();
         cy.get('[role=dialog]').contains('Pulsar lights').should('be.visible');
-        cy.contains('button', 'Execute Replace').click();
+        cy.get('[data-snr-role="run-replace"]').click();
         cy.contains('Replace completed successfully!').should('be.visible');
         readProperty(`/sites/${siteKey}/contents/snr/case-title`, 'text', 'en').its('value').should('eq', 'Pulsar lights');
         readProperty(`/sites/${siteKey}/contents/snr/case-lower`, 'text', 'en').its('value').should('eq', 'a quasar far away');
     });
 
-    it('opens a larger dialog, a preview close to the size of the screen, and folds each result until a click', () => {
+    it('opens one dialog close to the size of the screen, and folds each result of the preview until a click', () => {
         cy.viewport(1440, 900);
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
@@ -216,16 +219,16 @@ describe('Search and replace - jContent app', () => {
         cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').click();
         cy.contains('tr', 'Zebra wombat').find('input[type=checkbox]').click();
         cy.contains('button', 'Replace in 2 properties').click();
-        // Wider than the 600 px of a large Moonstone modal
-        cy.get('[role=dialog]').invoke('outerWidth').should('be.closeTo', 800, 1);
-        cy.get('input[placeholder="Enter replacement text..."]').type('numbat');
-        cy.contains('button', 'Preview').click();
-        // 32 px from each edge of the screen
+        // 32 px from each edge of the screen, from the start, and above jContent's primary nav (56 px wide)
         cy.get('[role=dialog]').should($dialog => {
             const dialog = $dialog[0].getBoundingClientRect();
+            const atLeftEdge = $dialog[0].ownerDocument.elementFromPoint(dialog.left + 8, dialog.top + 40);
             expect(dialog.width, 'width').to.be.closeTo(1440 - 64, 1);
             expect(dialog.height, 'height').to.be.closeTo(900 - 64, 1);
+            expect($dialog[0].contains(atLeftEdge), 'the left edge of the dialog is in view').to.equal(true);
         });
+        cy.get('input[placeholder="Enter replacement text..."]').type('numbat');
+        cy.contains('button', 'Preview').click();
         cy.get('[role=dialog] [data-snr-role="preview-item"] button[aria-expanded]').should('have.length', 2).then($headers => {
             expect([...$headers].map(header => header.textContent)).to.have.members([
                 'Aardvark wombat Simple text 1 property changes',
@@ -258,10 +261,65 @@ describe('Search and replace - jContent app', () => {
         // A second click folds it again
         cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Aardvark wombat').click();
         cy.get('[role=dialog]').contains('Aardvark numbat').should('not.be.visible');
-        cy.contains('button', 'Back').click();
         cy.contains('button', 'Cancel').click();
         cy.get('[role=dialog]').should('not.exist');
         readProperty(`/sites/${siteKey}/contents/snr/sort-aardvark`, 'text', 'en').its('value').should('eq', 'Aardvark wombat');
+    });
+
+    it('holds the terms above the preview, previews on Enter, and replaces only the term of the preview shown', () => {
+        cy.viewport(1440, 900);
+        cy.intercept('POST', '**/modules/graphql', req => {
+            if (operationOf(req.body, 'ReplaceInNodesMutation')) {
+                req.alias = 'replace';
+            }
+        });
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('dingo{enter}');
+        cy.get('table tbody tr').should('have.length', 1).find('input[type=checkbox]').click();
+        cy.contains('button', 'Replace in 1 property').click();
+        // One dialog: a card with the terms and the Preview button, and the preview card below it
+        cy.get('[role=dialog] [data-snr-role="replace-terms"]').as('terms').find('h3').should('have.text', 'Replace in 1 property');
+        cy.get('@terms').find('#snr-search-term').should('have.value', 'dingo').and('have.attr', 'readonly');
+        cy.get('[role=dialog]').should($dialog => {
+            const terms = $dialog.find('[data-snr-role="replace-terms"]')[0].getBoundingClientRect();
+            const preview = $dialog.find('[data-snr-role="replace-preview"]')[0].getBoundingClientRect();
+            const field = $dialog.find('#snr-replacement-term')[0].getBoundingClientRect();
+            const button = $dialog.find('[data-snr-role="preview"]')[0].getBoundingClientRect();
+            expect(terms.bottom, 'terms above the preview').to.be.at.most(preview.top);
+            expect(button.left, 'Preview right of the field').to.be.at.least(field.right);
+            expect(button.top, 'Preview on the line of the field').to.be.lessThan(field.bottom);
+        });
+        // Before the first preview, the preview card says what Preview does, and Replace waits
+        cy.get('[data-snr-role="replace-preview"]').should('contain.text', 'Click Preview, or press Enter in the replacement field');
+        cy.get('[data-snr-role="preview-item"]').should('not.exist');
+        // Big buttons; Replace is the accent one, the main call to action
+        cy.get('[data-snr-role="preview"], [data-snr-role="cancel-replace"], [data-snr-role="run-replace"]')
+            .should('have.length', 3)
+            .each($button => expect($button, $button.text()).to.have.attr('data-size', 'big'));
+        cy.get('[data-snr-role="run-replace"]').should('be.disabled').and('have.text', 'Replace').and('have.attr', 'data-color', 'accent');
+        // Enter in the field previews
+        cy.get('#snr-replacement-term').should('be.focused').type('dhole{enter}');
+        cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 1);
+        cy.get('[data-snr-role="run-replace"]').should('be.enabled');
+        // Another term: the preview is out of date, and Replace waits for the next preview
+        cy.get('#snr-replacement-term').clear().type('thylacine');
+        cy.get('[data-snr-role="preview-outdated"]').should('be.visible');
+        cy.get('[data-snr-role="run-replace"]').should('be.disabled');
+        cy.get('[data-snr-role="preview"]').click();
+        cy.get('[data-snr-role="preview-outdated"]').should('not.exist');
+        cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Dingo howls at night').click();
+        cy.get('[role=dialog]').contains('thylacine howls at night').should('be.visible');
+        cy.get('[data-snr-role="run-replace"]').should('be.enabled').click();
+        cy.wait('@replace').its('request.body').then(body => {
+            expect(operationOf(body, 'ReplaceInNodesMutation')?.variables?.replacementTerm, 'the term of the preview shown').to.eq('thylacine');
+        });
+        // The result shows in the same dialog, at the same size
+        cy.get('[role=dialog]').contains('Replace completed successfully!').should('be.visible');
+        cy.get('[role=dialog]').invoke('outerWidth').should('be.closeTo', 1440 - 64, 1);
+        readProperty(`/sites/${siteKey}/contents/snr/howl`, 'text', 'en').its('value').should('eq', 'thylacine howls at night');
+        cy.get('[role=dialog]').contains('button', 'Close').click();
+        cy.get('[role=dialog]').should('not.exist');
     });
 
     it('keeps a long name on the line of its chevron in the preview, cut with an ellipsis', () => {
@@ -314,7 +372,6 @@ describe('Search and replace - jContent app', () => {
         cy.get('@item').find('button[aria-expanded]').should('have.attr', 'aria-expanded', 'false').click();
         cy.get('@item').find('button[aria-expanded]').should('have.attr', 'aria-expanded', 'true');
         cy.get('[role=dialog]').contains('echidna eggs').should('be.visible');
-        cy.contains('button', 'Back').click();
         cy.contains('button', 'Cancel').click();
         cy.get('[role=dialog]').should('not.exist');
         readProperty(deepPath, 'text', 'en').its('value').should('eq', 'Platypus eggs');
@@ -344,7 +401,7 @@ describe('Search and replace - jContent app', () => {
         cy.wait('@preview').its('request.body').then(body => expect(previewedItems(body)).to.have.length(5));
         cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 5);
         cy.get('[role=dialog]').contains(`21-25 of ${PAGER_ITEMS.length}`).should('be.visible');
-        cy.contains('button', 'Execute Replace').click();
+        cy.get('[data-snr-role="run-replace"]').click();
         cy.contains('Replace completed successfully!').should('be.visible');
         // Every selected item changed, those of the first page as those of the second
         PAGER_ITEMS.forEach(number => {

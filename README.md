@@ -128,10 +128,15 @@ It provides:
 - A Replace button above the results table, at its right edge, whenever results show. It is greyed out
   until a row is selected; then its label counts the selected properties, such as "Replace in 3
   properties".
-- Replace modal, 800 px wide, with a preview per item of the selected properties. The preview step
-  fills the screen but for a 32 px margin. Each item is folded: its header names the item, shows its
-  content type as a badge, counts the properties that change, and gives its path at the right, cut on
-  the left past 80 characters (whole on hover). A click unfolds it: each property that changes, named
+- One replace dialog, the size of the screen but for a 32 px margin. A first card holds the search
+  term (read-only), the replacement field and a Preview button; Enter in the field also previews. A
+  second card below shows the preview per item of the selected properties. The footer holds Cancel and
+  Replace, a big accent button that stays greyed out until the preview shown matches the replacement
+  term in the field: a changed term marks the preview out of date, and a replacement always runs the
+  term the editor checked. The progress and the result show in the same dialog.
+  Each item of the preview is folded: its header names the item, shows its content type as a badge,
+  counts the properties that change, and gives its path at the right, cut on the left past 80
+  characters (whole on hover). A click unfolds it: each property that changes, named
   by its label and its technical name, such as "Title (jcr:title)", with its current value on the
   left and its new value on the right.
   The preview shows 20 items per page, or 10 or 50, with the Moonstone pagination under the list. The

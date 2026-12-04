@@ -17,8 +17,9 @@
 - UI: `AdminPanel` (permission and module gate, `key={siteKey}`), `SearchAndReplace` (LayoutContent +
   Header + cards), `FilterBar` (the filters, on the CollectionBar of `vendor/moonstone/`), `ResultsTable`
   (Moonstone DataTable and Pagination, one row per matching property from `utils/rows.utils.ts`, sorted
-  and paged on the client), `ReplaceModal` (Moonstone Modal, server preview of the selected
-  properties, one folded `PreviewItem` per item, one page of items at a time), `PreviewItem` (the
+  and paged on the client), `ReplaceModal` (Moonstone Modal: the terms card above the
+  preview card, server preview of the selected properties, one folded `PreviewItem` per item, one page
+  of items at a time), `PreviewItem` (the
   header of an item: name, type badge, summary and path; its own header because Moonstone's
   `Collapsible` takes a string label only), `ResultSidePanel` (jContent's `ContentSidePanel`, opened by a path in
   `state.jcontent.sidePanelSelection`).
@@ -78,6 +79,10 @@
   exactly Edit, Open parent in jContent and Open in side panel, not jContent's whole content menu.
   Edit opens in the language of the search, where the match is. The parent opens in a new tab, so the
   search stays. The side panel is jContent's own, from `@jahia/jcontent` (3.8.0 and later).
+- 2026-12-04: one replace dialog, the terms above the preview (Jahia/search-and-replace-jcontent#53).
+  Replace sends the replacement term of the preview shown, and stays disabled while the field holds
+  another term, so the editor cannot replace a term they did not preview. A page of the preview keeps
+  that term too.
 - 2026-12-04: the preview pages by item on the client (Jahia/search-and-replace-jcontent#20). The dialog
   sends `previewReplace` the pairs of the items of the page shown, so the server computes that page only
   and the API keeps no `limit` or `offset`. The replacement sends every pair. With more than one page,

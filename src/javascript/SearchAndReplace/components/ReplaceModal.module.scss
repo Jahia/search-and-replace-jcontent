@@ -3,17 +3,19 @@
 // Space left between the dialog and the edges of the screen
 $modal-margin: 32px;
 
-// Replace dialog (Moonstone Modal, portaled to <body>: every token has a literal fallback). Moonstone
-// sizes it with one class; the Moonstone class next to ours outranks it.
+// Replace dialog (Moonstone Modal, portaled to <body>: every token has a literal fallback), close to
+// the size of the screen at every step, whatever the number of results. Moonstone sizes it with one
+// class; the Moonstone class next to ours outranks it.
 :global(.moonstone-modal).replaceModal {
-    max-width: min(800px, calc(100vw - #{$modal-margin * 2}));
+    max-width: calc(100vw - #{$modal-margin * 2});
+    height: calc(100vh - #{$modal-margin * 2});
     max-height: calc(100vh - #{$modal-margin * 2});
 }
 
-// The preview step: close to the size of the screen, whatever the number of results
-:global(.moonstone-modal).replaceModalPreview {
-    max-width: calc(100vw - #{$modal-margin * 2});
-    height: calc(100vh - #{$modal-margin * 2});
+// The overlay of the dialog has no z-index: jContent's primary nav (fixed, z-index 1) painted over the
+// left edge of the dialog. Under Moonstone's menus (z-index 8500 and up), such as the page size list.
+:global(.moonstone-modal_overlay):has(.replaceModal) {
+    z-index: 10;
 }
 
 .modalShell {
@@ -31,22 +33,63 @@ $modal-margin: 32px;
     @include highlight;
 }
 
-.modalReplaceInputSection {
+// The two cards on the background of jContent's content area, as on the screen. The preview card takes
+// the height left; on a short screen the whole body scrolls instead.
+:global(.moonstone-modalBody).modalReviewBody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--moon-spacing-medium, 16px);
+    padding: var(--moon-spacing-medium, 16px);
+    background-color: var(--moon-color-gray_light40, #dadada66);
+}
+
+.card {
+    @include card;
+}
+
+.termsCard {
+    flex: none;
+}
+
+// The search term, the replacement term and the Preview button on one line, which wraps on a narrow screen
+.termsRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--moon-spacing-medium, 16px);
+}
+
+.termField {
     display: grid;
-    gap: $spacing-unit * 2;
-    margin-top: $spacing-unit * 3;
+    flex: 1 1 240px;
+    gap: $spacing-unit;
+    min-width: 0;
 }
 
-.modalReplaceInput {
-    width: 100%;
+.previewCard {
+    flex: 1 1 auto;
+    min-height: 320px;
 }
 
-// One column as wide as the dialog: a long name ends with an ellipsis instead of widening the list
+.previewEmpty {
+    flex: 1 1 auto;
+}
+
+// One column as wide as the dialog: a long name ends with an ellipsis instead of widening the list.
+// The list scrolls inside its card, so the terms and the pagination stay in view.
 .modalPreviewSection {
     display: grid;
+    flex: 1 1 auto;
     grid-template-columns: minmax(0, 1fr);
+    align-content: start;
     gap: $spacing-unit;
-    margin-top: $spacing-unit * 3;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+// The preview of another term than the field's: still readable, plainly not the current one
+.modalPreviewOutdated {
+    opacity: 0.5;
 }
 
 .modalPreviewProperty + .modalPreviewProperty {
@@ -82,10 +125,16 @@ $modal-margin: 32px;
     }
 }
 
-// The pagination of the preview, between the list and the buttons
+// The pagination of the preview, at the bottom of its card
 .modalPagination {
     flex: none;
-    padding: 0 var(--moon-spacing-medium, 16px);
+}
+
+// Progress and result, in the middle of the dialog
+:global(.moonstone-modalBody).modalCenteredBody {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
 }
 
 .modalProgressSection {

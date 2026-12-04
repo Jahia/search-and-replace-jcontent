@@ -116,8 +116,8 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
     const replaceWith = (label: string, replacement: string) => {
         cy.get('[data-snr-role="replace"]').should('have.text', label).click();
         cy.get('input[placeholder="Enter replacement text..."]').type(replacement);
-        cy.contains('button', 'Preview').click();
-        cy.contains('button', 'Execute Replace').click();
+        cy.get('[data-snr-role="preview"]').click();
+        cy.get('[data-snr-role="run-replace"]').should('be.enabled').click();
         cy.contains('Replace completed successfully!').should('be.visible');
     };
 
