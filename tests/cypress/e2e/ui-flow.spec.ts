@@ -1,5 +1,5 @@
 import {Dropdown, deleteUser, getComponentByAttr} from '@jahia/cypress';
-import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, readProperty} from '../support/snr';
+import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, readProperty, uuidOf} from '../support/snr';
 
 /**
  * The primary flow in the jContent app, as a site administrator: search, select a row (one property of
@@ -11,7 +11,7 @@ import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, r
 const HOSTILE_HTML = '<p style="position:fixed;inset:0">Quokka <img src="x" onerror="window.snrXss=1">'
     + '<svg><a xlink:href="javascript:window.snrXss=2"><text>link</text></a></svg> facts</p>';
 
-// More items than one page of the preview, which shows 20
+// More items than one page of the preview, which shows 20. Their names do not hold the term, or each would add a System name row.
 const PAGER_ITEMS = Array.from({length: 25}, (_, index) => String(index + 1).padStart(2, '0'));
 
 type GraphqlOperation = {operationName?: string; variables?: {properties?: Array<{nodeUuid: string}>}};
@@ -59,10 +59,18 @@ describe('Search and replace - jContent app', () => {
         addNodeTree(`/sites/${siteKey}/contents`, {
             name: 'pager', type: 'jnt:contentFolder',
             children: PAGER_ITEMS.map(number => ({
-                name: `kiwi-${number}`, primaryNodeType: 'jnt:text',
+                name: `bird-${number}`, primaryNodeType: 'jnt:text',
                 properties: [{name: 'text', language: 'en', value: `Kiwi bird ${number}`}]
             }))
         });
+        // An item found by its system name only, and a content reference to it, which the index does not find
+        addNodeTree(`/sites/${siteKey}/contents`, {
+            name: 'offices', type: 'jnt:contentFolder',
+            children: [{name: 'agence-paris', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Our office in Paris'}]}]
+        });
+        uuidOf(`/sites/${siteKey}/contents/offices/agence-paris`).then(uuid => addNodeTree(`/sites/${siteKey}/contents/offices`, {
+            name: 'office-link', type: 'jnt:contentReference', props: [{name: 'j:node', value: uuid, type: 'WEAKREFERENCE'}]
+        }));
         createTestUser(admin, `/sites/${siteKey}`, ['site-administrator']);
     });
 
@@ -252,7 +260,7 @@ describe('Search and replace - jContent app', () => {
         cy.contains('Replace completed successfully!').should('be.visible');
         // Every selected item changed, those of the first page as those of the second
         PAGER_ITEMS.forEach(number => {
-            readProperty(`/sites/${siteKey}/contents/pager/kiwi-${number}`, 'text', 'en').its('value').should('eq', `Takahe bird ${number}`);
+            readProperty(`/sites/${siteKey}/contents/pager/bird-${number}`, 'text', 'en').its('value').should('eq', `Takahe bird ${number}`);
         });
     });
 
@@ -468,6 +476,36 @@ describe('Search and replace - jContent app', () => {
         // The editor cannot tick it: its checkbox takes no click
         cy.get('@row').find('input[type=checkbox]').should('have.css', 'pointer-events', 'none').and('not.be.checked');
         cy.get('[data-snr-role="replace"]').should('be.disabled');
+    });
+
+    it('lists the system name and a reference as rows that cannot be selected, which filters and sorting treat as any row', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('agence{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('tr', 'System name').as('systemName');
+        cy.get('@systemName').should('have.attr', 'data-snr-replaceable', 'false');
+        cy.get('@systemName').contains('system name, which a replacement does not change').should('be.visible');
+        cy.get('@systemName').find('mark').should('have.text', 'agence');
+        cy.contains('tr', 'j:node').as('reference');
+        cy.get('@reference').should('have.attr', 'data-snr-replaceable', 'false');
+        cy.get('@reference').contains('reference to an item whose system name or title holds the term').should('be.visible');
+        cy.get('@reference').should('contain.text', `${siteKey}/contents/offices/agence-paris`);
+        // A click on a row selects it, but not a row the replacement never changes
+        cy.get('@reference').contains('td', 'j:node').click();
+        cy.get('@systemName').contains('td', 'System name').click();
+        cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
+        cy.get('[data-snr-role="replace"]').should('be.disabled');
+        // Sorted by property, the reference (j:node) comes before the system name (j:nodename)
+        cy.contains('table thead th', 'Property').click();
+        cy.get('table tbody tr').first().should('contain.text', 'j:node').and('not.contain.text', 'System name');
+        // The content type filter keeps the content reference only
+        cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').contains('button', 'Content type').click();
+        cy.get('[role=dialog][data-filter="contentType"]').within(() => {
+            cy.get('input[value="jnt:contentReference"]').check();
+            cy.contains('button', 'Apply').click();
+        });
+        cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'j:node');
     });
 
     it('renders rich text from the repository as text: no handler, link or style survives', () => {

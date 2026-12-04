@@ -54,6 +54,11 @@
   pagination under the list. Each page asks the server for the preview of its items only, so a preview
   of 200 items no longer loads them all at once. The replacement still applies to every selected item,
   on every page, and the dialog says so when the selection takes more than one page.
+- The results list every place the term appears, also those a replacement does not change, as rows that
+  cannot be selected. New: a row for the system name of an item, such as `agence-paris` for "agence",
+  and a row for a reference to an item whose system name or title holds the term, which shows that
+  item's title and path. Such an item, or a content reference to it, used to be missing from the
+  results.
 
 ### API
 
@@ -77,6 +82,12 @@
   longer listed. The limit still counts items.
 - `searchNodes` takes `matchCase`, off by default: on, a value matches only when it holds the term in
   its case. Accents and markup still fold.
+- `SearchAndReplaceNotReplaceableReason` has `SYSTEM_NAME` and `REFERENCE`. `searchNodes` lists the
+  system name of an item as a match named `j:nodename`, and a reference or weak reference to an item
+  whose system name or title holds the term as a match named after the reference property, with that
+  item's title and path as its value. It also returns the items of the scope that refer to an item of the
+  site whose system name or title holds the term: the index never finds them. They come after the items
+  the index finds. `j:fullpath` stays out, so the name of a parent adds no match to its children.
 
 ### Build
 

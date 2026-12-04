@@ -12,7 +12,7 @@ import {buildParentLink} from '../utils/links.utils.ts';
 import {ROW_ACTIONS_MENU} from '../rowActions/RowActions.register.tsx';
 import {sortResults} from '../utils/sort.utils.ts';
 import type {ResultSortKey} from '../utils/sort.utils.ts';
-import type {ResultRow} from '../SearchAndReplace.types.ts';
+import type {NotReplaceableReason, ResultRow} from '../SearchAndReplace.types.ts';
 
 const DEFAULT_ITEMS_PER_PAGE = 100;
 const ITEMS_PER_PAGE_OPTIONS = [25, 50, 100, 200];
@@ -41,9 +41,14 @@ const MatchValue = ({value, searchTerm, matchCase, keyPrefix}: MatchValueProps) 
     );
 };
 
-const reasonKey = (row: ResultRow) => (row.notReplaceableReason === 'DIFFERENT_SPELLING' ?
-    'label.reasonDifferentSpelling' :
-    'label.reasonNotATextField');
+const REASON_KEYS: Record<NotReplaceableReason, string> = {
+    NOT_A_TEXT_FIELD: 'label.reasonNotATextField',
+    DIFFERENT_SPELLING: 'label.reasonDifferentSpelling',
+    SYSTEM_NAME: 'label.reasonSystemName',
+    REFERENCE: 'label.reasonReference'
+};
+
+const reasonKey = (row: ResultRow) => REASON_KEYS[row.notReplaceableReason || 'NOT_A_TEXT_FIELD'];
 
 /**
  * The matching text of one row, on its one line. A property the replacement never changes shows,
@@ -139,9 +144,10 @@ export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, sit
             label: t('label.property'),
             width: width(0.12),
             isSortable: true,
+            // The system name is no property an editor knows: the row names it as jContent does
             render: ({data}) => (
                 <Typography isNowrap variant="caption" weight="bold" title={data.property}>
-                    {data.property}
+                    {data.notReplaceableReason === 'SYSTEM_NAME' ? t('label.systemName') : data.property}
                 </Typography>
             )
         },
