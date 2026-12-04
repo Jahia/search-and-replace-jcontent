@@ -1,0 +1,20 @@
+// Shared by the CSS modules of the screen: one spacing unit, the card, the highlight of a match.
+$spacing-unit: 6px;
+
+// Content card, as jContent draws it; never a max-width
+@mixin card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--moon-spacing-medium, 16px);
+    padding: var(--moon-spacing-large, 24px);
+    border-radius: 4px;
+    background: var(--color-white, #fff);
+    box-shadow: 0 4px 8px 0 rgba(19, 28, 33, 0.2);
+    min-width: 0;
+}
+
+@mixin highlight {
+    background-color: var(--color-warning, #f2b600);
+    padding: 0 2px;
+    border-radius: 2px;
+}
