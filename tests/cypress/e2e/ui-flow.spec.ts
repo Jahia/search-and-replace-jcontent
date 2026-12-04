@@ -51,6 +51,15 @@ describe('Search and replace - jContent app', () => {
                 ]}
             ]
         });
+        // One item, three rows: its title, its description and its system name
+        addNodeTree(`/sites/${siteKey}/home`, {
+            name: 'snr-quokka', type: 'jnt:page',
+            props: [
+                {name: 'j:templateName', value: 'simple'},
+                {name: 'jcr:title', language: 'en', value: 'Quokka page'},
+                {name: 'jcr:description', language: 'en', value: 'All about the quokka'}
+            ]
+        });
         addNodeTree(`/sites/${siteKey}/contents`, {
             name: 'snr', type: 'jnt:contentFolder',
             children: [
@@ -724,6 +733,20 @@ describe('Search and replace - jContent app', () => {
         cy.focused().should('have.attr', 'data-snr-role', 'open-in-side-panel').closest('tr').should('contain.text', 'Aardvark wombat');
         eyeOf('Aardvark wombat').should('be.visible');
         eyeOf('Zebra wombat').should('not.be.visible');
+
+        // Of an item with several rows, only the row whose eye opened the panel is marked
+        cy.get('[role=search] button[aria-label="Reset"]').click();
+        cy.get('input[placeholder="Enter text to search for..."]').type('quokka{enter}');
+        cy.get('table tbody tr').filter(':contains("Quokka page")').should('have.length', 3);
+        cy.contains('tr', 'jcr:description').then(movePointerOver);
+        cy.contains('tr', 'jcr:description').find('[data-snr-role="open-in-side-panel"]').click();
+        cy.get('[data-sel-role="side-panel"]').should('contain.text', 'snr-quokka');
+        movePointerAway();
+        cy.get('table tbody tr[data-snr-previewed]').should('have.length', 1).and('contain.text', 'jcr:description');
+        cy.get('table tbody tr').filter(':contains("Quokka page")').not('[data-snr-previewed]').find('[data-snr-role="open-in-side-panel"]')
+            .should('have.length', 2).and('not.be.visible');
+        cy.get('[data-sel-role="side-panel-close"]').click();
+        cy.get('table tbody tr[data-snr-previewed]').should('not.exist');
     });
 
     it('empties the term, the results and the selection with the cross of the search field, and keeps the filters', () => {

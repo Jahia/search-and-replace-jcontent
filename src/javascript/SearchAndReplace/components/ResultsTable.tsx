@@ -116,14 +116,14 @@ interface ResultsTableProps {
     readonly selectedLanguage?: string;
     readonly siteKey?: string;
     readonly selectedRows: string[];
-    /** The item in jContent's side panel: its rows are highlighted */
-    readonly previewedUuid?: string;
+    /** The row whose eye or menu opened jContent's side panel, while it shows that item: highlighted, its eye stays */
+    readonly previewedRowId?: string;
     readonly onSelectionChange: (selection: string[]) => void;
     /** Undefined when jContent does not export its side panel: the menu then has no such action */
     readonly onOpenSidePanel?: (row: ResultRow) => void;
 }
 
-export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, siteKey, selectedRows, previewedUuid, onSelectionChange, onOpenSidePanel}: ResultsTableProps) => {
+export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, siteKey, selectedRows, previewedRowId, onSelectionChange, onOpenSidePanel}: ResultsTableProps) => {
     const {t} = useTranslation('search-and-replace');
     const [sortBy, setSortBy] = useState<ResultSortKey>('displayName');
     const [sortDirection, setSortDirection] = useState<SortDirection>('ascending');
@@ -251,7 +251,7 @@ export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, sit
                 sortBy={sortBy}
                 sortDirection={sortDirection}
                 rowProps={({data}) => ({
-                    ...(data.uuid === previewedUuid ? {isHighlighted: true, 'data-snr-previewed': 'true'} : {}),
+                    ...(data.id === previewedRowId ? {isHighlighted: true, 'data-snr-previewed': 'true'} : {}),
                     ...(data.replaceable ? {} : {'data-snr-replaceable': 'false', title: t('label.notReplaceableRow', {reason: t(reasonKey(data))})})
                 })}
                 onSortChange={(key, direction) => handleSortChange(key as ResultSortKey, direction)}

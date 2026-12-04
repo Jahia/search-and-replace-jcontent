@@ -87,7 +87,7 @@
   as jContent's lists show `visibleContentItemActions`: a ghost big icon button with a tooltip. It is
   transparent, not hidden with `visibility` as in jContent: a hidden eye stops being focusable as Tab
   leaves the checkbox, and the focus falls to the page. It also shows on `:focus-visible` within the row
-  and on the previewed row. It is a plain Moonstone `Button` in a `Tooltip`, not a `DisplayAction`:
+  and on the previewed row: the row whose eye or menu opened the panel, not every row of its item. It is a plain Moonstone `Button` in a `Tooltip`, not a `DisplayAction`:
   jContent exports no renderer with a tooltip. The menu entry stays, for touch screens. Rows keep
   `flex-wrap: nowrap`, as jContent's do: Moonstone wraps them, and the table narrowed by the side panel
   put the actions under the row.

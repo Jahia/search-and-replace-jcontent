@@ -58,8 +58,14 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
     const [selectedLanguage, setSelectedLanguage] = useState(editedLanguage || uiLanguage.split('-')[0]);
     const [deepSearch, setDeepSearch] = useState(false);
     const [matchCase, setMatchCase] = useState(false);
+    // The row whose eye or menu opened the side panel; the item's other rows stay as they are
+    const [previewedRow, setPreviewedRow] = useState<ResultRow | null>(null);
     const {openSidePanel} = sidePanel;
-    const handleOpenSidePanel = useMemo(() => openSidePanel && ((row: ResultRow) => openSidePanel(row.uuid)), [openSidePanel]);
+    const handleOpenSidePanel = useMemo(() => openSidePanel && ((row: ResultRow) => {
+        setPreviewedRow(row);
+        openSidePanel(row.uuid);
+    }), [openSidePanel]);
+    const previewedRowId = previewedRow && previewedRow.uuid === sidePanel.previewedUuid ? previewedRow.id : undefined;
 
     const {data: siteLanguagesData} = useQuery<SiteLanguagesData>(GET_SITE_LANGUAGES_QUERY, {
         variables: {
@@ -396,7 +402,7 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                                         searchTerm={currentSearchTerm}
                                         matchCase={matchCase}
                                         selectedRows={selectedRows}
-                                        previewedUuid={sidePanel.previewedUuid}
+                                        previewedRowId={previewedRowId}
                                         onSelectionChange={setSelectedRows}
                                         onOpenSidePanel={handleOpenSidePanel}
                                     />

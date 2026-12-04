@@ -126,7 +126,8 @@ It provides:
     the results, and stays in view while the page scrolls the results. Its full-screen button hides the
     cards, and its own button closes it.
   - An eye beside the three dots opens the side panel in one click. It shows on the row under the
-    pointer, on the row a keyboard user is in, and on the row whose item the side panel shows.
+    pointer, on the row a keyboard user is in, and on the row that opened the side panel, which is
+    highlighted. The other rows of that item stay as they are.
   - Selecting a row selects that property of that item.
   - Each column but the matching text sorts from its header. The table starts sorted by name.
   - The matching text on one line, which scrolls on hover. A property the replacement never changes
