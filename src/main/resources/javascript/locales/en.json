@@ -90,7 +90,10 @@
     "of": "of",
     "reasonNotATextField": "not a text field (system property, link, list value)",
     "reasonDifferentSpelling": "only inside markup, with other accents or split by formatting",
+    "reasonSystemName": "system name, which a replacement does not change",
+    "reasonReference": "reference to an item whose system name or title holds the term",
     "notReplaceableRow": "This property cannot be replaced ({{reason}}): it cannot be selected",
+    "systemName": "System name",
     "rowActions": {
       "menu": "More actions",
       "openParent": "Open parent in jContent",

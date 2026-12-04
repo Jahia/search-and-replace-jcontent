@@ -54,15 +54,22 @@ It provides:
   items and shows one row per matching property, so it can show more rows than items; it says so when
   truncated.
 - A match on an item belongs to that item: the content of a page's areas is an item of its own, and so is
-  a sub-page. A hidden property, such as `j:fullpath` or `j:nodename`, is never listed.
+  a sub-page. A hidden property, such as `j:fullpath`, is never listed, so the name of a parent adds no
+  match to its children.
+- The search also lists the places a replacement does not change: the system name of the item (a match
+  named `j:nodename`), and a reference or weak reference to an item whose system name or title holds the
+  term (a match named after the property, such as `j:node`, whose value is that item's title and path).
+  The index holds no text of a referenced item, so the search also returns the items of the scope that
+  refer to such an item of the site, after the items the index finds. Example: searching "agence" lists
+  `agence-paris` with its system name, and a content reference to it with its `j:node`.
 - **Deep search** (`deepSearch`, the "Also find parts of words" box): when the index finds nothing,
   scan every node of the site. It finds parts of words; it is slow on large sites, so it runs only on
   request.
 - A match is **replaceable** when it is a text field and the replacement would change it. Other matches
-  carry `notReplaceableReason`: `NOT_A_TEXT_FIELD` (system property, link, list value) or
+  carry `notReplaceableReason`: `NOT_A_TEXT_FIELD` (system property, link, list value),
   `DIFFERENT_SPELLING` (only inside markup, with other accents, "cafe" for "Café", or split by
-  formatting). The UI shows such a row muted, with the reason, and its checkbox greyed out: it cannot be
-  selected.
+  formatting), `SYSTEM_NAME` or `REFERENCE`. The UI shows such a row muted, with the reason, and its
+  checkbox greyed out: it cannot be selected. Filters, sorting and paging treat it as any other row.
 
 ### Replace
 - Supports `EXACT_MATCH`, `CASE_INSENSITIVE`, and `REGEX`. The UI sends `EXACT_MATCH` when Match case
@@ -116,7 +123,7 @@ It provides:
   - Selecting a row selects that property of that item.
   - Each column but the matching text sorts from its header. The table starts sorted by name.
   - The matching text on one line, which scrolls on hover. A property the replacement never changes
-    shows its reason before the text.
+    shows its reason before the text. The Property column names the system name "System name".
   - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
 - A Replace button above the results table, at its right edge, whenever results show. It is greyed out
   until a row is selected; then its label counts the selected properties, such as "Replace in 3
@@ -238,6 +245,7 @@ query SearchNodesQuery(
           label
           value
           replaceable
+          notReplaceableReason
         }
       }
     }

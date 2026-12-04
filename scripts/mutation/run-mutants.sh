@@ -71,6 +71,14 @@ run_mutant regex-without-deadline "$JAVA/service/TextReplacer.java" search-and-b
   's/matcher\(new DeadlineCharSequence\(text, deadline\)\)/matcher(text)/'
 run_mutant hidden-properties-listed "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
   's/ \|\| isHidden\(sourceNode, ownerNode, propName\)//'
+run_mutant system-name-not-listed "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
+  's/contains\(node\.getName\(\), run\.term, run\.mode\)\) \{/false) {/'
+run_mutant referrers-not-listed "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
+  's/truncated = collectReferrers\(run\);/truncated = false;/'
+run_mutant reference-targets-in-path-only "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
+  's/^\s*collectReferenceTargets\(run, siteQuery\.execute\(\)\.getNodes\(\)\);$//'
+run_mutant referrers-outside-path "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
+  's/run\.inScope\(referrer\.getPath\(\)\)/true/'
 run_mutant path-filter-outside-site "$JAVA/graphql/InputValidation.java" search-and-batch.spec.ts \
   's/if \(!path\.equals\(sitePath\) && !path\.startsWith\(sitePath \+ "\/"\)\)/if (false)/'
 run_mutant path-filter-dot-segments "$JAVA/graphql/InputValidation.java" search-and-batch.spec.ts \
