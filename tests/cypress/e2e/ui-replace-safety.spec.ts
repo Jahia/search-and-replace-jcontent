@@ -6,7 +6,7 @@ import {Snapshot, edited, expectChanges, publishAll, snapshot} from '../support/
 /**
  * The editor's flow in jContent, with real clicks: search, select some rows, replace, then read every
  * stored value of the site in both workspaces and both languages. Only the selected pairs of item and
- * property change: not a row left unselected, not a row selected before a change of filter or language,
+ * property change: not a row left unselected, not a row selected before a new search or a change of language,
  * not a row that cannot be replaced, not the other language, not the live workspace. Each test uses its
  * own term, so the tests do not depend on each other. Kept apart from the API specs, as ui-flow.spec.ts:
  * a back-office login takes a licence seat.
@@ -163,7 +163,7 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
         });
     });
 
-    it('drops the selection when a filter changes, and replaces only the row selected after it', () => {
+    it('keeps the selection when a filter changes, drops it at the next search, and replaces only the row selected after it', () => {
         snapshot(tree).then((before: Snapshot) => {
             search('quokka');
             cy.get('table tbody tr').should('have.length', 4);
@@ -172,8 +172,12 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
             cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').contains('button', 'Content type').click();
             cy.get('[role=dialog][data-filter="contentType"]').within(() => {
                 cy.get('input[value="jnt:bigText"]').check();
-                cy.contains('button', 'Apply').click();
+                cy.contains('button', 'Close').click();
             });
+            // The filter waits for the next search: the rows and the selection stay
+            cy.get('table tbody tr').should('have.length', 4);
+            cy.get('table tbody input[type=checkbox]:checked').should('have.length', 1);
+            cy.get('[data-snr-role="search"]').click();
             cy.get('table tbody tr').should('have.length', 2);
             cy.get('[data-snr-role="replace"]').should('be.disabled').and('have.text', 'Replace');
             tick('Quokka rich 2');

@@ -22,7 +22,11 @@
   browse-content-types and site-history. The bar shows before the first search, so an editor can set a
   path or a content type first. Content type and path are always in the bar, as empty chips until the
   editor picks a value, and Add filter offers created date and modified date. A chip changes or clears its filter. The Filters button
-  and its panel are gone. The bar is a copy of the Moonstone `CollectionBar`, which no Moonstone release
+  and its panel are gone. The filters apply when the editor clicks Search or presses Enter: a change of
+  filter no longer runs the search again, so the results and the selection stay, and a line beside the
+  Search button says to click Search. A value picked in a filter shows on its chip at once, and the
+  selectors have a Close button instead of Cancel and Apply. With no results, Clear filters empties
+  the bar and runs the search again. The bar is a copy of the Moonstone `CollectionBar`, which no Moonstone release
   has yet.
 - New path filter: the results keep the item at a path and the items below it, such as
   `/sites/digitall/home/news`. A typed path or the jContent picker sets it.

@@ -30,9 +30,6 @@ const DISPLAYED_BY_DEFAULT: ReadonlyArray<FilterKey> = ['contentType', 'path'];
 // From this many content types on, the selector has a search field above the list
 const SEARCH_FROM = 12;
 
-const fieldsOf = (filters: SearchFiltersValue, key: FilterKey): SearchFiltersValue =>
-    Object.fromEntries(FIELDS[key].map(field => [field, filters[field]]));
-
 const formatDay = (day: string, locale: string) => {
     const date = new Date(`${day}T00:00:00`);
     if (Number.isNaN(date.getTime())) {
@@ -158,13 +155,15 @@ interface PathSelectorProps {
     readonly value?: string;
     readonly siteKey: string;
     readonly onChange: (value: string) => void;
-    readonly onApply: () => void;
+    readonly onEnter: () => void;
     readonly onPick?: () => void;
 }
 
-/** A typed path, applied on Enter, or a page or content item from the jContent picker. */
-const PathSelector = ({value, siteKey, onChange, onApply, onPick}: PathSelectorProps) => {
+/** A typed path, which Enter closes, or a page or content item from the jContent picker. */
+const PathSelector = ({value, siteKey, onChange, onEnter, onPick}: PathSelectorProps) => {
     const {t} = useTranslation('search-and-replace');
+    // The field keeps the text as typed, spaces included; the bar gets it trimmed
+    const [text, setText] = useState(value || '');
 
     return (
         <div className={styles.pathSelector}>
@@ -172,12 +171,15 @@ const PathSelector = ({value, siteKey, onChange, onApply, onPick}: PathSelectorP
                 className={styles.selectorControl}
                 aria-label={t('label.filterBar.path')}
                 placeholder={t('label.filterBar.pathPlaceholder', {example: `/sites/${siteKey}/home`, interpolation: {escapeValue: false}})}
-                value={value || ''}
-                onChange={event => onChange(event.target.value)}
+                value={text}
+                onChange={event => {
+                    setText(event.target.value);
+                    onChange(event.target.value);
+                }}
                 onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
                     if (event.key === 'Enter') {
                         event.preventDefault();
-                        onApply();
+                        onEnter();
                     }
                 }}
             />
@@ -201,24 +203,15 @@ interface FilterBarProps {
 }
 
 /**
- * The filters of the results, on the CollectionBar copied from Moonstone: content type and path always
- * in the bar, created date and modified date in Add filter. Each selector edits a draft; Apply and Enter
- * apply it, and the other ways to close the selector discard it.
+ * The filters of the next search, on the CollectionBar copied from Moonstone: content type and path always
+ * in the bar, created date and modified date in Add filter. A value picked in a selector goes to the bar
+ * at once, so the selectors have no Apply button; the search applies the bar when the editor runs it.
  */
 export const FilterBar = ({filters, nodeTypes, siteKey, language, locale, onChange}: FilterBarProps) => {
     const {t} = useTranslation('search-and-replace');
-    const [draft, setDraftState] = useState<SearchFiltersValue>({});
-    // A selector closes in the same event that sets its last value: the close reads the draft from here
-    const draftRef = useRef<SearchFiltersValue>({});
+    // The picker sets its path after the bar has rendered again: it reads the filters from here
     const filtersRef = useRef(filters);
     filtersRef.current = filters;
-
-    const setDraft = (next: SearchFiltersValue) => {
-        draftRef.current = next;
-        setDraftState(next);
-    };
-
-    const editDraft = (changes: SearchFiltersValue) => setDraft({...draftRef.current, ...changes});
 
     const withFields = (key: FilterKey, values: SearchFiltersValue) => {
         const next: SearchFiltersValue = {...filtersRef.current};
@@ -239,15 +232,11 @@ export const FilterBar = ({filters, nodeTypes, siteKey, language, locale, onChan
         }
     };
 
-    const apply = (key: FilterKey) => {
-        commit(withFields(key, draftRef.current));
-        setDraft({});
-    };
+    const edit = (key: FilterKey, values: SearchFiltersValue) => commit(withFields(key, values));
 
     const openPicker = globalThis.CE_API?.openPicker;
     const pickPath = (close: () => void) => {
-        // The picker dialog opens below the selector, so the selector closes first, without its draft
-        setDraft(fieldsOf(filtersRef.current, 'path'));
+        // The picker dialog opens below the selector, so the selector closes first
         close();
         openPicker?.({
             type: 'editorial',
@@ -255,7 +244,7 @@ export const FilterBar = ({filters, nodeTypes, siteKey, language, locale, onChan
             lang: language,
             setValue: ([node]) => {
                 if (node?.path) {
-                    commit(withFields('path', {path: node.path}));
+                    edit('path', {path: node.path});
                 }
             }
         });
@@ -271,44 +260,34 @@ export const FilterBar = ({filters, nodeTypes, siteKey, language, locale, onChan
         valueLabel,
         selector,
         isDisplayedByDefault: DISPLAYED_BY_DEFAULT.includes(key),
-        onClear: () => {
-            setDraft({});
-            commit(withFields(key, {}));
-        },
-        onClose: ({reason}) => {
-            if (reason === 'applyButton' || reason === 'close') {
-                apply(key);
-            } else {
-                setDraft({});
-            }
-        }
+        onClear: () => edit(key, {})
     });
 
     const contentTypeSelector = (
-        <ContentTypeSelector options={nodeTypes} values={draft.nodeTypes || []} onChange={values => editDraft({nodeTypes: values})}/>
+        <ContentTypeSelector options={nodeTypes} values={filters.nodeTypes || []} onChange={values => edit('contentType', {nodeTypes: values})}/>
     );
     const createdSelector = (
         <DateRangeSelector
-            from={draft.createdAfter}
-            to={draft.createdBefore}
+            from={filters.createdAfter}
+            to={filters.createdBefore}
             locale={locale}
-            onChange={(createdAfter, createdBefore) => editDraft({createdAfter, createdBefore})}
+            onChange={(createdAfter, createdBefore) => edit('created', {createdAfter, createdBefore})}
         />
     );
     const modifiedSelector = (
         <DateRangeSelector
-            from={draft.modifiedAfter}
-            to={draft.modifiedBefore}
+            from={filters.modifiedAfter}
+            to={filters.modifiedBefore}
             locale={locale}
-            onChange={(modifiedAfter, modifiedBefore) => editDraft({modifiedAfter, modifiedBefore})}
+            onChange={(modifiedAfter, modifiedBefore) => edit('modified', {modifiedAfter, modifiedBefore})}
         />
     );
     const pathSelector = ({close}: {close: () => void}) => (
         <PathSelector
-            value={draft.path}
+            value={filters.path}
             siteKey={siteKey}
-            onChange={path => editDraft({path})}
-            onApply={close}
+            onChange={path => edit('path', {path})}
+            onEnter={close}
             onPick={openPicker ? () => pickPath(close) : undefined}
         />
     );
@@ -331,18 +310,9 @@ export const FilterBar = ({filters, nodeTypes, siteKey, language, locale, onChan
                 filterName: t('label.filterBar.filterName', {name: '{{name}}'}),
                 clearFilter: t('label.filterBar.clearFilter', {name: '{{name}}'}),
                 clearAll: t('label.filterBar.clearAll'),
-                closeButton: t('label.filterBar.cancel'),
-                applyButton: t('label.filterBar.apply')
+                closeButton: t('label.filterBar.close')
             }}
-            onClearAll={() => {
-                setDraft({});
-                commit({});
-            }}
-            onOpenFilterChange={key => {
-                if (key && key in FIELDS) {
-                    setDraft(fieldsOf(filtersRef.current, key as FilterKey));
-                }
-            }}
+            onClearAll={() => commit({})}
         />
     );
 };

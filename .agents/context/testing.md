@@ -38,7 +38,8 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   `support/testDefinitions.ts` builds in the browser and installs, `search-and-replace-test-definitions`
   (group `org.jahia.pm.modules`): each suite installs it and removes it.
 - `ui-flow.spec.ts`: the jContent flow. `ui-replace-safety.spec.ts`: the selection of the jContent app,
-  across two pages and a sort, after a filter or a language change, and with the header checkbox, then
+  across two pages and a sort, after a filter change and the next search, after a language change, and
+  with the header checkbox, then
   the pairs the app sends and the values stored. Both take a back-office licence seat: on a trial
   licence with no seat left, Jahia answers 503 "License terms violation" (seats are held 60 minutes per
   session).

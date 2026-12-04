@@ -16,6 +16,7 @@ import {
 import {GET_SITE_LANGUAGES_QUERY, GET_SITE_NODE_TYPES_QUERY, SEARCH_NODES_QUERY} from './SearchAndReplace.gql-queries.ts';
 import type {ResultRow, SearchFiltersValue, SearchNode, SearchNodesData, SiteLanguagesData, SiteNodeTypesData} from './SearchAndReplace.types.ts';
 import {toResultRows} from './utils/rows.utils.ts';
+import {sameFilters} from './utils/filters.utils.ts';
 import {FilterBar} from './components/FilterBar.tsx';
 import type {NodeTypeOption} from './components/FilterBar.tsx';
 import {ResultsTable} from './components/ResultsTable.tsx';
@@ -49,7 +50,9 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
     // State management
     const [searchTerm, setSearchTerm] = useState('');
     const [currentSearchTerm, setCurrentSearchTerm] = useState('');
+    // The filters of the bar prepare the next search; the results shown keep the filters of their search
     const [filters, setFilters] = useState<SearchFiltersValue>({});
+    const [appliedFilters, setAppliedFilters] = useState<SearchFiltersValue>({});
     const [selectedRows, setSelectedRows] = useState<string[]>([]);
     const [replaceModalOpen, setReplaceModalOpen] = useState(false);
     const [selectedLanguage, setSelectedLanguage] = useState(editedLanguage || uiLanguage.split('-')[0]);
@@ -130,7 +133,7 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
             termToSearch: currentSearchTerm,
             siteKey,
             language: selectedLanguage,
-            filters: Object.keys(filters).length > 0 ? filters : null,
+            filters: Object.keys(appliedFilters).length > 0 ? appliedFilters : null,
             limit: SEARCH_RESULT_LIMIT,
             deepSearch,
             matchCase
@@ -139,13 +142,14 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
         fetchPolicy: 'network-only'
     });
 
-    // Search handler
+    // Search handler: the search takes the filters of the bar
     const handleSearch = useCallback(() => {
         if (searchTerm.trim()) {
             setCurrentSearchTerm(searchTerm);
+            setAppliedFilters(filters);
             setSelectedRows([]);
         }
-    }, [searchTerm]);
+    }, [searchTerm, filters]);
 
     // Enter key handler
     const handleKeyPress = useCallback((event: KeyboardEvent<HTMLInputElement>) => {
@@ -154,9 +158,10 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
         }
     }, [handleSearch]);
 
-    // The filter bar gives filters with no empty value; the server applies them to a new search
-    const handleFiltersChange = useCallback((newFilters: SearchFiltersValue) => {
-        setFilters(newFilters);
+    // The no-results state empties the bar and runs its search again with no filter
+    const handleClearFilters = useCallback(() => {
+        setFilters({});
+        setAppliedFilters({});
         setSelectedRows([]);
     }, []);
 
@@ -188,7 +193,8 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
     );
     const resultRows = useMemo(() => toResultRows(resultNodes), [resultNodes]);
     const hasResults = resultRows.length > 0;
-    const activeFilterCount = Object.keys(filters).length;
+    const appliedFilterCount = Object.keys(appliedFilters).length;
+    const filtersPending = Boolean(currentSearchTerm) && !sameFilters(filters, appliedFilters);
 
     // The content types of the filter: the editorial types of the site, and the types of the results, such as pages
     const {data: nodeTypesData} = useQuery<SiteNodeTypesData>(GET_SITE_NODE_TYPES_QUERY, {
@@ -298,7 +304,7 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                         siteKey={siteKey}
                         language={selectedLanguage}
                         locale={uiLanguage}
-                        onChange={handleFiltersChange}
+                        onChange={setFilters}
                     />
                     {currentSearchTerm && (
                         <div className={styles.chips}>
@@ -309,6 +315,11 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                     )}
                     {/* Last in the card, where the editor ends reading it; Enter in the field also searches */}
                     <div className={styles.searchActions}>
+                        <div role="status">
+                            {filtersPending && (
+                                <Typography variant="caption" data-snr-role="filters-pending">{t('label.filterBar.applyOnSearch')}</Typography>
+                            )}
+                        </div>
                         <Button
                             label={t('label.searchButton')}
                             color="accent"
@@ -366,11 +377,12 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                             <div className={styles.state} role="status">
                                 <Typography variant="subheading">{t('label.noResultsTitle')}</Typography>
                                 <Typography variant="body">{t('label.noResultsDescription', {term: currentSearchTerm})}</Typography>
-                                {activeFilterCount > 0 && (
+                                {appliedFilterCount > 0 && (
                                     <Button
                                         label={t('label.clearFilters')}
                                         variant="outlined"
-                                        onClick={() => handleFiltersChange({})}
+                                        data-snr-role="clear-filters"
+                                        onClick={handleClearFilters}
                                     />
                                 )}
                             </div>

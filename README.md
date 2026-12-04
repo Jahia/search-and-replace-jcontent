@@ -107,11 +107,15 @@ It provides:
   before the first search, so a path or a content type can be set first. Content type and path are
   always in the bar, as empty chips until the editor picks a value. Add filter offers created date and
   modified date. A click on a chip changes its filter, its cross clears it, and Clear all clears every
-  filter. The server applies the filters to the search, and runs it again when they change.
+  filter. A value picked in a filter shows on its chip at once; the selectors have a Close button and
+  no Apply button. The filters apply to the next search, when the editor clicks Search or presses Enter:
+  a change of filter leaves the results and the selection as they are. While the bar differs from the
+  filters of the results shown, a line beside the Search button says "Click Search to apply the
+  filters". With no results, Clear filters empties the bar and runs the search again.
   - Content type: one or more of the editorial types of the site and of the types of the results, with
     a search above a long list.
   - Created and modified dates: a first day, a last day, or both.
-  - Path: a typed path, applied on Enter, or a page or content item from the jContent picker, as the
+  - Path: a typed path, which Enter closes, or a page or content item from the jContent picker, as the
     Path filter of site-history.
 - Result table, the Moonstone DataTable as in jContent's tables, one row per matching property:
   - Name of the item, property, content type, full path, modification date, and the matching text.

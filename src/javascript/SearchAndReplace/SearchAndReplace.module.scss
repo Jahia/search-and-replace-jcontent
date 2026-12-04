@@ -95,10 +95,12 @@
     align-items: center;
 }
 
-// The Search button alone on the last line of the card, at its right edge
+// The Search button on the last line of the card, at its right edge, after the line on filters not applied yet
 .searchActions {
     display: flex;
+    align-items: center;
     justify-content: flex-end;
+    gap: $spacing-unit * 2;
 }
 
 // Results card

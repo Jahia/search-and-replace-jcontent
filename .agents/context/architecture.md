@@ -61,6 +61,10 @@
 - 2026-12-03: the server applies every filter (Jahia/search-and-replace-jcontent#13); the UI no longer
   filters the rows it holds. The path filter bounds the query itself, so a narrow path also narrows the
   200 rows.
+- 2026-12-04: the filters apply at the next search (Jahia/search-and-replace-jcontent#59). The bar edits
+  `filters`, and Search copies them to `appliedFilters`, the variables of the search query: a change of
+  filter keeps the results and the selection. Language, match case and deep search still run the search
+  again at once.
 - 2026-12-03: one row per matching property (Jahia/search-and-replace-jcontent#15). The preview and
   the replacement take pairs of item and property, and the walk down to the next page, main resource
   or folder is gone: a match in a page's area is a row of its area content. The search limit still
