@@ -135,17 +135,45 @@ describe('Search and replace - jContent app', () => {
         readProperty(childPath, 'jcr:title', 'en').its('value').should('eq', 'Child about Globex');
     });
 
+    it('puts the Search button alone on the last line of the search card, at its right edge', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        const checkPlace = () => cy.get('section[aria-labelledby="snr-search-heading"]').should($card => {
+            const button = $card.find('[data-snr-role="search"]')[0];
+            const line = button.parentElement;
+            const searchRow = $card.find('[class*="searchBar"]')[0].getBoundingClientRect();
+            const filterBar = $card.find('[data-snr-role="filter-bar"]')[0].getBoundingClientRect();
+            expect($card[0].lastElementChild, 'the last line of the card').to.eq(line);
+            expect(line.children, 'alone on its line').to.have.length(1);
+            expect(button.getBoundingClientRect().top, 'below the filter bar').to.be.at.least(filterBar.bottom);
+            expect(Math.abs(searchRow.right - button.getBoundingClientRect().right), 'at the right edge').to.be.lessThan(2);
+        });
+        cy.get('[data-snr-role="search"]').should('be.visible').and('be.disabled').and('have.text', 'Search');
+        checkPlace();
+        cy.get('input[placeholder="Enter text to search for..."]').type('wombat');
+        // Clicks as an editor does: no force, so a button that cannot be clicked fails the test
+        cy.get('[data-snr-role="search"]').should('be.enabled').click();
+        cy.get('table tbody tr').should('have.length', 2);
+        checkPlace();
+        // Below the summary of the search too
+        cy.contains('[class*=chips]', 'wombat').then($chips => {
+            cy.get('[data-snr-role="search"]').should($button => {
+                expect($button[0].getBoundingClientRect().top, 'below the summary').to.be.at.least($chips[0].getBoundingClientRect().bottom);
+            });
+        });
+    });
+
     it('finds and replaces the term in its case only once Match case is checked', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
-        // The search row holds the field, the language list and Search, and the field takes its free width
+        // The search row holds the field and the language list, and the field takes its free width
         cy.get('input[placeholder="Enter text to search for..."]').closest('[class*="searchBar"]').should($row => {
             const row = $row[0].getBoundingClientRect();
             const items = [...$row[0].children].map(child => child.getBoundingClientRect());
             const gap = parseFloat(getComputedStyle($row[0]).columnGap);
-            expect(items, 'field, language list and Search').to.have.length(3);
-            expect(items.map(item => item.top), 'on one line').to.deep.eq(items.map(() => items[0].top));
-            expect(items[0].width, 'the field takes the free width').to.be.closeTo(row.width - items[1].width - items[2].width - (2 * gap), 2);
+            expect(items, 'field and language list').to.have.length(2);
+            expect(items[1].top, 'on one line').to.eq(items[0].top);
+            expect(items[0].width, 'the field takes the free width').to.be.closeTo(row.width - items[1].width - gap, 2);
         });
         // Match case sits on the line below, just before the option to find parts of words
         cy.contains('label', 'Match case').next('label').find('#search-and-replace-deep-search-label').should('exist');

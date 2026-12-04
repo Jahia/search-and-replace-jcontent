@@ -100,6 +100,8 @@ It provides:
   selection, and keeps the filters in the bar for the next search.
 - Language dropdown based on site active languages. It starts on the language of jContent's language
   switcher, and follows the switcher when it changes.
+- The Search button sits alone on the last line of the search card, at its right edge, below the filter
+  bar and the summary of the search. Enter in the search field also starts the search.
 - A filter bar in the search card, below the option to find parts of words, a copy of the Moonstone
   `CollectionBar` (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). It shows
   before the first search, so a path or a content type can be set first. Content type and path are
