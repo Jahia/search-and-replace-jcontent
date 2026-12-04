@@ -18,7 +18,9 @@
   Header + cards), `FilterBar` (the filters, on the CollectionBar of `vendor/moonstone/`), `ResultsTable`
   (Moonstone DataTable and Pagination, one row per matching property from `utils/rows.utils.ts`, sorted
   and paged on the client), `ReplaceModal` (Moonstone Modal, server preview of the selected
-  properties, one folded Moonstone `Collapsible` per item, one page of items at a time), `ResultSidePanel` (jContent's `ContentSidePanel`, opened by a path in
+  properties, one folded `PreviewItem` per item, one page of items at a time), `PreviewItem` (the
+  header of an item: name, type badge, summary and path; its own header because Moonstone's
+  `Collapsible` takes a string label only), `ResultSidePanel` (jContent's `ContentSidePanel`, opened by a path in
   `state.jcontent.sidePanelSelection`).
 - `rowActions/RowActions.register.tsx`: the menu of a result row, registered in the `@jahia/ui-extender`
   registry from jContent's `menuAction`, with jContent's `edit` and `editPage` and two actions of the
