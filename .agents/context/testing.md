@@ -27,8 +27,21 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
 
 - `authorization.spec.ts`, `replace-scope.spec.ts`, `search-and-batch.spec.ts`: the API, run as the
   users they create; each refusal is asserted on the field's error path (past the API filter).
-- `ui-flow.spec.ts`: the jContent flow. It takes a back-office licence seat: on a trial licence with no
-  seat left, Jahia answers 503 "License terms violation" (seats are held 60 minutes per session).
+- `replace-text-fields.spec.ts`: each kind of property that is not a text field (system name, system
+  property, list value, constraint, picker, colour, hidden, protected, residual, URL, number, date,
+  Boolean, reference) holds the term, is named on its own, and stays as it was.
+- `replace-selected-only.spec.ts`: a replacement changes the pairs it names, in the language of the
+  request, and nothing else: another property, item, area content, sub-page, language or the live
+  workspace.
+- Both read every value of their part of the site before and after, in both workspaces and languages,
+  with `support/snapshot.ts`, and compare. Their types come from a test module that
+  `support/testDefinitions.ts` builds in the browser and installs, `search-and-replace-test-definitions`
+  (group `org.jahia.pm.modules`): each suite installs it and removes it.
+- `ui-flow.spec.ts`: the jContent flow. `ui-replace-safety.spec.ts`: the selection of the jContent app,
+  across two pages and a sort, after a filter or a language change, and with the header checkbox, then
+  the pairs the app sends and the values stored. Both take a back-office licence seat: on a trial
+  licence with no seat left, Jahia answers 503 "License terms violation" (seats are held 60 minutes per
+  session).
 - Fixture sites use `dx-base-demo-templates`; set `CYPRESS_SNR_TEMPLATE_SET` on an instance without it.
 
 ## Performance test (`tests/performance/`)
@@ -59,7 +72,7 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> node tests/perfor
 ## Mutation check
 
 `scripts/mutation/run-mutants.sh` disables each guard in turn, redeploys and expects its spec to fail
-(`ONLY="name ..."` for some). It never relies on `ui-flow.spec.ts`. Wait until it has restored the
+(`ONLY="name ..."` for some). It never relies on a jContent spec (`ui-*.spec.ts`). Wait until it has restored the
 sources before committing: it patches Java files in place while it runs.
 
 ## Release

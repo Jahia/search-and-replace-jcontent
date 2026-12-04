@@ -6,8 +6,8 @@
 # Usage (from the module root, with a local Jahia running the module):
 #   JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=root1234 scripts/mutation/run-mutants.sh
 # Extra Cypress env (CYPRESS_SNR_TEMPLATE_SET...) is passed through.
-# ONLY="name1 name2" runs those mutants only. The jContent flow (ui-flow.spec.ts) is never used to
-# kill a mutant: it can fail for a reason of its own (a licence seat), which would hide a survivor.
+# ONLY="name1 name2" runs those mutants only. The jContent specs (ui-*.spec.ts) are never used to
+# kill a mutant: they can fail for a reason of their own (a licence seat), which would hide a survivor.
 #
 # Equivalent mutant, not listed: dropping the system-namespace check in TextFields#isEditableName
 # survives this suite because j:tagList, the system property it seeds, is refused by its tag
@@ -62,6 +62,23 @@ run_mutant unselected-properties-replaced "$JAVA/graphql/SearchAndReplaceMutatio
   's/ReplaceEngine\.apply\(node, entry\.getValue\(\), request, true\)/ReplaceEngine.apply(node, java.util.Arrays.asList("jcr:title", "jcr:description", "text"), request, true)/'
 run_mutant rich-text-as-plain "$JAVA/service/TextFields.java" replace-scope.spec.ts \
   's/return Kind\.HTML;/return Kind.PLAIN;/'
+run_mutant type-check-dropped "$JAVA/service/TextFields.java" replace-text-fields.spec.ts \
+  's/\|\| definition\.getRequiredType\(\) != PropertyType\.STRING/|| false/'
+run_mutant protected-check-dropped "$JAVA/service/TextFields.java" replace-text-fields.spec.ts \
+  's/\|\| definition\.isProtected\(\)/|| false/'
+run_mutant hidden-check-dropped "$JAVA/service/TextFields.java" replace-text-fields.spec.ts \
+  's/\|\| definition\.isHidden\(\)/|| false/'
+run_mutant residual-check-dropped "$JAVA/service/TextFields.java" replace-text-fields.spec.ts \
+  's/\|\| "\*"\.equals\(definition\.getName\(\)\)/|| false/'
+run_mutant value-constraint-check-dropped "$JAVA/service/TextFields.java" replace-text-fields.spec.ts \
+  's/if \(constraints != null && constraints\.length > 0\)/if (false)/'
+run_mutant any-selector-as-text "$JAVA/service/TextFields.java" replace-text-fields.spec.ts \
+  's/^(\s*)default:$/$1default: if (true) return Kind.PLAIN;/'
+run_mutant request-language-ignored "$JAVA/graphql/SearchAndReplaceMutations.java" replace-selected-only.spec.ts \
+  's/SiteAccess\.openEditSession\(normalizedLanguage\)/SiteAccess.openEditSession("en")/'
+# An identity set keeps each name sent, so a pair named twice is replaced twice
+run_mutant pair-named-twice-replaced-twice "$JAVA/graphql/InputValidation.java" replace-selected-only.spec.ts \
+  's/new LinkedHashSet<>\(\)\)\.add\(name\)/java.util.Collections.<String>newSetFromMap(new java.util.IdentityHashMap<String, Boolean>())).add(name)/'
 
 run_mutant batch-cap-dropped "$JAVA/graphql/InputValidation.java" search-and-batch.spec.ts \
   's/if \(byNode\.size\(\) > MAX_NODES_PER_REPLACE\)/if (false)/'

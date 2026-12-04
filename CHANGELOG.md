@@ -109,6 +109,10 @@
   and French, then measures the search, the preview and the replacement, with the time of each step and
   the load of the server (bytes allocated, garbage collections, JCR queries and reads).
   `tests/performance/REPORT.md` holds a run and the verdict on the limits.
+- Functional tests of what a replacement may change: every kind of property that is not a text field
+  stays as it was, and a replacement changes the pairs it names and nothing else, through the API and
+  through the selection of the jContent app (pages, sort, filters, language, select all). Each suite
+  compares every value of its site before and after, in both workspaces and languages (Jahia/search-and-replace-jcontent#48).
 
 - The repository moved to the Jahia organisation as `Jahia/search-and-replace-jcontent` (the pom's `scm`
   points there); the module id stays `search-and-replace`.

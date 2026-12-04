@@ -384,11 +384,15 @@ build artifact for 14 days. The Cypress suite needs a running Jahia and runs loc
 ### Tests
 
 - Unit tests (`src/test/java`, run by `mvn install`): plain and rich text replacement, system names,
-  the arguments of a search and of a replacement.
+  which property definitions are text fields, the arguments of a search and of a replacement.
 - Cypress (`tests/`, against a running Jahia with the module deployed): who may search and replace
   (site administrator allowed; an editor without the permission, another site's administrator and a
   write sent as a query refused, each checked past the API filter), one match per property, the
   selected properties only, text fields, rich text, languages, and the primary flow in the jContent app.
+  Two suites read every value of the site before and after a replacement, in both workspaces and
+  languages: no property other than a text field changes, and nothing but the selected pairs, whether
+  they are sent to the API or selected in the jContent app across pages, sorts, filters and languages.
+  They install a test module of their own, `search-and-replace-test-definitions`, and remove it.
 
 ```bash
 cd tests && yarn install

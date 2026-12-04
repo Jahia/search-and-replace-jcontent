@@ -64,7 +64,7 @@ export function gql(user: TestUser, query: string, variables: Record<string, unk
 /** Sends an operation as `user` and fails on any GraphQL error. */
 export function gqlOk(user: TestUser, query: string, variables: Record<string, unknown> = {}): Cypress.Chainable<any> {
     return gql(user, query, variables).then(body => {
-        expect(body.errors, `no GraphQL error for ${user.username}`).to.be.undefined;
+        expect(body.errors, `no GraphQL error for ${user.username}: ${JSON.stringify(body.errors)}`).to.be.undefined;
         return body.data;
     });
 }
