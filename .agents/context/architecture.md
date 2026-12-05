@@ -49,7 +49,9 @@
 - **Links of a rich text:** a replacement never changes a link to a page or an image of the media library
   (`RichTextLinks`). A value with a link whose target no longer exists is refused, and a write that
   changes the placeholders of the stored value or their targets fails the item.
-- **Language:** i18n fields in the selected language only.
+- **Language:** i18n fields in the selected language only. A field that is not translated holds one
+  value for every language, so the replacement changes it in all of them: the preview marks it "All
+  languages" (`sharedByAllLanguages`).
 - **Per item:** one save per item; a failure discards that item's changes and keeps the others.
 - **Regular expressions:** at most 2 s per value and 10 s per call: the `ReplaceEngine.Request` of a call
   carries one `TextReplacer.RegexBudget` for all its values.
@@ -160,6 +162,9 @@
   Splitting the text on references instead would stop the term `&`, escaped as `&amp;`, from matching the
   `&amp;` an editor's "&" is stored as. A skipped match leaves the matcher at its end, so a match that
   would start inside it is not looked for: no realistic term overlaps a reference that way.
+- 2026-12-05: the preview marks a field that is not translated, on the field and in the header of its
+  item, so a folded item shows it (Jahia/search-and-replace-jcontent#81). The UI hides the mark on a site
+  with one language, where every field shows in that language only.
 - 2026-10-25: the repository moved to the Jahia org as `Jahia/search-and-replace-jcontent`.
   `Jahia/search-and-replace` (private, 2014-2022) holds the legacy module
   `org.jahia.modules:search-and-replace`: same module id, so the two cannot run on one Jahia.

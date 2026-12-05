@@ -179,7 +179,9 @@ It provides:
   such as "3 occurrences in 2 properties", and gives its path at the right, cut on the left past 80
   characters (whole on hover). A click unfolds it: each property that changes, named
   by its label and its technical name, such as "Title (jcr:title)", with its current value on the
-  left and its new value on the right.
+  left and its new value on the right. A property that is not translated shows "All languages" beside
+  its label, since the replacement changes it in every language of the site, and its item shows the
+  mark in its header too. A site with one language shows no mark.
   The preview shows 20 items per page, or 10 or 50, with the Moonstone pagination under the list. The
   server builds the preview of the page shown only, and counts the summary of the whole selection
   without building its new values; the replacement applies to every selected item, on every page.
@@ -241,7 +243,8 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
   `language`, such as "Title", or its name when the definition has none. The `occurrences` of a
   property preview count the occurrences of the term that the replacement changes in it, the way it
   matches: in its case with `EXACT_MATCH`, and in the text of rich text only, never in its markup. An
-  occurrence that its replacement leaves as it is does not count. The
+  occurrence that its replacement leaves as it is does not count. `sharedByAllLanguages` is true when
+  the property is not translated: the replacement changes it in every language of the item. The
   replace dialog shows this preview, one page of items at a time: it sends the properties of the items
   of the page shown only.
 - `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`:
