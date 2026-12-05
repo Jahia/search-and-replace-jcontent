@@ -74,12 +74,17 @@
   200 items.
 - 2026-12-04: the filters apply at the next search (Jahia/search-and-replace-jcontent#59). The bar edits
   `filters`, and Search copies them to `appliedFilters`, the variables of the search query: a change of
-  filter keeps the results and the selection. The language still runs the search again at once.
+  filter keeps the results and the selection.
 - 2026-12-05: match case and deep search apply at the next search too (Jahia/search-and-replace-jcontent#75).
   The boxes edit `searchOptions`, and Search copies them to `appliedOptions`. The results table, the
   preview and the replacement read `appliedOptions.matchCase`, the case of the search that found the
   rows: a box checked since then changes no row shown into a row replaced otherwise. The line beside
   Search says "Click Search to apply the changes" while the options or the filters differ.
+- 2026-12-05: the content language applies at the next search too (Jahia/search-and-replace-jcontent#80).
+  The list and jContent's switcher edit `selectedLanguage`, and Search copies it to `appliedLanguage`.
+  The results table and the replace dialog read `appliedLanguage`, so a replacement writes the language
+  of the rows shown. The path picker of the filter bar reads `selectedLanguage`, the language of the
+  next search.
 - 2026-12-04: one click on Search runs the search while a selector is open
   (Jahia/search-and-replace-jcontent#62). An open selector of the CollectionBar lays an overlay over
   the page, which takes the first click outside it, as Moonstone's menus do. `FilterBar` exports
