@@ -11,7 +11,8 @@ import java.util.regex.Pattern;
  * comments and the content of {@code script} and {@code style} elements are never changed. A {@code >}
  * inside a quoted attribute value belongs to its tag. In rich text, a match never starts or ends inside a
  * character reference such as {@code &#39;}.
- * A regular expression runs for at most {@link #REGEX_TIMEOUT_MILLIS} per value, so a pattern with
+ * A regular expression runs for at most {@link #REGEX_TIMEOUT_MILLIS} on one value, and for at most
+ * {@link #REGEX_CALL_TIMEOUT_MILLIS} over all the values that share a {@link RegexBudget}, so a pattern with
  * catastrophic backtracking fails with {@link RegexTimeoutException} instead of holding the thread.
  * A replacement may at most double a value, or add {@link #MAX_ADDED_CHARACTERS} characters to a
  * shorter one; past that it fails with {@link ValueTooLongException}.
@@ -34,14 +35,71 @@ public final class TextReplacer {
     /** Time a regular expression may run on one value. */
     public static final long REGEX_TIMEOUT_MILLIS = 2000;
 
+    /** Time a regular expression may run over all the values of one call. */
+    public static final long REGEX_CALL_TIMEOUT_MILLIS = 10_000;
+
     /**
-     * Thrown when a regular expression runs longer than {@link #REGEX_TIMEOUT_MILLIS} on one value.
+     * Thrown when a regular expression runs longer than its {@link RegexBudget} allows, on one value or over
+     * the values of a call.
      */
     public static final class RegexTimeoutException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
-        RegexTimeoutException() {
-            super("The regular expression took longer than " + REGEX_TIMEOUT_MILLIS + " ms on one value");
+        RegexTimeoutException(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * The time a regular expression may still run in one call: at most {@link #REGEX_TIMEOUT_MILLIS} on one
+     * value, and {@link #REGEX_CALL_TIMEOUT_MILLIS} over all the values replaced with this budget. Create one
+     * per call; not thread-safe.
+     */
+    public static final class RegexBudget {
+        private final long valueMillis;
+        private final long callMillis;
+        private long remainingNanos;
+
+        /** A budget of {@link #REGEX_TIMEOUT_MILLIS} per value and {@link #REGEX_CALL_TIMEOUT_MILLIS} in all. */
+        public RegexBudget() {
+            this(REGEX_TIMEOUT_MILLIS, REGEX_CALL_TIMEOUT_MILLIS);
+        }
+
+        RegexBudget(long valueMillis, long callMillis) {
+            this.valueMillis = valueMillis;
+            this.callMillis = callMillis;
+            this.remainingNanos = callMillis * 1_000_000L;
+        }
+
+        /** The deadline of a value whose replacement starts at {@code start}, a {@link System#nanoTime()}. */
+        private Deadline deadlineFrom(long start) {
+            long valueNanos = valueMillis * 1_000_000L;
+            if (remainingNanos < valueNanos) {
+                return new Deadline(start + remainingNanos,
+                        "The regular expression took longer than " + callMillis + " ms on the values of this call");
+            }
+            return new Deadline(start + valueNanos, "The regular expression took longer than " + valueMillis + " ms on one value");
+        }
+
+        private void spend(long nanos) {
+            remainingNanos -= nanos;
+        }
+    }
+
+    /** The {@link System#nanoTime()} past which a regular expression fails, with the message of that failure. */
+    private static final class Deadline {
+        private final long nanoTime;
+        private final String message;
+
+        private Deadline(long nanoTime, String message) {
+            this.nanoTime = nanoTime;
+            this.message = message;
+        }
+
+        private void check() {
+            if (System.nanoTime() > nanoTime) {
+                throw new RegexTimeoutException(message);
+            }
         }
     }
 
@@ -104,12 +162,9 @@ public final class TextReplacer {
         return apply(value, term, replacement, mode, kind).getValue();
     }
 
-    static String replace(String value, String term, String replacement, Mode mode, TextFields.Kind kind, long regexTimeoutMillis) {
-        return apply(value, term, replacement, mode, kind, regexTimeoutMillis).getValue();
-    }
-
     /**
-     * Replaces every occurrence of the term in the value, and counts the occurrences it replaced.
+     * Replaces every occurrence of the term in the value, and counts the occurrences it replaced, with a
+     * {@link RegexBudget} of its own.
      *
      * @param value       the current value, may be {@code null}
      * @param term        the term to find; an empty term changes nothing
@@ -119,14 +174,30 @@ public final class TextReplacer {
      * @return the new value and the number of occurrences replaced, 0 when nothing matched
      */
     public static Result apply(String value, String term, String replacement, Mode mode, TextFields.Kind kind) {
-        return apply(value, term, replacement, mode, kind, REGEX_TIMEOUT_MILLIS);
+        return apply(value, term, replacement, mode, kind, new RegexBudget());
     }
 
-    static Result apply(String value, String term, String replacement, Mode mode, TextFields.Kind kind, long regexTimeoutMillis) {
-        long deadline = System.nanoTime() + regexTimeoutMillis * 1_000_000L;
+    /**
+     * Replaces every occurrence of the term in the value, and counts the occurrences it replaced. The time the
+     * replacement takes is spent from {@code budget}, which the other values of the call share.
+     *
+     * @param budget the time a regular expression may still run in this call
+     * @return the new value and the number of occurrences replaced, 0 when nothing matched
+     * @see #apply(String, String, String, Mode, TextFields.Kind)
+     */
+    public static Result apply(String value, String term, String replacement, Mode mode, TextFields.Kind kind, RegexBudget budget) {
         if (value == null || term == null || term.isEmpty()) {
             return new Result(value, 0);
         }
+        long start = System.nanoTime();
+        try {
+            return replaceValue(value, term, replacement, mode, kind, budget.deadlineFrom(start));
+        } finally {
+            budget.spend(System.nanoTime() - start);
+        }
+    }
+
+    private static Result replaceValue(String value, String term, String replacement, Mode mode, TextFields.Kind kind, Deadline deadline) {
         String safeReplacement = replacement == null ? "" : replacement;
         long maxLength = maxLength(value);
         StringBuilder result = new StringBuilder(value.length());
@@ -229,7 +300,7 @@ public final class TextReplacer {
     }
 
     // The content of a script or style element is copied as it is
-    private static int replaceOutsideRawText(String text, String rawTextElement, String term, String replacement, Mode mode, long deadline,
+    private static int replaceOutsideRawText(String text, String rawTextElement, String term, String replacement, Mode mode, Deadline deadline,
                                              long maxLength, StringBuilder result) {
         if (rawTextElement != null) {
             result.append(text);
@@ -261,7 +332,7 @@ public final class TextReplacer {
      * does, and returns the number of occurrences replaced. An occurrence that starts or ends at a position of
      * {@code protectedPositions}, when given, is left as it is. Fails as soon as the result is longer than {@code maxLength}.
      */
-    private static int replaceText(String text, String term, String replacement, Mode mode, long deadline, long maxLength,
+    private static int replaceText(String text, String term, String replacement, Mode mode, Deadline deadline, long maxLength,
                                    BitSet protectedPositions, StringBuilder result) {
         if (text.isEmpty()) {
             return 0;
@@ -305,18 +376,16 @@ public final class TextReplacer {
      */
     private static final class DeadlineCharSequence implements CharSequence {
         private final CharSequence inner;
-        private final long deadline;
+        private final Deadline deadline;
 
-        DeadlineCharSequence(CharSequence inner, long deadline) {
+        DeadlineCharSequence(CharSequence inner, Deadline deadline) {
             this.inner = inner;
             this.deadline = deadline;
         }
 
         @Override
         public char charAt(int index) {
-            if (System.nanoTime() > deadline) {
-                throw new RegexTimeoutException();
-            }
+            deadline.check();
             return inner.charAt(index);
         }
 

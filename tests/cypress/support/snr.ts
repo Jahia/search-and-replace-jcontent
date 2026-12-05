@@ -95,6 +95,10 @@ export const SEARCH = `query Search($siteKey: String!, $term: String!, $language
     }
 }`;
 
+export const NODE_TYPE_PROPERTIES = `query NodeTypeProperties($siteKey: String!, $nodeType: String!) {
+    searchAndReplace { nodeTypeProperties(siteKey: $siteKey, nodeType: $nodeType) { name } }
+}`;
+
 export type PropertyRef = {nodeUuid: string; name: string};
 
 /** The properties `names` of the item `nodeUuid`, as previewReplace and replaceInNodes take them. */

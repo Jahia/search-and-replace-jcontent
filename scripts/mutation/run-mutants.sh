@@ -54,6 +54,8 @@ run_mutant() {
 
 run_mutant permission-check-dropped "$JAVA/graphql/SiteAccess.java" authorization.spec.ts \
   's/ \|\| !site\.hasPermission\(PERMISSION\)//'
+run_mutant node-type-properties-unchecked "$JAVA/graphql/SearchAndReplaceQueries.java" authorization.spec.ts \
+  's/^\s*SiteAccess\.requirePermission\(session, validatedSiteKey\);$// if /getNodeTypeProperties\(/ .. /requirePermission/'
 run_mutant site-bound-dropped "$JAVA/graphql/SearchAndReplaceMutations.java" authorization.spec.ts \
   's/!node\.getPath\(\)\.startsWith\("\/sites\/" \+ siteKey \+ "\/"\) \|\|/false ||/'
 run_mutant translation-node-accepted "$JAVA/graphql/SearchAndReplaceMutations.java" replace-scope.spec.ts \
@@ -80,6 +82,8 @@ run_mutant request-language-ignored "$JAVA/graphql/SearchAndReplaceMutations.jav
 run_mutant pair-named-twice-replaced-twice "$JAVA/graphql/InputValidation.java" replace-selected-only.spec.ts \
   's/new LinkedHashSet<>\(\)\)\.add\(name\)/java.util.Collections.<String>newSetFromMap(new java.util.IdentityHashMap<String, Boolean>())).add(name)/'
 
+run_mutant offset-unbounded "$JAVA/graphql/InputValidation.java" search-and-batch.spec.ts \
+  's/if \(offset > MAX_OFFSET\)/if (false)/'
 run_mutant batch-cap-dropped "$JAVA/graphql/InputValidation.java" search-and-batch.spec.ts \
   's/if \(byNode\.size\(\) > MAX_NODES_PER_REPLACE\)/if (false)/'
 run_mutant failed-node-kept "$JAVA/graphql/SearchAndReplaceMutations.java" search-and-batch.spec.ts \
@@ -88,6 +92,8 @@ run_mutant deep-search-always "$JAVA/graphql/SearchAndReplaceQueries.java" searc
   's/ && Boolean\.TRUE\.equals\(deepSearch\)//'
 run_mutant regex-without-deadline "$JAVA/service/TextReplacer.java" search-and-batch.spec.ts \
   's/matcher\(new DeadlineCharSequence\(text, deadline\)\)/matcher(text)/'
+run_mutant regex-time-per-value-only "$JAVA/service/ReplaceEngine.java" search-and-batch.spec.ts \
+  's/request\.regexBudget\)/new TextReplacer.RegexBudget())/'
 run_mutant length-unbounded "$JAVA/service/TextReplacer.java" search-and-batch.spec.ts \
   's/if \(result\.length\(\) > maxLength\)/if (false)/'
 run_mutant hidden-properties-listed "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \

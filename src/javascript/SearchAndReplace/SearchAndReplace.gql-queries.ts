@@ -52,9 +52,9 @@ export const GET_NODE_TYPES_QUERY = gql`
  * Query to get properties for a specific node type
  */
 export const GET_NODE_TYPE_PROPERTIES_QUERY = gql`
-    query GetNodeTypePropertiesQuery($nodeType: String!) {
+    query GetNodeTypePropertiesQuery($siteKey: String!, $nodeType: String!) {
         searchAndReplace {
-            getNodeTypeProperties(nodeType: $nodeType) {
+            nodeTypeProperties(siteKey: $siteKey, nodeType: $nodeType) {
                 name
                 label
                 type

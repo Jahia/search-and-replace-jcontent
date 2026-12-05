@@ -49,7 +49,7 @@ It provides:
     path outside the site, with a `.` or `..` segment, or with no item the user can read is refused.
   - `properties` (optional property-name whitelist)
 - Results: through the full-text index, at most `limit` items (default 200, maximum 1000) after
-  `offset` items; `truncated` tells that more exist. Each item lists its own matching properties, one
+  `offset` items (at most 10,000); `truncated` tells that more exist. Each item lists its own matching properties, one
   match per property; the matching values of a multiple property make one match. The UI asks for 200
   items and shows one row per matching property, so it can show more rows than items; it says so when
   truncated.
@@ -84,7 +84,9 @@ It provides:
   made too long, a link of a rich text it would remove or change) is reported in `failedNodes` with its path, its partial changes are discarded, and the other items are
   kept. Items with nothing to replace are listed in `unchangedNodes`. At most 200 items and 2000
   properties per call.
-- **Regular expressions** run for at most 2 seconds per value.
+- **Regular expressions** run for at most 2 seconds on one value, and 10 seconds on all the values of
+  one call. Past that, each item whose value it still reads gets the error too. Example: a call whose
+  first five values each take 2 seconds has no time left for the sixth.
 - **Length:** a replacement may at most double a value, or add 10,000 characters to a shorter one. Past
   that the item keeps its text: `previewReplace` gives it an `error`, and `replaceInNodes` lists it in
   `failedNodes`. Example: a 40-character title may become 10,040 characters long at most.
@@ -221,7 +223,7 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
 ### Query operations
 - `searchNodes(termToSearch, siteKey, language, filters, limit, offset, deepSearch, matchCase)`
 - `nodeTypes(siteKey)`
-- `nodeTypeProperties(nodeType)`
+- `nodeTypeProperties(siteKey, nodeType)`
 - `previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`:
   one preview per item, in the order of `properties`, with each of its properties that
   `replaceInNodes` would change, without writing; an item that cannot be read gets an `error` instead
@@ -347,7 +349,8 @@ only.
 - User inputs are validated (`siteKey`, `language`, `nodeType`, property names, regex pattern).
 - HTML shown in previews/results is sanitized (scriptable elements and unsafe attributes removed).
 - The jContent app is shown only to users holding the permission on a site where the module is enabled.
-- A `REGEX` replacement stops after 2 seconds on one value (the node is reported as failed).
+- A `REGEX` replacement stops after 2 seconds on one value, and 10 seconds on all the values of one call
+  (the node is reported as failed).
 - Argument errors (invalid site key, too many items or properties, invalid property name, invalid regular
   expression) are returned with their message.
 
@@ -360,7 +363,8 @@ only.
 - Guardrails:
   - `limit`: default 200, maximum 1000 items per search
   - 200 items and 2000 properties per replacement and per preview
-  - 2 seconds per value for a regular expression
+  - 2 seconds per value and 10 seconds per call for a regular expression
+  - `offset`: at most 10,000 items skipped
   - a replacement at most doubles a value, or adds 10,000 characters to a shorter one
   - `MAX_SCAN_CANDIDATES = 250000`
   - `MAX_SEARCH_TERM_LENGTH = 512`
