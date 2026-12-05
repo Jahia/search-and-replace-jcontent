@@ -18,6 +18,7 @@ import {
 } from '@jahia/moonstone';
 import {PREVIEW_REPLACE_QUERY, PREVIEW_REPLACE_SUMMARY_QUERY, REPLACE_IN_NODES_MUTATION} from '../SearchAndReplace.gql-queries.ts';
 import type {
+    MatchOptions,
     NodePreview,
     PreviewReplaceData,
     PreviewReplaceSummaryData,
@@ -45,11 +46,11 @@ interface ReplaceModalProps {
     readonly selectedLanguage: string;
     readonly selectedRows: ReplaceableRow[];
     readonly searchTerm: string;
-    readonly matchCase: boolean;
+    readonly options: MatchOptions;
     readonly onReplaceComplete: () => void;
 }
 
-export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, searchTerm, matchCase, onReplaceComplete}: ReplaceModalProps) => {
+export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, searchTerm, options, onReplaceComplete}: ReplaceModalProps) => {
     const {t} = useTranslation('search-and-replace');
     const [replacementTerm, setReplacementTerm] = useState('');
     const [previewedTerm, setPreviewedTerm] = useState<string | null>(null);
@@ -99,8 +100,9 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
         properties,
         termToReplace: searchTerm,
         language: selectedLanguage,
-        searchMode: matchCase ? 'EXACT_MATCH' : 'CASE_INSENSITIVE'
-    }), [siteKey, properties, searchTerm, selectedLanguage, matchCase]);
+        searchMode: options.matchCase ? 'EXACT_MATCH' : 'CASE_INSENSITIVE',
+        wholeWord: options.wholeWord
+    }), [siteKey, properties, searchTerm, selectedLanguage, options]);
 
     const handleExecuteReplace = useCallback(() => {
         if (!canReplace) {
@@ -161,7 +163,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
             return (
                 <div
                     /* eslint-disable-next-line react/no-danger */
-                    dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(sanitizeAndHighlightHtml(value, highlightTerm, styles.highlight, matchCase), PREVIEW_HTML_CONFIG)}}
+                    dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(sanitizeAndHighlightHtml(value, highlightTerm, styles.highlight, options), PREVIEW_HTML_CONFIG)}}
                     className={`${valueClassName} ${styles.modalPreviewHtml}`}
                 />
             );
@@ -169,7 +171,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
 
         return (
             <Typography variant="body" className={valueClassName}>
-                {renderHighlightedText(value, highlightTerm, styles.highlight, matchCase)}
+                {renderHighlightedText(value, highlightTerm, styles.highlight, options)}
             </Typography>
         );
     };

@@ -1,9 +1,9 @@
 import gql from 'graphql-tag';
 
 export const SEARCH_NODES_QUERY = gql`
-    query SearchNodesQuery($termToSearch: String!, $siteKey: String!, $language: String!, $filters: InputSearchAndReplaceSearchFiltersInput, $limit: Int, $deepSearch: Boolean, $matchCase: Boolean) {
+    query SearchNodesQuery($termToSearch: String!, $siteKey: String!, $language: String!, $filters: InputSearchAndReplaceSearchFiltersInput, $limit: Int, $deepSearch: Boolean, $matchCase: Boolean, $wholeWord: Boolean) {
         searchAndReplace {
-            searchNodes(termToSearch: $termToSearch, siteKey: $siteKey, language: $language, filters: $filters, limit: $limit, deepSearch: $deepSearch, matchCase: $matchCase) {
+            searchNodes(termToSearch: $termToSearch, siteKey: $siteKey, language: $language, filters: $filters, limit: $limit, deepSearch: $deepSearch, matchCase: $matchCase, wholeWord: $wholeWord) {
                 truncated
                 nodes {
                     uuid
@@ -20,6 +20,7 @@ export const SEARCH_NODES_QUERY = gql`
                         label
                         replaceable
                         notReplaceableReason
+                        insideWord
                     }
                 }
             }
@@ -102,6 +103,7 @@ export const REPLACE_IN_NODES_MUTATION = gql`
         $replacementTerm: String!
         $language: String!
         $searchMode: SearchAndReplaceSearchMode
+        $wholeWord: Boolean
     ) {
         searchAndReplace {
             replaceInNodes(
@@ -111,6 +113,7 @@ export const REPLACE_IN_NODES_MUTATION = gql`
                 replacementTerm: $replacementTerm
                 language: $language
                 searchMode: $searchMode
+                wholeWord: $wholeWord
             ) {
                 successfulNodes
                 unchangedNodes
@@ -134,6 +137,7 @@ export const PREVIEW_REPLACE_QUERY = gql`
         $replacementTerm: String!
         $language: String!
         $searchMode: SearchAndReplaceSearchMode
+        $wholeWord: Boolean
     ) {
         searchAndReplace {
             previewReplace(
@@ -143,6 +147,7 @@ export const PREVIEW_REPLACE_QUERY = gql`
                 replacementTerm: $replacementTerm
                 language: $language
                 searchMode: $searchMode
+                wholeWord: $wholeWord
             ) {
                 nodeUuid
                 nodePath
@@ -167,6 +172,7 @@ export const PREVIEW_REPLACE_SUMMARY_QUERY = gql`
         $replacementTerm: String!
         $language: String!
         $searchMode: SearchAndReplaceSearchMode
+        $wholeWord: Boolean
     ) {
         searchAndReplace {
             previewReplaceSummary(
@@ -176,6 +182,7 @@ export const PREVIEW_REPLACE_SUMMARY_QUERY = gql`
                 replacementTerm: $replacementTerm
                 language: $language
                 searchMode: $searchMode
+                wholeWord: $wholeWord
             ) {
                 occurrences
                 properties

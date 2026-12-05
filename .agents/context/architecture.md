@@ -78,6 +78,19 @@
   preview and the replacement read `appliedOptions.matchCase`, the case of the search that found the
   rows: a box checked since then changes no row shown into a row replaced otherwise. The line beside
   Search says "Click Search to apply the changes" while the options or the filters differ.
+- 2026-12-05: whole words, the case of each hit and apostrophes (Jahia/search-and-replace-jcontent#88,
+  #89, #86). `service/Words` says what a word character is (letter, mark, digit, underscore), for the
+  search (`contains`) and for `TextReplacer`, which adds lookarounds on the sides where the term starts or
+  ends with one: a candidate inside a word then hides no overlapping whole word. In rich text, a
+  character reference for a letter (`&eacute;`) belongs to the word, and a tag ends it. `insideWord`
+  compares the occurrences that a replacement changes with and without whole words, so it follows the
+  rules of the replacement. `ReplacementCase` gives each hit the replacement in its case with
+  `CASE_INSENSITIVE`: capitals, a capital first letter, else as typed, so a lower-case hit keeps the
+  capital of a brand ("acme" to "Jahia"). A replacement equal to the term but for its case is written as
+  typed: keeping the case of each hit would change nothing. The search folds the typographic apostrophes
+  into the straight one, as it folds accents, and the index query adds the straight and the typographic
+  spellings: on Jahia 8.2, `"Durin's"` found both apostrophes and `"Durin’s"` only its own. The
+  replacement does not fold them, so the other apostrophe is a `DIFFERENT_SPELLING` row.
 - 2026-12-04: one click on Search runs the search while a selector is open
   (Jahia/search-and-replace-jcontent#62). An open selector of the CollectionBar lays an overlay over
   the page, which takes the first click outside it, as Moonstone's menus do. `FilterBar` exports

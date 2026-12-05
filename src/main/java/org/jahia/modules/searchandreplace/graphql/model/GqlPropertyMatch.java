@@ -15,6 +15,7 @@ public class GqlPropertyMatch {
     private String label;
     private boolean replaceable;
     private GqlNotReplaceableReason notReplaceableReason;
+    private boolean insideWord;
 
     public GqlPropertyMatch() {
     }
@@ -83,5 +84,16 @@ public class GqlPropertyMatch {
 
     public void setNotReplaceableReason(GqlNotReplaceableReason notReplaceableReason) {
         this.notReplaceableReason = notReplaceableReason;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("Whether the replacement changes an occurrence of the term inside a longer word, such as \"dwarve\" "
+            + "in \"Dwarves\". Always false for a match that is not replaceable, and with wholeWord true")
+    public boolean isInsideWord() {
+        return insideWord;
+    }
+
+    public void setInsideWord(boolean insideWord) {
+        this.insideWord = insideWord;
     }
 }

@@ -12,8 +12,9 @@ public enum GqlNotReplaceableReason {
     /** A system, protected or choicelist property, a URL: never replaced. */
     @GraphQLDescription("Not a text field an editor writes (system property, URL, choicelist)")
     NOT_A_TEXT_FIELD,
-    /** A text field where the term appears only inside markup, with other accents or split by formatting. */
-    @GraphQLDescription("The term appears only inside markup, with other accents or split by formatting, which the replacement does not change")
+    /** A text field where the term appears only inside markup, with other accents or apostrophes, or split by formatting. */
+    @GraphQLDescription("The term appears only inside markup, with other accents or apostrophes, or split by formatting, which the "
+            + "replacement does not change")
     DIFFERENT_SPELLING,
     /** The system name of the item, the last segment of its path. */
     @GraphQLDescription("The term is in the system name of the item, which the replacement does not change")

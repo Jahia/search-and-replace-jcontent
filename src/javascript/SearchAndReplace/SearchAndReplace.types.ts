@@ -6,6 +6,7 @@ export interface MatchingProperty {
     label?: string | null;
     replaceable: boolean;
     notReplaceableReason?: NotReplaceableReason | null;
+    insideWord?: boolean | null;
 }
 
 export interface SearchNode {
@@ -34,12 +35,17 @@ export interface ResultRow {
     value?: string | null;
     replaceable: boolean;
     notReplaceableReason?: NotReplaceableReason | null;
+    insideWord: boolean;
 }
 
 export interface SearchOptions {
     matchCase: boolean;
+    wholeWord: boolean;
     deepSearch: boolean;
 }
+
+/** How the term of a search matches: in its case or any case, as a whole word or anywhere. */
+export type MatchOptions = Pick<SearchOptions, 'matchCase' | 'wholeWord'>;
 
 export interface ReplaceableRow extends ResultRow {
     replaceable: true;

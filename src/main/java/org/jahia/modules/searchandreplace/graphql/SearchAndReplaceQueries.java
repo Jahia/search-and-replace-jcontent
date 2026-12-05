@@ -11,6 +11,7 @@ import org.jahia.modules.searchandreplace.service.ReplaceEngine;
 import org.jahia.modules.searchandreplace.service.RichTextLinks;
 import org.jahia.modules.searchandreplace.service.TextFields;
 import org.jahia.modules.searchandreplace.service.TextReplacer;
+import org.jahia.modules.searchandreplace.service.Words;
 import org.jahia.services.content.*;
 import org.jahia.services.content.nodetypes.ExtendedPropertyDefinition;
 import org.slf4j.Logger;
@@ -54,6 +55,9 @@ public class SearchAndReplaceQueries {
     // Jahia keeps the system name in this hidden property too: the row names it, and replaceInNodes never changes it
     private static final String SYSTEM_NAME_PROPERTY = "j:nodename";
     private static final Pattern DIACRITICS_PATTERN = Pattern.compile("\\p{M}+");
+    /** The right and left single quotation marks and the modifier letter apostrophe, which editors type for an apostrophe. */
+    private static final Pattern OTHER_APOSTROPHES = Pattern.compile("[\\u2019\\u2018\\u02BC]");
+    private static final char TYPOGRAPHIC_APOSTROPHE = '\u2019';
     private static final DateTimeFormatter DAY_MONTH_YEAR_SLASH_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DAY_MONTH_YEAR_DASH_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     private static final DateTimeFormatter MONTH_DAY_YEAR_SLASH_FORMAT = DateTimeFormatter.ofPattern("MM/dd/yyyy");
@@ -66,6 +70,10 @@ public class SearchAndReplaceQueries {
             + "large scopes). `matchCase` keeps only the matches in the case of the term (default false: any case). "
             + "`matchCase` true pairs with the searchMode EXACT_MATCH of previewReplace and replaceInNodes, and false "
             + "with CASE_INSENSITIVE: the replacement then changes the matches that the search finds replaceable. "
+            + "`wholeWord` keeps only the matches that no letter, digit or underscore touches, such as \"Durin\" in "
+            + "\"Durin's\" and not \"dwarve\" in \"Dwarves\" (default false); send the same value to previewReplace and "
+            + "replaceInNodes. The search treats the straight and the typographic apostrophe as one; a match with the other "
+            + "apostrophe is not replaceable (DIFFERENT_SPELLING). "
             + "Requires the searchAndReplace permission on the site.")
     public GqlSearchNodesResult searchNodes(
             @GraphQLName("termToSearch") @GraphQLNonNull String termToSearch,
@@ -75,7 +83,8 @@ public class SearchAndReplaceQueries {
             @GraphQLName("limit") Integer limit,
             @GraphQLName("offset") Integer offset,
             @GraphQLName("deepSearch") Boolean deepSearch,
-            @GraphQLName("matchCase") Boolean matchCase
+            @GraphQLName("matchCase") Boolean matchCase,
+            @GraphQLName("wholeWord") Boolean wholeWord
     ) throws RepositoryException {
         String normalizedSearchTerm = InputValidation.normalizeSearchTerm(termToSearch);
         String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
@@ -110,7 +119,8 @@ public class SearchAndReplaceQueries {
             throw e;
         }
 
-        SearchRun run = new SearchRun(session, normalizedSearchTerm, mode, safeFilters, normalizedLanguage, scopePath, maxResults, skip);
+        SearchRun run = new SearchRun(session, normalizedSearchTerm, mode, Boolean.TRUE.equals(wholeWord), safeFilters, normalizedLanguage,
+                scopePath, maxResults, skip);
         boolean truncated = collectResults(run, queryResult.getNodes());
 
         // The scan reads every node of the search scope, the site or the path filter: only on request, and only when the
@@ -208,6 +218,7 @@ public class SearchAndReplaceQueries {
             + "holds an error instead of changes when the item is missing, unreadable, outside the site or a translation "
             + "node, or when a value cannot be read or replaced. "
             + "`searchMode` defaults to CASE_INSENSITIVE; send EXACT_MATCH after a searchNodes call with `matchCase` true. "
+            + "`wholeWord` true leaves an occurrence inside a longer word as it is; send the `wholeWord` of the searchNodes call. "
             + "Requires the searchAndReplace permission on the site.")
     public List<GqlReplacePreview> previewReplace(
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
@@ -215,9 +226,10 @@ public class SearchAndReplaceQueries {
             @GraphQLName("termToReplace") @GraphQLNonNull String termToReplace,
             @GraphQLName("replacementTerm") @GraphQLNonNull String replacementTerm,
             @GraphQLName("language") @GraphQLNonNull String language,
-            @GraphQLName("searchMode") GqlSearchMode searchMode
+            @GraphQLName("searchMode") GqlSearchMode searchMode,
+            @GraphQLName("wholeWord") Boolean wholeWord
     ) throws RepositoryException {
-        PreviewCall call = openPreview(siteKey, properties, termToReplace, replacementTerm, language, searchMode);
+        PreviewCall call = openPreview(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wholeWord);
         List<GqlReplacePreview> previews = new ArrayList<>();
         for (Map.Entry<String, Set<String>> entry : call.propertiesByNode.entrySet()) {
             String uuid = entry.getKey();
@@ -252,9 +264,10 @@ public class SearchAndReplaceQueries {
             @GraphQLName("termToReplace") @GraphQLNonNull String termToReplace,
             @GraphQLName("replacementTerm") @GraphQLNonNull String replacementTerm,
             @GraphQLName("language") @GraphQLNonNull String language,
-            @GraphQLName("searchMode") GqlSearchMode searchMode
+            @GraphQLName("searchMode") GqlSearchMode searchMode,
+            @GraphQLName("wholeWord") Boolean wholeWord
     ) throws RepositoryException {
-        PreviewCall call = openPreview(siteKey, properties, termToReplace, replacementTerm, language, searchMode);
+        PreviewCall call = openPreview(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wholeWord);
         int occurrences = 0;
         int changedProperties = 0;
         int items = 0;
@@ -296,7 +309,8 @@ public class SearchAndReplaceQueries {
 
     /** Checks the arguments of a preview, opens the caller's session and requires the permission on the site. */
     private static PreviewCall openPreview(String siteKey, List<GqlPropertyRefInput> properties, String termToReplace,
-                                           String replacementTerm, String language, GqlSearchMode searchMode) throws RepositoryException {
+                                           String replacementTerm, String language, GqlSearchMode searchMode, Boolean wholeWord)
+            throws RepositoryException {
         String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
         String normalizedLanguage = InputValidation.normalizeLanguage(language);
         String normalizedTerm = InputValidation.normalizeSearchTerm(termToReplace);
@@ -305,7 +319,7 @@ public class SearchAndReplaceQueries {
         }
         Map<String, Set<String>> propertiesByNode = InputValidation.groupProperties(properties);
         ReplaceEngine.Request request = new ReplaceEngine.Request(normalizedTerm, replacementTerm,
-                InputValidation.toMode(searchMode, normalizedTerm));
+                InputValidation.toMode(searchMode, normalizedTerm), Boolean.TRUE.equals(wholeWord));
 
         JCRSessionWrapper session = SiteAccess.openEditSession(normalizedLanguage);
         SiteAccess.requirePermission(session, validatedSiteKey);
@@ -339,6 +353,7 @@ public class SearchAndReplaceQueries {
         private final JCRSessionWrapper session;
         private final String term;
         private final TextReplacer.Mode mode;
+        private final boolean wholeWord;
         private final GqlSearchFiltersInput filters;
         private final String language;
         private final String scopePath;
@@ -352,11 +367,12 @@ public class SearchAndReplaceQueries {
         private int scanned;
         private int toSkip;
 
-        private SearchRun(JCRSessionWrapper session, String term, TextReplacer.Mode mode, GqlSearchFiltersInput filters,
+        private SearchRun(JCRSessionWrapper session, String term, TextReplacer.Mode mode, boolean wholeWord, GqlSearchFiltersInput filters,
                           String language, String scopePath, int maxResults, int toSkip) {
             this.session = session;
             this.term = term;
             this.mode = mode;
+            this.wholeWord = wholeWord;
             this.filters = filters;
             this.language = language;
             this.scopePath = scopePath;
@@ -557,18 +573,27 @@ public class SearchAndReplaceQueries {
         return qom.createQuery(selector, constraint, null, null);
     }
 
-    private String buildFullTextSearchExpression(String rawTerm) {
+    /**
+     * The full-text expression of the term: the term, the term without accents, and each of them with straight and with
+     * typographic apostrophes, as phrases joined with OR. The index finds "Durin’s" for "Durin's", not the other way.
+     */
+    static String buildFullTextSearchExpression(String rawTerm) {
         String normalized = rawTerm == null ? "" : rawTerm.trim();
-        // Wrap user term in quotes and escape special characters to avoid query parser errors.
-        String escapedRaw = normalized.replace("\\", "\\\\").replace("\"", "\\\"");
-        String folded = stripDiacritics(normalized);
-        String escapedFolded = folded.replace("\\", "\\\\").replace("\"", "\\\"");
-
-        if (!escapedFolded.equalsIgnoreCase(escapedRaw) && !escapedFolded.isEmpty()) {
-            return "\"" + escapedRaw + "\" OR \"" + escapedFolded + "\"";
+        Map<String, String> variants = new LinkedHashMap<>();
+        for (String spelling : new String[]{normalized, stripDiacritics(normalized)}) {
+            String straight = foldApostrophes(spelling);
+            for (String variant : new String[]{spelling, straight, straight.replace('\'', TYPOGRAPHIC_APOSTROPHE)}) {
+                if (!variant.isEmpty()) {
+                    variants.putIfAbsent(variant.toLowerCase(Locale.ROOT), variant);
+                }
+            }
         }
-
-        return "\"" + escapedRaw + "\"";
+        StringJoiner expression = new StringJoiner(" OR ");
+        for (String variant : variants.values()) {
+            // A phrase, with its backslashes and quotes escaped for the query parser
+            expression.add("\"" + variant.replace("\\", "\\\\").replace("\"", "\\\"") + "\"");
+        }
+        return expression.length() == 0 ? "\"\"" : expression.toString();
     }
 
     private GqlSearchResultNode createSearchResultNode(SearchRun run, JCRNodeWrapper node) {
@@ -606,7 +631,7 @@ public class SearchAndReplaceQueries {
                 collectMatchingProperties(run, translationNode, node, matches);
             }
             collectMatchingProperties(run, node, node, matches);
-            if (isListed(run, SYSTEM_NAME_PROPERTY) && contains(node.getName(), run.term, run.mode)) {
+            if (isListed(run, SYSTEM_NAME_PROPERTY) && contains(run, node.getName())) {
                 matches.put(SYSTEM_NAME_PROPERTY, new GqlPropertyMatch(SYSTEM_NAME_PROPERTY, node.getName(),
                         propertyLabel(node, SYSTEM_NAME_PROPERTY), GqlNotReplaceableReason.SYSTEM_NAME));
             }
@@ -662,9 +687,15 @@ public class SearchAndReplaceQueries {
                     continue;
                 }
                 String raw = String.join("\n", matchingValues);
-                GqlNotReplaceableReason reason = reference ? GqlNotReplaceableReason.REFERENCE
-                        : notReplaceableReason(ownerNode, propName, raw, run.term, run.mode);
-                matches.put(propName, new GqlPropertyMatch(propName, raw, propertyLabel(ownerNode, propName), reason));
+                String label = propertyLabel(ownerNode, propName);
+                if (reference) {
+                    matches.put(propName, new GqlPropertyMatch(propName, raw, label, GqlNotReplaceableReason.REFERENCE));
+                    continue;
+                }
+                TextFields.Kind kind = TextFields.kindOf(ownerNode, propName);
+                GqlPropertyMatch match = new GqlPropertyMatch(propName, raw, label, notReplaceableReason(ownerNode, propName, raw, run, kind));
+                match.setInsideWord(match.isReplaceable() && !run.wholeWord && insideWord(raw, run.term, run.mode, kind));
+                matches.put(propName, match);
             }
         } catch (RepositoryException e) {
             logger.debug("Unable to inspect matching properties on node {}", sourceNode, e);
@@ -680,7 +711,7 @@ public class SearchAndReplaceQueries {
     /** The string value when it contains the term, or {@code null}. */
     private String matchingText(SearchRun run, Value value) throws RepositoryException {
         String raw = value != null ? value.getString() : null;
-        return contains(raw, run.term, run.mode) ? raw : null;
+        return contains(run, raw) ? raw : null;
     }
 
     /**
@@ -708,7 +739,7 @@ public class SearchAndReplaceQueries {
     /** Whether the system name of the item, or its title in the language of the search, holds the term. */
     private boolean nameOrTitleHolds(SearchRun run, JCRNodeWrapper node) {
         try {
-            return contains(node.getName(), run.term, run.mode) || contains(titleOf(node, run.language), run.term, run.mode);
+            return contains(run, node.getName()) || contains(run, titleOf(node, run.language));
         } catch (RepositoryException e) {
             logger.warn("Cannot read the title of {}: {}", node.getPath(), e.getMessage());
             return false;
@@ -736,12 +767,13 @@ public class SearchAndReplaceQueries {
     /**
      * Tells why the replacement the UI runs (in the case mode of the search, text only) would not change
      * the property of the item, or {@code null} when it would. Search also finds a term written with other accents or
-     * split by markup ("Caf&eacute;", "Ac&lt;em&gt;me"); such a match is shown but is not replaceable. Neither is a
+     * apostrophes, or split by markup ("Caf&eacute;", "Durin’s", "Ac&lt;em&gt;me"); such a match is shown but is not
+     * replaceable. Neither is a
      * rich text with a link whose target no longer exists, which a replacement would remove.
      */
-    private GqlNotReplaceableReason notReplaceableReason(JCRNodeWrapper item, String propertyName, String value, String searchTerm,
-                                                         TextReplacer.Mode mode) {
-        GqlNotReplaceableReason textReason = notReplaceableReason(value, searchTerm, mode, TextFields.kindOf(item, propertyName));
+    private GqlNotReplaceableReason notReplaceableReason(JCRNodeWrapper item, String propertyName, String value, SearchRun run,
+                                                         TextFields.Kind kind) {
+        GqlNotReplaceableReason textReason = notReplaceableReason(value, run.term, run.mode, run.wholeWord, kind);
         if (textReason != null) {
             return textReason;
         }
@@ -754,41 +786,62 @@ public class SearchAndReplaceQueries {
     }
 
     /** The reason that the text alone gives: not a text field, or no match that the replacement changes. */
-    static GqlNotReplaceableReason notReplaceableReason(String value, String searchTerm, TextReplacer.Mode mode, TextFields.Kind kind) {
+    static GqlNotReplaceableReason notReplaceableReason(String value, String searchTerm, TextReplacer.Mode mode, boolean wholeWord,
+                                                        TextFields.Kind kind) {
         if (kind == null) {
             return GqlNotReplaceableReason.NOT_A_TEXT_FIELD;
         }
-        if (TextReplacer.apply(value, searchTerm, "", mode, kind).getOccurrences() == 0) {
+        if (TextReplacer.count(value, searchTerm, "", mode, wholeWord, kind, new TextReplacer.RegexBudget()) == 0) {
             return GqlNotReplaceableReason.DIFFERENT_SPELLING;
         }
         return null;
     }
 
-    /** Whether the value contains the term, with other accents or markup too; in any case unless {@code EXACT_MATCH}. */
-    private boolean contains(String value, String searchTerm, TextReplacer.Mode mode) {
-        if (value == null || searchTerm == null) {
+    /**
+     * Whether an occurrence that a replacement ignoring whole words changes in the text field sits inside a longer
+     * word, such as "dwarve" in "Dwarves".
+     */
+    static boolean insideWord(String value, String searchTerm, TextReplacer.Mode mode, TextFields.Kind kind) {
+        if (kind == null) {
+            return false;
+        }
+        TextReplacer.RegexBudget budget = new TextReplacer.RegexBudget();
+        return TextReplacer.count(value, searchTerm, "", mode, false, kind, budget)
+                > TextReplacer.count(value, searchTerm, "", mode, true, kind, budget);
+    }
+
+    /**
+     * Whether the value contains the term of the search, with other accents, markup or apostrophes too; in any case
+     * unless {@code EXACT_MATCH}; as a whole word when the search asks for whole words ({@link Words}).
+     */
+    private boolean contains(SearchRun run, String value) {
+        if (value == null || run.term == null) {
             return false;
         }
 
-        boolean ignoreCase = mode != TextReplacer.Mode.EXACT_MATCH;
+        boolean ignoreCase = run.mode != TextReplacer.Mode.EXACT_MATCH;
         String valueCased = ignoreCase ? value.toLowerCase(Locale.ROOT) : value;
         String normalizedValue = normalizeTextForSearch(valueCased);
-        String termCased = ignoreCase ? searchTerm.toLowerCase(Locale.ROOT) : searchTerm;
+        String termCased = ignoreCase ? run.term.toLowerCase(Locale.ROOT) : run.term;
         String normalizedTerm = normalizeTextForSearch(termCased);
 
-        if (valueCased.contains(termCased)) {
-            return true;
-        }
-        if (stripDiacritics(valueCased).contains(stripDiacritics(termCased))) {
-            return true;
-        }
-        if (normalizedValue.contains(normalizedTerm)) {
-            return true;
-        }
-        return stripDiacritics(normalizedValue).contains(stripDiacritics(normalizedTerm));
+        return holds(valueCased, termCased, run.wholeWord)
+                || holds(stripDiacritics(valueCased), stripDiacritics(termCased), run.wholeWord)
+                || holds(normalizedValue, normalizedTerm, run.wholeWord)
+                || holds(stripDiacritics(normalizedValue), stripDiacritics(normalizedTerm), run.wholeWord);
     }
 
-    private String stripDiacritics(String value) {
+    /** Whether the text holds the term, either apostrophe standing for the other. */
+    private static boolean holds(String text, String term, boolean wholeWord) {
+        return Words.contains(foldApostrophes(text), foldApostrophes(term), wholeWord);
+    }
+
+    /** The text with every typographic apostrophe written as a straight one. */
+    static String foldApostrophes(String text) {
+        return OTHER_APOSTROPHES.matcher(text).replaceAll("'");
+    }
+
+    private static String stripDiacritics(String value) {
         if (value == null) {
             return "";
         }

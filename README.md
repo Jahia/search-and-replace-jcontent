@@ -38,6 +38,11 @@ It provides:
   - Case-insensitive matching, unless `matchCase` is set (the "Match case" box under the search
     field, off by default): then "Acme" finds "Acme Corp" but not "ACME CORP".
   - Accent/diacritics tolerant matching.
+  - Apostrophe tolerant matching: the straight apostrophe, the typographic ones (’ ‘) and the modifier
+    letter apostrophe (ʼ) count as one, so `Durin's` also finds "Durin’s".
+  - Whole words when `wholeWord` is set (the "Whole word" box, off by default): no letter, digit or
+    underscore may touch a hit, on a side where the term starts or ends with one. "dwarve" then finds
+    "a dwarve" and not "Dwarves"; "Durin" still finds "Durin's".
   - HTML-aware text normalization (richtext content is searchable).
 - Property types scanned:
   - `STRING`
@@ -73,15 +78,23 @@ It provides:
   so it runs only on request.
 - A match is **replaceable** when it is a text field and the replacement would change it. Other matches
   carry `notReplaceableReason`: `NOT_A_TEXT_FIELD` (system property, link, list value),
-  `DIFFERENT_SPELLING` (only inside markup, with other accents, "cafe" for "Café", or split by
-  formatting), `SYSTEM_NAME`, `REFERENCE` or `MISSING_LINK_TARGET` (a rich text with a link or an image
+  `DIFFERENT_SPELLING` (only inside markup, with other accents, "cafe" for "Café", with the other
+  apostrophe, "Durin’s" for `Durin's`, or split by formatting), `SYSTEM_NAME`, `REFERENCE` or `MISSING_LINK_TARGET` (a rich text with a link or an image
   whose target no longer exists, which a replacement would remove). The UI shows such a row muted, with the reason, and its
   checkbox greyed out: it cannot be selected. Filters, sorting and paging treat it as any other row.
+- A replaceable match carries `insideWord` true when the replacement changes a hit inside a longer word,
+  such as "dwarve" in "Dwarves". The UI then says "part of a longer word" in the row, which stays
+  selectable. It is always false with `wholeWord`.
 
 ### Replace
 - Supports `EXACT_MATCH`, `CASE_INSENSITIVE`, and `REGEX`. The UI sends `EXACT_MATCH` when Match case
   is checked and `CASE_INSENSITIVE` otherwise, so the preview and the replacement keep the case of the
-  search.
+  search. It also sends the `wholeWord` of the search, so a whole-word search never replaces a hit inside
+  a longer word.
+- `CASE_INSENSITIVE` writes the replacement in the case of each hit: in capitals for a hit in capitals,
+  with a capital first letter for a hit that has one, as typed otherwise. Replacing "dwarf" with "dwarve"
+  turns "Dwarf, DWARF and dwarf" into "Dwarve, DWARVE and dwarve". A replacement that differs from the
+  term only by its case, such as "deathless" for "Deathless", is written as typed everywhere.
 - **Selected properties only:** the caller names each property with its item (`properties`, pairs of
   `nodeUuid` and `name`), as the search lists them. Nothing else of the item changes, and nothing below
   it: not the content of a page's areas, not a sub-page. Example: a news with "Jahia" in its title and
@@ -137,7 +150,7 @@ It provides:
   on Search closes it and runs the search. While Search can run and the bar or the options differ from
   the ones of the results shown, a line beside the Search button says "Click Search to apply the
   changes". With no results, Clear filters empties the bar and runs the search again.
-- The Match case and "Also find parts of words" options apply to the next search too: checking or
+- The Match case, Whole word and "Also find parts of words" options apply to the next search too: checking or
   unchecking one leaves the results and the selection as they are. The results shown, their highlight
   and the replacement keep the options of the search that found them.
   - Content type: one or more of the editorial types of the site and of the types of the results, with
@@ -230,10 +243,10 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
 `nodeTypeProperties`.
 
 ### Query operations
-- `searchNodes(termToSearch, siteKey, language, filters, limit, offset, deepSearch, matchCase)`
+- `searchNodes(termToSearch, siteKey, language, filters, limit, offset, deepSearch, matchCase, wholeWord)`
 - `nodeTypes(siteKey)`
 - `nodeTypeProperties(siteKey, nodeType)`
-- `previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`:
+- `previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wholeWord)`:
   one preview per item, in the order of `properties`, with each of its properties that
   `replaceInNodes` would change, without writing; an item that cannot be read gets an `error` instead
   of failing the call. The `label` of a property preview is the label of its definition in
@@ -243,14 +256,14 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
   occurrence that its replacement leaves as it is does not count. The
   replace dialog shows this preview, one page of items at a time: it sends the properties of the items
   of the page shown only.
-- `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`:
+- `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wholeWord)`:
   the same arguments, rules and limits as `previewReplace`, summed up: `occurrences`, `properties` and
   `items` that the replacement changes. An item that cannot be previewed counts in `failedItems` only,
   and the dialog then names how many items may fail. It counts without building the new values. The
   replace dialog sends it the properties of the whole selection, once per preview.
 
 ### Mutation operations
-- `replaceInNodes(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`
+- `replaceInNodes(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wholeWord)`
 
 ### Input/Enums
 - `InputSearchAndReplaceSearchFiltersInput` (generated from `SearchAndReplaceSearchFiltersInput`)

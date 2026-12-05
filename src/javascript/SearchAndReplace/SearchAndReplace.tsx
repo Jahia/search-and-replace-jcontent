@@ -26,7 +26,7 @@ import {ResultSidePanel, useResultSidePanel} from './components/ResultSidePanel.
 import styles from './SearchAndReplace.module.scss';
 
 const SEARCH_RESULT_LIMIT = 200;
-const DEFAULT_OPTIONS: SearchOptions = {matchCase: false, deepSearch: false};
+const DEFAULT_OPTIONS: SearchOptions = {matchCase: false, wholeWord: false, deepSearch: false};
 
 interface SearchAndReplaceProps {
     readonly siteKey: string;
@@ -183,7 +183,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     const hasResults = resultRows.length > 0;
     const appliedFilterCount = Object.keys(appliedFilters).length;
     const canSearch = Boolean(searchTerm.trim());
-    const optionsChanged = searchOptions.matchCase !== appliedOptions.matchCase || searchOptions.deepSearch !== appliedOptions.deepSearch;
+    const optionsChanged = (Object.keys(DEFAULT_OPTIONS) as Array<keyof SearchOptions>).some(option => searchOptions[option] !== appliedOptions[option]);
     const searchPending = canSearch && Boolean(currentSearchTerm) && (optionsChanged || !sameFilters(filters, appliedFilters));
     const searchButtonRef = useRef<HTMLButtonElement>(null);
     useClickThroughSelectorOverlay(searchButtonRef);
@@ -272,6 +272,14 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 label={t('label.matchCase')}
                                 checked={searchOptions.matchCase}
                                 onChange={(_event: unknown, _value: unknown, checked: boolean) => setSearchOptions(current => ({...current, matchCase: checked}))}
+                            />
+                            <CheckboxItem
+                                id="search-and-replace-whole-word"
+                                className={styles.wholeWord}
+                                value="wholeWord"
+                                label={t('label.wholeWord')}
+                                checked={searchOptions.wholeWord}
+                                onChange={(_event: unknown, _value: unknown, checked: boolean) => setSearchOptions(current => ({...current, wholeWord: checked}))}
                             />
                             <CheckboxItem
                                 id="search-and-replace-deep-search"
@@ -384,7 +392,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                             selectedLanguage={selectedLanguage}
                                             siteKey={siteKey}
                                             searchTerm={currentSearchTerm}
-                                            matchCase={appliedOptions.matchCase}
+                                            options={appliedOptions}
                                             selectedRows={selectedRows}
                                             previewedRowId={previewedRowId}
                                             onSelectionChange={setSelectedRows}
@@ -405,7 +413,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                             siteKey={siteKey}
                             selectedRows={resultRows.filter(isReplaceableRow).filter(row => selectedRows.includes(row.id))}
                             searchTerm={currentSearchTerm}
-                            matchCase={appliedOptions.matchCase}
+                            options={appliedOptions}
                             onClose={() => setReplaceModalOpen(false)}
                             onReplaceComplete={handleReplaceComplete}
                         />

@@ -1,5 +1,7 @@
 package org.jahia.modules.searchandreplace.service;
 
+import org.apache.commons.lang.StringEscapeUtils;
+
 import java.util.BitSet;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -11,6 +13,9 @@ import java.util.regex.Pattern;
  * comments and the content of {@code script} and {@code style} elements are never changed. A {@code >}
  * inside a quoted attribute value belongs to its tag. In rich text, a match never starts or ends inside a
  * character reference such as {@code &#39;}.
+ * Ignoring case, each occurrence gets the replacement in its own case ({@link ReplacementCase}). With whole words
+ * ({@link Words}), an occurrence inside a longer word is left as it is; in rich text, a character reference that stands
+ * for a letter, such as {@code &eacute;}, belongs to the word.
  * A regular expression runs for at most {@link #REGEX_TIMEOUT_MILLIS} on one value, and for at most
  * {@link #REGEX_CALL_TIMEOUT_MILLIS} over all the values that share a {@link RegexBudget}, so a pattern with
  * catastrophic backtracking fails with {@link RegexTimeoutException} instead of holding the thread.
@@ -190,7 +195,19 @@ public final class TextReplacer {
      * @see #apply(String, String, String, Mode, TextFields.Kind)
      */
     public static Result apply(String value, String term, String replacement, Mode mode, TextFields.Kind kind, RegexBudget budget) {
-        return run(value, term, replacement, mode, kind, budget, true);
+        return apply(value, term, replacement, mode, false, kind, budget);
+    }
+
+    /**
+     * Replaces every occurrence of the term in the value, as a whole word when {@code wholeWord} is true
+     * ({@link Words}), and counts the occurrences it changed.
+     *
+     * @param wholeWord whether an occurrence inside a longer word is left as it is
+     * @see #apply(String, String, String, Mode, TextFields.Kind, RegexBudget)
+     */
+    public static Result apply(String value, String term, String replacement, Mode mode, boolean wholeWord, TextFields.Kind kind,
+                               RegexBudget budget) {
+        return run(value, term, replacement, mode, wholeWord, kind, budget, true);
     }
 
     /**
@@ -201,34 +218,87 @@ public final class TextReplacer {
      * @return the number of occurrences the replacement changes, 0 when nothing changes
      */
     public static int count(String value, String term, String replacement, Mode mode, TextFields.Kind kind, RegexBudget budget) {
-        return run(value, term, replacement, mode, kind, budget, false).getOccurrences();
+        return count(value, term, replacement, mode, false, kind, budget);
     }
 
-    private static Result run(String value, String term, String replacement, Mode mode, TextFields.Kind kind, RegexBudget budget,
-                              boolean build) {
+    /**
+     * Counts the occurrences that {@link #apply(String, String, String, Mode, boolean, TextFields.Kind, RegexBudget)}
+     * changes in the value, without building the new value.
+     *
+     * @return the number of occurrences the replacement changes, 0 when nothing changes
+     */
+    public static int count(String value, String term, String replacement, Mode mode, boolean wholeWord, TextFields.Kind kind,
+                            RegexBudget budget) {
+        return run(value, term, replacement, mode, wholeWord, kind, budget, false).getOccurrences();
+    }
+
+    private static Result run(String value, String term, String replacement, Mode mode, boolean wholeWord, TextFields.Kind kind,
+                              RegexBudget budget, boolean build) {
         if (value == null || term == null || term.isEmpty()) {
             return new Result(value, 0);
         }
         long start = System.nanoTime();
         try {
             Output output = new Output(maxLength(value), build ? new StringBuilder(value.length()) : null);
-            return replaceValue(value, term, replacement, mode, kind, budget.deadlineFrom(start), output);
+            Rule rule = new Rule(term, replacement == null ? "" : replacement, mode, wholeWord, kind == TextFields.Kind.HTML);
+            return replaceValue(value, rule, budget.deadlineFrom(start), output);
         } finally {
             budget.spend(System.nanoTime() - start);
         }
     }
 
-    private static Result replaceValue(String value, String term, String replacement, Mode mode, TextFields.Kind kind, Deadline deadline,
-                                       Output output) {
-        String safeReplacement = replacement == null ? "" : replacement;
-        if (kind != TextFields.Kind.HTML) {
-            int occurrences = replaceText(value, term, safeReplacement, mode, deadline, null, output);
-            return new Result(output.finish(), occurrences);
+    /**
+     * How the occurrences of a term are found and replaced in one value. With {@link Mode#CASE_INSENSITIVE}, each
+     * occurrence gets the replacement in its own case ({@link ReplacementCase}), unless the replacement differs from the
+     * term only by its case: the editor then changes the case, and every occurrence gets the replacement as typed.
+     */
+    private static final class Rule {
+        private final Pattern pattern;
+        private final Mode mode;
+        private final boolean wholeWord;
+        private final boolean html;
+        private final String replacement;
+        private final boolean keepCase;
+
+        private Rule(String term, String replacement, Mode mode, boolean wholeWord, boolean html) {
+            this.mode = mode == null ? Mode.CASE_INSENSITIVE : mode;
+            this.wholeWord = wholeWord;
+            this.html = html;
+            this.replacement = replacement;
+            this.keepCase = this.mode == Mode.CASE_INSENSITIVE && !replacement.equalsIgnoreCase(term);
+            if (this.mode == Mode.REGEX) {
+                pattern = Pattern.compile(term);
+                return;
+            }
+            // In HTML text, '&', '<' and '>' are written as entities: match them the same way.
+            String matched = html ? escapeText(term) : term;
+            String literal = wholeWord ? Words.wholeWordPattern(matched, Pattern.quote(matched)) : Pattern.quote(matched);
+            pattern = this.mode == Mode.EXACT_MATCH ? Pattern.compile(literal)
+                    : Pattern.compile(literal, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         }
 
-        // In HTML text, '&', '<' and '>' are written as entities: match and insert them the same way.
-        String htmlTerm = mode == Mode.REGEX ? term : escapeText(term);
-        String htmlReplacement = mode == Mode.REGEX ? safeReplacement : escapeText(safeReplacement);
+        private Matcher matcher(String text, Deadline deadline) {
+            return pattern.matcher(mode == Mode.REGEX ? new DeadlineCharSequence(text, deadline) : text);
+        }
+
+        /** The text that replaces the occurrence, or {@code null} when the matcher expands the replacement (regular expression). */
+        private String literalFor(String occurrence) {
+            if (mode == Mode.REGEX) {
+                return null;
+            }
+            String typed = keepCase
+                    ? ReplacementCase.inCaseOf(html ? CHARACTER_REFERENCE.matcher(occurrence).replaceAll("") : occurrence, replacement)
+                    : replacement;
+            // In HTML text, the replacement is inserted as text
+            return html ? escapeText(typed) : typed;
+        }
+    }
+
+    private static Result replaceValue(String value, Rule rule, Deadline deadline, Output output) {
+        if (!rule.html) {
+            int occurrences = replaceText(value, rule, deadline, null, output);
+            return new Result(output.finish(), occurrences);
+        }
 
         int occurrences = 0;
         int cursor = 0;
@@ -240,14 +310,13 @@ public final class TextReplacer {
             if (end < 0) {
                 break;
             }
-            occurrences += replaceOutsideRawText(value.substring(cursor, start), rawTextElement, htmlTerm, htmlReplacement, mode, deadline,
-                    output);
+            occurrences += replaceOutsideRawText(value.substring(cursor, start), rawTextElement, rule, deadline, output);
             String tag = value.substring(start, end);
             output.copy(tag, 0);
             rawTextElement = nextRawTextElement(rawTextElement, tag);
             cursor = end;
         }
-        occurrences += replaceOutsideRawText(value.substring(cursor), rawTextElement, htmlTerm, htmlReplacement, mode, deadline, output);
+        occurrences += replaceOutsideRawText(value.substring(cursor), rawTextElement, rule, deadline, output);
         return new Result(output.finish(), occurrences);
     }
 
@@ -375,13 +444,12 @@ public final class TextReplacer {
     }
 
     // The content of a script or style element is copied as it is
-    private static int replaceOutsideRawText(String text, String rawTextElement, String term, String replacement, Mode mode, Deadline deadline,
-                                             Output output) {
+    private static int replaceOutsideRawText(String text, String rawTextElement, Rule rule, Deadline deadline, Output output) {
         if (rawTextElement != null) {
             output.copy(text, 0);
             return 0;
         }
-        return replaceText(text, term, replacement, mode, deadline, insideCharacterReferences(text), output);
+        return replaceText(text, rule, deadline, insideCharacterReferences(text), output);
     }
 
     /** The positions strictly inside the character references of HTML text, such as those of "#39" in "&#39;". */
@@ -405,45 +473,63 @@ public final class TextReplacer {
     /**
      * Appends the text, with each occurrence of the term replaced, to the output, as {@link Matcher#replaceAll(String)}
      * does, and returns the number of occurrences whose replacement differs from them. An occurrence that starts or
-     * ends at a position of {@code protectedPositions}, when given, is left as it is.
+     * ends at a position of {@code protectedPositions}, when given, is left as it is, and so is one inside a longer word
+     * when the rule asks for whole words. {@code protectedPositions} is given for HTML text only.
      */
-    private static int replaceText(String text, String term, String replacement, Mode mode, Deadline deadline,
-                                   BitSet protectedPositions, Output output) {
+    private static int replaceText(String text, Rule rule, Deadline deadline, BitSet protectedPositions, Output output) {
         if (text.isEmpty()) {
             return 0;
         }
-        Matcher matcher;
-        String matcherReplacement;
-        String literalReplacement = replacement;
-        switch (mode == null ? Mode.CASE_INSENSITIVE : mode) {
-            case REGEX:
-                matcher = Pattern.compile(term).matcher(new DeadlineCharSequence(text, deadline));
-                matcherReplacement = replacement;
-                literalReplacement = null;
-                break;
-            case EXACT_MATCH:
-                matcher = Pattern.compile(Pattern.quote(term)).matcher(text);
-                matcherReplacement = Matcher.quoteReplacement(replacement);
-                break;
-            case CASE_INSENSITIVE:
-            default:
-                matcher = Pattern.compile(Pattern.quote(term), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(text);
-                matcherReplacement = Matcher.quoteReplacement(replacement);
-        }
+        Matcher matcher = rule.matcher(text, deadline);
         int occurrences = 0;
         int copied = 0;
         while (matcher.find()) {
-            if (protectedPositions != null && (protectedPositions.get(matcher.start()) || protectedPositions.get(matcher.end()))) {
+            int start = matcher.start();
+            int end = matcher.end();
+            if (protectedPositions != null && (protectedPositions.get(start) || protectedPositions.get(end))) {
                 continue;
             }
-            String replaced = output.replace(matcher, copied, matcherReplacement, literalReplacement);
-            copied = matcher.end();
-            if (!replaced.equals(matcher.group())) {
+            if (rule.wholeWord && (!Words.isWholeWordAt(text, start, end)
+                    || (protectedPositions != null && touchesWordReference(text, start, end)))) {
+                continue;
+            }
+            String occurrence = matcher.group();
+            String literal = rule.literalFor(occurrence);
+            String replaced = output.replace(matcher, copied, literal == null ? rule.replacement : Matcher.quoteReplacement(literal), literal);
+            copied = end;
+            if (!replaced.equals(occurrence)) {
                 occurrences++;
             }
         }
         output.copy(text, copied);
         return occurrences;
+    }
+
+    /**
+     * Whether a character reference that stands for a word character, such as {@code &eacute;}, touches the occurrence
+     * at {@code [start, end)} of HTML text, on a side where the occurrence starts or ends with a word character.
+     */
+    private static boolean touchesWordReference(String text, int start, int end) {
+        if (start > 0 && text.charAt(start - 1) == ';' && Words.isWordCharacter(text.codePointAt(start))) {
+            int ampersand = text.lastIndexOf('&', start - 1);
+            if (ampersand >= 0 && isWordReference(text.substring(ampersand, start))) {
+                return true;
+            }
+        }
+        if (end < text.length() && text.charAt(end) == '&' && Words.isWordCharacter(text.codePointBefore(end))) {
+            Matcher reference = CHARACTER_REFERENCE.matcher(text).region(end, text.length());
+            return reference.lookingAt() && isWordReference(reference.group());
+        }
+        return false;
+    }
+
+    /** Whether the text is one character reference that stands for a word character. */
+    private static boolean isWordReference(String text) {
+        if (!CHARACTER_REFERENCE.matcher(text).matches()) {
+            return false;
+        }
+        String decoded = StringEscapeUtils.unescapeHtml(text);
+        return !decoded.equals(text) && decoded.codePointCount(0, decoded.length()) == 1 && Words.isWordCharacter(decoded.codePointAt(0));
     }
 
     /**
