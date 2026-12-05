@@ -71,6 +71,12 @@ describe('Search and replace - jContent app', () => {
                 {name: 'case-lower', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a quasar far away'}]},
                 {name: 'option-title', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Nebula clouds'}]},
                 {name: 'option-lower', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a nebula of gas'}]},
+                {name: 'language-sings', primaryNodeType: 'jnt:text', properties: [
+                    {name: 'text', language: 'en', value: 'A lyrebird sings'}, {name: 'text', language: 'fr', value: 'Un lyrebird chante'}
+                ]},
+                {name: 'language-dances', primaryNodeType: 'jnt:text', properties: [
+                    {name: 'text', language: 'en', value: 'A lyrebird dances'}, {name: 'text', language: 'fr', value: 'Un émeu court'}
+                ]},
                 {name: 'howl', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Dingo howls at night'}]},
                 {name: 'rich-marsupial', primaryNodeType: 'jnt:bigText', properties: [{name: 'text', language: 'en', value: RICH_BETTONG}]},
                 {name: 'long-name', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: `The bilby ${'digs long burrows in the red sand of the desert, '.repeat(8)}`}]},
@@ -162,6 +168,48 @@ describe('Search and replace - jContent app', () => {
         getComponentByAttr(Dropdown, 'aria-label', 'Content language').select('French (fr)');
         cy.get('[aria-label="Content language"]').should('contain.text', '(fr)');
         getComponentByAttr(Dropdown, 'data-cm-role', 'language-switcher').should('contain.text', 'en');
+    });
+
+    it('keeps the results and the selection when the language changes in the switcher or the list, and searches in the language of the list at Enter or Search', () => {
+        const searches: Array<GraphqlOperation['variables']> = [];
+        cy.intercept('POST', '**/modules/graphql', req => {
+            const operation = operationOf(req.body, 'SearchNodesQuery');
+            if (operation) {
+                searches.push(operation.variables);
+            }
+        });
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/fr/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('lyrebird{enter}');
+        cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Un lyrebird chante');
+        cy.get('table tbody tr').first().find('input[type=checkbox]').click();
+        getComponentByAttr(Dropdown, 'data-cm-role', 'language-switcher').select('English');
+        cy.get('[aria-label="Content language"]').should('contain.text', '(en)');
+        cy.get('[data-snr-role="search-pending"]').should('be.visible').and('have.text', 'Click Search to apply the changes');
+        cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Un lyrebird chante');
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
+        cy.get('input[placeholder="Enter text to search for..."]').type('{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.get('[data-snr-role="selected-count"]').should('not.exist');
+        cy.get('[data-snr-role="search-pending"]').should('not.exist');
+        cy.contains('tr', 'A lyrebird dances').find('input[type=checkbox]').click();
+        getComponentByAttr(Dropdown, 'aria-label', 'Content language').select('French (fr)');
+        cy.get('[data-snr-role="search-pending"]').should('be.visible');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
+        getComponentByAttr(Dropdown, 'aria-label', 'Content language').select('English (en)');
+        cy.get('[data-snr-role="search-pending"]').should('not.exist');
+        getComponentByAttr(Dropdown, 'aria-label', 'Content language').select('French (fr)');
+        cy.get('[data-snr-role="search"]').click();
+        cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Un lyrebird chante');
+        cy.get('[data-snr-role="selected-count"]').should('not.exist');
+        cy.wrap(searches).should(list => {
+            expect(list.map(variables => [variables?.termToSearch, variables?.language])).to.deep.equal([
+                ['lyrebird', 'fr'],
+                ['lyrebird', 'en'],
+                ['lyrebird', 'fr']
+            ]);
+        });
     });
 
     it('shows one row per matching property, and replaces the selected property only', () => {
