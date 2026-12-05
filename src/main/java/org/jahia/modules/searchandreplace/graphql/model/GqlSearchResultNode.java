@@ -118,8 +118,8 @@ public class GqlSearchResultNode {
     }
 
     @GraphQLField
-    @GraphQLDescription("The properties of this item that contain the term, one match per property. "
-            + "previewReplace and replaceInNodes take this item's uuid with a property name.")
+    @GraphQLDescription("The properties of this item whose text, or whose reference target, holds the term, one match "
+            + "per property. previewReplace and replaceInNodes take this item's uuid with a property name.")
     public List<GqlPropertyMatch> getMatchingProperties() {
         return matchingProperties;
     }

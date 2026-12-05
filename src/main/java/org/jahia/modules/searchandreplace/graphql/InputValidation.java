@@ -19,8 +19,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Validates and normalises the arguments of the search and replace fields. Every value that reaches
- * a JCR path, a query or a pattern goes through an allow-list here. Stateless and thread-safe.
+ * Validates and normalises the arguments of the search and replace fields. The site key, the language,
+ * the node types and the property names go through an allow-list here. The path filter has no allow-list:
+ * it must start with the path of the site, and no segment may be empty, "." or "..". Stateless and thread-safe.
  */
 final class InputValidation {
 

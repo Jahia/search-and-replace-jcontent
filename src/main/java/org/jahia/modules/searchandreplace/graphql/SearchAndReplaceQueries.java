@@ -59,10 +59,13 @@ public class SearchAndReplaceQueries {
 
     @GraphQLField
     @GraphQLDescription("Search for nodes containing a specific term, through the full-text index. "
-            + "Returns at most `limit` rows (default 200, maximum 1000) after skipping `offset` rows; `truncated` "
-            + "tells that more rows exist. `deepSearch` also scans every node of the site when the index finds "
-            + "nothing (finds parts of words, slow on large sites). `matchCase` keeps only the matches in the case of the term "
-            + "(default false: any case). Requires the searchAndReplace permission on the site.")
+            + "Returns at most `limit` items (default 200, maximum 1000) after skipping `offset` items, each with its "
+            + "matching properties; `truncated` tells that more items exist. `deepSearch` also scans every node of the "
+            + "search scope, the site or the path filter, when the index finds nothing (finds parts of words, slow on "
+            + "large scopes). `matchCase` keeps only the matches in the case of the term (default false: any case). "
+            + "`matchCase` true pairs with the searchMode EXACT_MATCH of previewReplace and replaceInNodes, and false "
+            + "with CASE_INSENSITIVE: the replacement then changes the matches that the search finds replaceable. "
+            + "Requires the searchAndReplace permission on the site.")
     public GqlSearchNodesResult searchNodes(
             @GraphQLName("termToSearch") @GraphQLNonNull String termToSearch,
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
@@ -95,7 +98,7 @@ public class SearchAndReplaceQueries {
         }
 
         QueryManager qm = session.getWorkspace().getQueryManager();
-        Query indexedQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, scopePath, safeFilters, true);
+        Query indexedQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, scopePath, safeFilters, "nt:base", true);
 
         QueryResult queryResult;
         try {
@@ -109,25 +112,33 @@ public class SearchAndReplaceQueries {
         SearchRun run = new SearchRun(session, normalizedSearchTerm, mode, safeFilters, normalizedLanguage, scopePath, maxResults, skip);
         boolean truncated = collectResults(run, queryResult.getNodes());
 
-        // The scan reads every node of the site: only on request, and only when the index found nothing.
+        // The scan reads every node of the search scope, the site or the path filter: only on request, and only when the
+        // index found nothing. One scan per type of the filter loads no node of another type.
         if (run.resultNodes.isEmpty() && run.processedNodeIds.isEmpty() && Boolean.TRUE.equals(deepSearch)) {
-            Query fallbackQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, scopePath, safeFilters, false);
-            QueryResult fallbackResult;
-            try {
-                logger.debug("Indexed query returned no results, running fallback scan query: {}", fallbackQuery.getStatement());
-                fallbackResult = fallbackQuery.execute();
-            } catch (RepositoryException e) {
-                logger.error("Fallback scan query failed for siteKey={} term='{}': {}", validatedSiteKey, normalizedSearchTerm, e.getMessage(), e);
-                throw e;
+            List<String> scanTypes = safeFilters != null && safeFilters.getNodeTypes() != null
+                    ? safeFilters.getNodeTypes() : Collections.singletonList("nt:base");
+            for (String scanType : scanTypes) {
+                Query fallbackQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, scopePath, safeFilters, scanType, false);
+                QueryResult fallbackResult;
+                try {
+                    logger.debug("Indexed query returned no results, running fallback scan query: {}", fallbackQuery.getStatement());
+                    fallbackResult = fallbackQuery.execute();
+                } catch (RepositoryException e) {
+                    logger.error("Fallback scan query failed for siteKey={} term='{}': {}", validatedSiteKey, normalizedSearchTerm, e.getMessage(), e);
+                    throw e;
+                }
+                truncated = collectResults(run, fallbackResult.getNodes()) || truncated;
+                if (truncated) {
+                    break;
+                }
             }
-            truncated = collectResults(run, fallbackResult.getNodes()) || truncated;
         }
 
         // The items that refer to a hit come after the hits, so an offset still pages through both.
         if (!truncated) {
             if (safeFilters != null && safeFilters.getPath() != null) {
                 // The path filter bounds the items that refer, not the items they point to: those are in the whole site.
-                Query siteQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, "/sites/" + validatedSiteKey, null, true);
+                Query siteQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, "/sites/" + validatedSiteKey, null, "nt:base", true);
                 collectReferenceTargets(run, siteQuery.execute().getNodes());
             }
             truncated = collectReferrers(run) || run.targetsLeftOver;
@@ -189,8 +200,11 @@ public class SearchAndReplaceQueries {
 
     @GraphQLField
     @GraphQLDescription("Preview, without writing, how replaceInNodes would change the given properties. "
-            + "Same arguments and rules as replaceInNodes; one preview per content item, in the order of the list, with an "
-            + "error instead of changes when the item cannot be read. Requires the searchAndReplace permission on the site.")
+            + "Same arguments and rules as replaceInNodes; one preview per content item, in the order of the list. A preview "
+            + "holds an error instead of changes when the item is missing, unreadable, outside the site or a translation "
+            + "node, or when a value cannot be read or replaced. "
+            + "`searchMode` defaults to CASE_INSENSITIVE; send EXACT_MATCH after a searchNodes call with `matchCase` true. "
+            + "Requires the searchAndReplace permission on the site.")
     public List<GqlReplacePreview> previewReplace(
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
             @GraphQLName("properties") @GraphQLNonNull List<GqlPropertyRefInput> properties,
@@ -217,7 +231,6 @@ public class SearchAndReplaceQueries {
             String uuid = entry.getKey();
             GqlReplacePreview preview = new GqlReplacePreview();
             preview.setNodeUuid(uuid);
-            preview.setPropertyPreviews(new ArrayList<>());
             try {
                 JCRNodeWrapper node = SearchAndReplaceMutations.getNodeInSite(session, uuid, validatedSiteKey);
                 preview.setNodePath(node.getPath());
@@ -228,6 +241,8 @@ public class SearchAndReplaceQueries {
                 }
             } catch (RepositoryException | RuntimeException e) {
                 preview.setError(e.getMessage());
+                logger.warn("Search and replace preview failed on node {}: {}", uuid, e.getMessage());
+                logger.debug("Search and replace preview failure on node {}", uuid, e);
             }
             previews.add(preview);
         }
@@ -236,8 +251,8 @@ public class SearchAndReplaceQueries {
 
     @GraphQLField
     @GraphQLDescription("Sum up, without writing, what replaceInNodes would change in the given properties: the occurrences "
-            + "of the term it replaces, the properties and the content items it changes. Same arguments, rules and limits "
-            + "as previewReplace; an item that cannot be read counts nothing. Requires the searchAndReplace permission on the site.")
+            + "of the term it replaces, the properties and the content items it changes, and the items whose preview holds "
+            + "an error. Same arguments, rules and limits as previewReplace. Requires the searchAndReplace permission on the site.")
     public GqlReplaceSummary previewReplaceSummary(
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
             @GraphQLName("properties") @GraphQLNonNull List<GqlPropertyRefInput> properties,
@@ -246,18 +261,26 @@ public class SearchAndReplaceQueries {
             @GraphQLName("language") @GraphQLNonNull String language,
             @GraphQLName("searchMode") GqlSearchMode searchMode
     ) throws RepositoryException {
+        return summarize(previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode));
+    }
+
+    /** Sums the previews: an item counts when it changes, and an item whose preview holds an error counts as failed. */
+    static GqlReplaceSummary summarize(List<GqlReplacePreview> previews) {
         int occurrences = 0;
         int changedProperties = 0;
         int items = 0;
-        for (GqlReplacePreview preview : previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode)) {
+        int failedItems = 0;
+        for (GqlReplacePreview preview : previews) {
             List<GqlPropertyPreview> propertyPreviews = preview.getPropertyPreviews();
-            if (!propertyPreviews.isEmpty()) {
+            if (preview.getError() != null) {
+                failedItems++;
+            } else if (!propertyPreviews.isEmpty()) {
                 items++;
                 changedProperties += propertyPreviews.size();
                 occurrences += propertyPreviews.stream().mapToInt(GqlPropertyPreview::getOccurrences).sum();
             }
         }
-        return new GqlReplaceSummary(occurrences, changedProperties, items);
+        return new GqlReplaceSummary(occurrences, changedProperties, items, failedItems);
     }
 
     // Helper methods
@@ -374,26 +397,48 @@ public class SearchAndReplaceQueries {
                 return true;
             }
             run.scanned++;
-            try {
-                JCRNodeWrapper target = run.session.getNodeByIdentifier(targetId);
-                for (PropertyIterator references : Arrays.asList(target.getWeakReferences(), target.getReferences())) {
-                    while (references.hasNext()) {
-                        Property reference = references.nextProperty();
-                        if (!run.hasRoom()) {
-                            return true;
-                        }
-                        run.scanned++;
-                        JCRNodeWrapper referrer = resolveSearchableNode(run.session.getNodeByIdentifier(reference.getParent().getIdentifier()));
-                        if (referrer != null && run.inScope(referrer.getPath())) {
-                            addResult(run, referrer);
-                        }
+            for (PropertyIterator references : referencesTo(run, targetId)) {
+                while (references.hasNext()) {
+                    Property reference = references.nextProperty();
+                    if (!run.hasRoom()) {
+                        return true;
                     }
+                    run.scanned++;
+                    addReferrer(run, targetId, reference);
                 }
-            } catch (RepositoryException e) {
-                logger.debug("Cannot read the references to {}: {}", targetId, e.getMessage());
             }
         }
         return false;
+    }
+
+    /** The weak references and the references to the target, or none when the target cannot be read. */
+    private static List<PropertyIterator> referencesTo(SearchRun run, String targetId) {
+        try {
+            JCRNodeWrapper target = run.session.getNodeByIdentifier(targetId);
+            return Arrays.asList(target.getWeakReferences(), target.getReferences());
+        } catch (RepositoryException e) {
+            logger.warn("Cannot read the references to {}: {}", targetId, e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * Adds the row of the item that holds the reference, when the item is in the scope. A link in a rich text, held
+     * by a {@code jnt:referenceInField} child, belongs to its item and gives no row.
+     */
+    private void addReferrer(SearchRun run, String targetId, Property reference) {
+        try {
+            Node holder = reference.getParent();
+            if (holder.isNodeType("jnt:referenceInField")) {
+                return;
+            }
+            JCRNodeWrapper referrer = resolveSearchableNode(run.session.getNodeByIdentifier(holder.getIdentifier()));
+            if (referrer != null && run.inScope(referrer.getPath())) {
+                addResult(run, referrer);
+            }
+        } catch (RepositoryException e) {
+            logger.warn("Cannot read an item that refers to {}: {}", targetId, e.getMessage());
+        }
     }
 
     /** Adds the row of an item once, when it has a match; the first rows count for the offset instead. */
@@ -438,25 +483,37 @@ public class SearchAndReplaceQueries {
         }
     }
 
-    /** Whether the session reads a node at this path; a malformed path reads none. */
-    private static boolean nodeExists(JCRSessionWrapper session, String path) {
+    /**
+     * Whether the session reads a node at this path: false for a missing or unreadable node and for a malformed path;
+     * any other failure is thrown. It reads the node, since {@code JCRSessionWrapper.nodeExists} answers false on any
+     * failure.
+     */
+    private static boolean nodeExists(JCRSessionWrapper session, String path) throws RepositoryException {
         try {
-            return session.nodeExists(path);
-        } catch (RepositoryException e) {
-            logger.debug("Cannot read the path filter {}: {}", path, e.getMessage());
+            session.getNode(path);
+            return true;
+        } catch (PathNotFoundException | NamespaceException e) {
             return false;
+        } catch (RepositoryException e) {
+            // Jackrabbit wraps the NameException of a malformed path, itself a RepositoryException
+            if (e.getCause() instanceof RepositoryException) {
+                return false;
+            }
+            logger.warn("Cannot read the path filter {}: {}", path, e.getMessage(), e);
+            throw e;
         }
     }
 
     /**
-     * The query of the nodes below {@code scopePath}, the site or the path filter. The path filter
-     * also keeps the node at that path. The type filter applies to each result, not to the query: an
-     * i18n match is a hit on the translation node, whose type is jnt:translation.
+     * The query of the nodes of {@code selectorType} below {@code scopePath}, the site or the path filter. The path
+     * filter also keeps the node at that path. The full-text query selects nt:base, and the type filter applies to
+     * each result: an i18n match is a hit on the translation node, whose type is jnt:translation. The scan, with no
+     * full text, may select the type of the filter: it finds the item itself, which reads its own translation.
      */
-    private Query buildSearchQuery(QueryManager queryManager, ValueFactory valueFactory, String termToSearch,
-                                   String scopePath, GqlSearchFiltersInput filters, boolean withFullText) throws RepositoryException {
+    private Query buildSearchQuery(QueryManager queryManager, ValueFactory valueFactory, String termToSearch, String scopePath,
+                                   GqlSearchFiltersInput filters, String selectorType, boolean withFullText) throws RepositoryException {
         QueryObjectModelFactory qom = queryManager.getQOMFactory();
-        Selector selector = qom.selector("nt:base", "s");
+        Selector selector = qom.selector(selectorType, "s");
 
         Constraint constraint = qom.descendantNode("s", scopePath);
         if (filters != null && filters.getPath() != null) {
@@ -521,8 +578,8 @@ public class SearchAndReplaceQueries {
             }
             collectMatchingProperties(run, node, node, matches);
             if (isListed(run, SYSTEM_NAME_PROPERTY) && contains(node.getName(), run.term, run.mode)) {
-                matches.put(SYSTEM_NAME_PROPERTY, new GqlPropertyMatch(SYSTEM_NAME_PROPERTY, node.getName(), SYSTEM_NAME_PROPERTY,
-                        GqlNotReplaceableReason.SYSTEM_NAME));
+                matches.put(SYSTEM_NAME_PROPERTY, new GqlPropertyMatch(SYSTEM_NAME_PROPERTY, node.getName(),
+                        propertyLabel(node, SYSTEM_NAME_PROPERTY), GqlNotReplaceableReason.SYSTEM_NAME));
             }
             List<GqlPropertyMatch> matchingProperties = new ArrayList<>(matches.values());
             if (matchingProperties.isEmpty()) {
@@ -567,7 +624,7 @@ public class SearchAndReplaceQueries {
 
                 List<String> matchingValues = new ArrayList<>();
                 for (Value value : property.isMultiple() ? property.getValues() : new Value[]{property.getValue()}) {
-                    String shown = reference ? matchingTarget(run, value) : matchingText(run, value);
+                    String shown = reference ? matchingTarget(run, propName, value) : matchingText(run, value);
                     if (shown != null) {
                         matchingValues.add(shown);
                     }
@@ -578,7 +635,7 @@ public class SearchAndReplaceQueries {
                 String raw = String.join("\n", matchingValues);
                 GqlNotReplaceableReason reason = reference ? GqlNotReplaceableReason.REFERENCE
                         : notReplaceableReason(raw, run.term, run.mode, TextFields.kindOf(ownerNode, propName));
-                matches.put(propName, new GqlPropertyMatch(propName, raw, propName, reason));
+                matches.put(propName, new GqlPropertyMatch(propName, raw, propertyLabel(ownerNode, propName), reason));
             }
         } catch (RepositoryException e) {
             logger.debug("Unable to inspect matching properties on node {}", sourceNode, e);
@@ -601,15 +658,20 @@ public class SearchAndReplaceQueries {
      * The title and path of the item a reference value points to, when the item is in a site and its system name
      * or title holds the term; {@code null} otherwise, as for a dangling weak reference or an item the user cannot read.
      */
-    private String matchingTarget(SearchRun run, Value value) {
+    private String matchingTarget(SearchRun run, String propertyName, Value value) {
+        String targetId = null;
         try {
-            JCRNodeWrapper target = run.session.getNodeByIdentifier(value.getString());
+            targetId = value.getString();
+            JCRNodeWrapper target = run.session.getNodeByIdentifier(targetId);
             if (!target.getPath().startsWith("/sites/") || !nameOrTitleHolds(run, target)) {
                 return null;
             }
             String title = titleOf(target, run.language);
             return title != null ? title + " (" + target.getPath() + ")" : target.getPath();
+        } catch (ItemNotFoundException e) {
+            return null;
         } catch (RepositoryException e) {
+            logger.warn("Cannot read the target {} of the reference {}: {}", targetId, propertyName, e.getMessage());
             return null;
         }
     }
@@ -619,12 +681,15 @@ public class SearchAndReplaceQueries {
         try {
             return contains(node.getName(), run.term, run.mode) || contains(titleOf(node, run.language), run.term, run.mode);
         } catch (RepositoryException e) {
-            logger.debug("Cannot read the title of {}: {}", node.getPath(), e.getMessage());
+            logger.warn("Cannot read the title of {}: {}", node.getPath(), e.getMessage());
             return false;
         }
     }
 
-    /** Whether the definition of the property, on the owner node or else on the node that holds it, is hidden. */
+    /**
+     * Whether the definition of the property, on the owner node or else on the node that holds it, is hidden. Jahia
+     * answers a null definition when none applies.
+     */
     private static boolean isHidden(JCRNodeWrapper sourceNode, JCRNodeWrapper ownerNode, String propertyName) {
         for (JCRNodeWrapper node : new JCRNodeWrapper[]{ownerNode, sourceNode}) {
             try {
@@ -633,7 +698,7 @@ public class SearchAndReplaceQueries {
                     return definition.isHidden();
                 }
             } catch (RepositoryException e) {
-                // No definition on this node: try the next one.
+                logger.warn("Cannot read the definition of {} on {}: {}", propertyName, node.getPath(), e.getMessage());
             }
         }
         return false;
@@ -644,11 +709,11 @@ public class SearchAndReplaceQueries {
      * the value, or {@code null} when it would. Search also finds a term written with other accents or split by
      * markup ("Caf&eacute;", "Ac&lt;em&gt;me"); such a match is shown but is not replaceable.
      */
-    private GqlNotReplaceableReason notReplaceableReason(String value, String searchTerm, TextReplacer.Mode mode, TextFields.Kind kind) {
+    static GqlNotReplaceableReason notReplaceableReason(String value, String searchTerm, TextReplacer.Mode mode, TextFields.Kind kind) {
         if (kind == null) {
             return GqlNotReplaceableReason.NOT_A_TEXT_FIELD;
         }
-        if (value == null || value.equals(TextReplacer.replace(value, searchTerm, "\u0000", mode, kind))) {
+        if (TextReplacer.apply(value, searchTerm, "", mode, kind).getOccurrences() == 0) {
             return GqlNotReplaceableReason.DIFFERENT_SPELLING;
         }
         return null;

@@ -47,30 +47,16 @@ public final class ReplaceEngine {
      * One property that the replacement changes.
      */
     public static final class Change {
-        private final String nodeIdentifier;
-        private final String nodePath;
         private final String propertyName;
         private final String oldValue;
         private final String newValue;
         private final int occurrences;
 
-        Change(String nodeIdentifier, String nodePath, String propertyName, String oldValue, String newValue, int occurrences) {
-            this.nodeIdentifier = nodeIdentifier;
-            this.nodePath = nodePath;
+        Change(String propertyName, String oldValue, String newValue, int occurrences) {
             this.propertyName = propertyName;
             this.oldValue = oldValue;
             this.newValue = newValue;
             this.occurrences = occurrences;
-        }
-
-        /** @return the identifier of the node that holds the property */
-        public String getNodeIdentifier() {
-            return nodeIdentifier;
-        }
-
-        /** @return the path of the node that holds the property */
-        public String getNodePath() {
-            return nodePath;
         }
 
         /** @return the property name */
@@ -139,8 +125,7 @@ public final class ReplaceEngine {
                 if (write) {
                     node.setProperty(name, newValues);
                 }
-                changes.add(new Change(node.getIdentifier(), node.getPath(), name,
-                        String.join("\n", oldValues), String.join("\n", newValues), occurrences));
+                changes.add(new Change(name, String.join("\n", oldValues), String.join("\n", newValues), occurrences));
             }
             return;
         }
@@ -152,7 +137,7 @@ public final class ReplaceEngine {
             if (write) {
                 node.setProperty(name, newValue);
             }
-            changes.add(new Change(node.getIdentifier(), node.getPath(), name, oldValue, newValue, result.getOccurrences()));
+            changes.add(new Change(name, oldValue, newValue, result.getOccurrences()));
         }
     }
 }

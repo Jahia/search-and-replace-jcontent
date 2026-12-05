@@ -90,5 +90,7 @@ public class InputValidationTest {
             properties.add(new GqlPropertyRefInput("node", "p" + i));
         }
         assertThrows(BaseGqlClientException.class, () -> InputValidation.groupProperties(properties));
+        assertEquals(InputValidation.MAX_PROPERTIES_PER_REPLACE,
+                InputValidation.groupProperties(properties.subList(1, properties.size())).get("node").size());
     }
 }

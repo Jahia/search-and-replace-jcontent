@@ -44,6 +44,7 @@ public class SearchAndReplaceMutations {
     @GraphQLDescription("Replace text in the given properties, each named with its content item as searchNodes lists them. "
             + "Only text fields change; nothing else of the item, and nothing below it. "
             + "Each item is saved on its own; at most 200 items and 2000 properties per call. "
+            + "`searchMode` defaults to CASE_INSENSITIVE; send EXACT_MATCH after a searchNodes call with `matchCase` true. "
             + "Requires the searchAndReplace permission on the site.")
     public GqlReplaceResult replaceInNodes(
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,

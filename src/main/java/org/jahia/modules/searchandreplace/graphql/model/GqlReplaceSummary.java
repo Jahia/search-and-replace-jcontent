@@ -13,11 +13,13 @@ public class GqlReplaceSummary {
     private final int occurrences;
     private final int properties;
     private final int items;
+    private final int failedItems;
 
-    public GqlReplaceSummary(int occurrences, int properties, int items) {
+    public GqlReplaceSummary(int occurrences, int properties, int items, int failedItems) {
         this.occurrences = occurrences;
         this.properties = properties;
         this.items = items;
+        this.failedItems = failedItems;
     }
 
     @GraphQLField
@@ -36,5 +38,12 @@ public class GqlReplaceSummary {
     @GraphQLDescription("The content items that hold a property the replacement changes")
     public int getItems() {
         return items;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("The content items whose preview holds an error, such as an item deleted since the search; "
+            + "they count in no other field, and previewReplace gives the error of each")
+    public int getFailedItems() {
+        return failedItems;
     }
 }
