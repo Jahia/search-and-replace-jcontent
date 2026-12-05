@@ -22,6 +22,7 @@ public class GqlSearchFiltersInput {
     private final String modifiedAfter;
     private final List<String> properties;
     private final String path;
+    private final List<GqlPublicationStatus> publicationStatuses;
 
     public GqlSearchFiltersInput(@GraphQLName("nodeType") String nodeType,
                                  @GraphQLName("nodeTypes") List<String> nodeTypes,
@@ -30,7 +31,8 @@ public class GqlSearchFiltersInput {
                                  @GraphQLName("modifiedBefore") String modifiedBefore,
                                  @GraphQLName("modifiedAfter") String modifiedAfter,
                                  @GraphQLName("properties") List<String> properties,
-                                 @GraphQLName("path") String path) {
+                                 @GraphQLName("path") String path,
+                                 @GraphQLName("publicationStatuses") List<GqlPublicationStatus> publicationStatuses) {
         this.nodeType = nodeType;
         this.nodeTypes = nodeTypes;
         this.createdBefore = createdBefore;
@@ -39,6 +41,7 @@ public class GqlSearchFiltersInput {
         this.modifiedAfter = modifiedAfter;
         this.properties = properties;
         this.path = path;
+        this.publicationStatuses = publicationStatuses;
     }
 
     @GraphQLField
@@ -84,5 +87,12 @@ public class GqlSearchFiltersInput {
     @GraphQLDescription("Keeps the results at this path or below it, such as /sites/digitall/home/news. The path must be in the site.")
     public String getPath() {
         return path;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("Keeps the results with any of these publication statuses in the language of the search, such as MODIFIED. "
+            + "An item marked for deletion has the status MARKED_FOR_DELETION, whatever its publication.")
+    public List<GqlPublicationStatus> getPublicationStatuses() {
+        return publicationStatuses;
     }
 }

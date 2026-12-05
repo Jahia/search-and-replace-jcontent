@@ -154,7 +154,16 @@
       "previousMonth": "Mois précédent",
       "pathPlaceholder": "Chemin, par exemple {{example}}",
       "pathHint": "Saisissez un chemin et appuyez sur Entrée, ou choisissez un élément. Les résultats gardent cet élément et les éléments en dessous.",
-      "pickPath": "Choisir une page ou un contenu"
+      "pickPath": "Choisir une page ou un contenu",
+      "publicationStatus": "Statut de publication",
+      "publicationStatusHint": "Le statut de chaque élément dans la langue de la recherche, tel que jContent l'affiche.",
+      "publicationStatuses": {
+        "NEVER_PUBLISHED": "Jamais publié",
+        "UNPUBLISHED": "Dépublié",
+        "MARKED_FOR_DELETION": "Marqué pour suppression",
+        "PUBLISHED": "Publié",
+        "MODIFIED": "Modifié"
+      }
     }
   }
 }

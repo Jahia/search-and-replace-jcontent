@@ -61,9 +61,12 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   licence with no seat left, Jahia answers 503 "License terms violation" (seats are held 60 minutes per
   session).
 - `ui-shared-fields.spec.ts`: the Internationalized column says "yes (i18n)" or "no (shared)" for each
-  result, shows its whole header and sorts by it; the preview marks "All languages" on a field that is not translated and on its
-  folded item, on a site in English and French, and the replacement changes the field in French too; a
-  site in English only shows no mark.
+  result, shows its whole header and sorts by it; the preview marks "All languages" on a field that is
+  not translated and on its folded item, on a site in English and French, and the replacement changes
+  the field in French too; a site in English only shows no mark.
+- `ui-publication-status.spec.ts`: the publication status filter, with one item per status of jContent,
+  a never published item marked for deletion, and an item changed in English only, read in English and
+  in French.
 - Fixture sites use `dx-base-demo-templates`; set `CYPRESS_SNR_TEMPLATE_SET` on an instance without it.
 
 ## Performance test (`tests/performance/`)

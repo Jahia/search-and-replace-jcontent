@@ -57,7 +57,7 @@ const UNFINISHED = ['ADDED', 'SCHEDULED', 'EXECUTING'];
  * and returns while the job still waits its turn; the job then stamps versions (`jcr:baseVersion`,
  * `jcr:predecessors`) and `j:fullpath` during the tests.
  */
-function waitForPublications(): void {
+export function waitForPublications(): void {
     cy.waitUntil(() => gqlOk(asRoot(), PUBLICATION_JOBS).then(data => {
         const jobs: Array<{group: string; jobStatus: string}> = data.admin.jahia.scheduler.jobs;
         return !jobs.some(job => job.group === 'PublicationJob' && UNFINISHED.includes(job.jobStatus));

@@ -181,6 +181,12 @@
   row in its Internationalized column, "yes (i18n)" or "no (shared)", on every site: a column does not
   hide, and the system name counts as shared. A property with no definition counts as shared when it is
   stored on the item itself, and as translated when it is stored on a translation node.
+- 2026-12-05: the publication status filter (Jahia/search-and-replace-jcontent#93) reads the status jContent
+  shows on a row of its lists: `jmix:markedForDeletion` first, since a never published item marked for
+  deletion reads `NOT_PUBLISHED` and jContent shows it marked for deletion, then the aggregated
+  publication info of the item alone (`ComplexPublicationService`, no sub-nodes, no references), as
+  graphql-dxm-provider's `aggregatedPublicationInfo` gives jContent. It is read last, for an item with a
+  match only: on 450 results it added about 0.03 s to a 0.2 s search on a local Jahia.
 - 2026-10-25: the repository moved to the Jahia org as `Jahia/search-and-replace-jcontent`.
   `Jahia/search-and-replace` (private, 2014-2022) holds the legacy module
   `org.jahia.modules:search-and-replace`: same module id, so the two cannot run on one Jahia.

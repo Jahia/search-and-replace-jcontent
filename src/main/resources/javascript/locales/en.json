@@ -154,7 +154,16 @@
       "previousMonth": "Previous month",
       "pathPlaceholder": "Path, for example {{example}}",
       "pathHint": "Type a path and press Enter, or pick an item. The results keep this item and the items below it.",
-      "pickPath": "Pick a page or a content item"
+      "pickPath": "Pick a page or a content item",
+      "publicationStatus": "Publication status",
+      "publicationStatusHint": "The status of each item in the language of the search, as jContent shows it.",
+      "publicationStatuses": {
+        "NEVER_PUBLISHED": "Never published",
+        "UNPUBLISHED": "Unpublished",
+        "MARKED_FOR_DELETION": "Marked for deletion",
+        "PUBLISHED": "Published",
+        "MODIFIED": "Modified"
+      }
     }
   }
 }

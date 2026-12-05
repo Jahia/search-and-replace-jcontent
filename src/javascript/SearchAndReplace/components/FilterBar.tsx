@@ -5,7 +5,7 @@ import type {TFunction} from 'i18next';
 import {Button, CheckboxGroup, CheckboxItem, DateTimeInput, FolderOpen, Input, SearchInput, Typography} from '@jahia/moonstone';
 import {CollectionBar} from '../../vendor/moonstone/CollectionBar/index.ts';
 import type {CollectionBarFilter} from '../../vendor/moonstone/CollectionBar/index.ts';
-import type {SearchFiltersValue} from '../SearchAndReplace.types.ts';
+import type {PublicationStatus, SearchFiltersValue} from '../SearchAndReplace.types.ts';
 import {sameFilters} from '../utils/filters.utils.ts';
 import styles from './FilterBar.module.scss';
 
@@ -14,17 +14,20 @@ export interface NodeTypeOption {
     label: string;
 }
 
-type FilterKey = 'contentType' | 'created' | 'modified' | 'path';
+type FilterKey = 'contentType' | 'created' | 'modified' | 'path' | 'publicationStatus';
 type FilterField = keyof SearchFiltersValue;
 
 const FIELDS: Record<FilterKey, FilterField[]> = {
     contentType: ['nodeTypes'],
     created: ['createdAfter', 'createdBefore'],
     modified: ['modifiedAfter', 'modifiedBefore'],
-    path: ['path']
+    path: ['path'],
+    publicationStatus: ['publicationStatuses']
 };
 
-const DISPLAYED_BY_DEFAULT: ReadonlyArray<FilterKey> = ['contentType', 'path'];
+const DISPLAYED_BY_DEFAULT: ReadonlyArray<FilterKey> = ['contentType', 'path', 'publicationStatus'];
+
+const PUBLICATION_STATUSES: ReadonlyArray<PublicationStatus> = ['NEVER_PUBLISHED', 'UNPUBLISHED', 'MARKED_FOR_DELETION', 'PUBLISHED', 'MODIFIED'];
 
 const SEARCH_FROM = 12;
 
@@ -145,6 +148,40 @@ const ContentTypeSelector = ({options, hasLoadError, values, onChange}: ContentT
                     </CheckboxGroup>
                 </div>
             )}
+        </div>
+    );
+};
+
+interface PublicationStatusSelectorProps {
+    readonly values: ReadonlyArray<PublicationStatus>;
+    readonly onChange: (values: PublicationStatus[]) => void;
+}
+
+const PublicationStatusSelector = ({values, onChange}: PublicationStatusSelectorProps) => {
+    const {t} = useTranslation('search-and-replace');
+
+    return (
+        <div className={styles.selectorFields}>
+            <div className={styles.choiceOptions} role="group" aria-label={t('label.filterBar.publicationStatus')}>
+                <CheckboxGroup
+                    name="snr-filter-publication-status"
+                    onChange={(_event, value, checked) => {
+                        const status = value as PublicationStatus;
+                        onChange(checked ? [...values, status] : values.filter(candidate => candidate !== status));
+                    }}
+                >
+                    {PUBLICATION_STATUSES.map(status => (
+                        <CheckboxItem
+                            key={status}
+                            id={`snr-filter-publication-status-${status}`}
+                            value={status}
+                            label={t(`label.filterBar.publicationStatuses.${status}`)}
+                            checked={values.includes(status)}
+                        />
+                    ))}
+                </CheckboxGroup>
+            </div>
+            <Typography variant="caption">{t('label.filterBar.publicationStatusHint')}</Typography>
         </div>
     );
 };
@@ -289,6 +326,11 @@ export const FilterBar = ({filters, nodeTypes, hasNodeTypesError, siteKey, langu
         .map(value => nodeTypes.find(option => option.value === value)?.label || value)
         .join(t('label.filterBar.valueSeparator'));
 
+    const publicationStatusesLabel = (values: ReadonlyArray<PublicationStatus> = []) => PUBLICATION_STATUSES
+        .filter(status => values.includes(status))
+        .map(status => t(`label.filterBar.publicationStatuses.${status}`))
+        .join(t('label.filterBar.valueSeparator'));
+
     const filter = (key: FilterKey, label: string, valueLabel: string, selector: CollectionBarFilter['selector']): CollectionBarFilter => ({
         key,
         label,
@@ -304,6 +346,12 @@ export const FilterBar = ({filters, nodeTypes, hasNodeTypesError, siteKey, langu
             hasLoadError={hasNodeTypesError}
             values={filters.nodeTypes || []}
             onChange={values => edit('contentType', {nodeTypes: values})}
+        />
+    );
+    const publicationStatusSelector = (
+        <PublicationStatusSelector
+            values={filters.publicationStatuses || []}
+            onChange={values => edit('publicationStatus', {publicationStatuses: values})}
         />
     );
     const createdSelector = (
@@ -335,6 +383,7 @@ export const FilterBar = ({filters, nodeTypes, hasNodeTypesError, siteKey, langu
     const collectionFilters = [
         filter('contentType', t('label.filterBar.contentType'), nodeTypesLabel(filters.nodeTypes), contentTypeSelector),
         filter('path', t('label.filterBar.path'), filters.path || '', pathSelector),
+        filter('publicationStatus', t('label.filterBar.publicationStatus'), publicationStatusesLabel(filters.publicationStatuses), publicationStatusSelector),
         filter('created', t('label.filterBar.created'), dateRangeLabel(t, filters.createdAfter, filters.createdBefore, locale), createdSelector),
         filter('modified', t('label.filterBar.modified'), dateRangeLabel(t, filters.modifiedAfter, filters.modifiedBefore, locale), modifiedSelector)
     ];
