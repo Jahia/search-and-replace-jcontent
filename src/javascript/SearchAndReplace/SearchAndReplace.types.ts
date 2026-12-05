@@ -36,6 +36,11 @@ export interface ResultRow {
     notReplaceableReason?: NotReplaceableReason | null;
 }
 
+export interface SearchOptions {
+    matchCase: boolean;
+    deepSearch: boolean;
+}
+
 export interface ReplaceableRow extends ResultRow {
     replaceable: true;
 }

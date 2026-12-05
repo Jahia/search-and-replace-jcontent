@@ -14,7 +14,7 @@ import {
     Loader
 } from '@jahia/moonstone';
 import {GET_SITE_LANGUAGES_QUERY, GET_SITE_NODE_TYPES_QUERY, SEARCH_NODES_QUERY} from './SearchAndReplace.gql-queries.ts';
-import type {ResultRow, SearchFiltersValue, SearchNode, SearchNodesData, SiteLanguagesData, SiteNodeTypesData} from './SearchAndReplace.types.ts';
+import type {ResultRow, SearchFiltersValue, SearchNode, SearchNodesData, SearchOptions, SiteLanguagesData, SiteNodeTypesData} from './SearchAndReplace.types.ts';
 import {isReplaceableRow, toResultRows} from './utils/rows.utils.ts';
 import {sameFilters} from './utils/filters.utils.ts';
 import {Button as ButtonWithRef} from '../vendor/moonstone/Button.tsx';
@@ -26,6 +26,7 @@ import {ResultSidePanel, useResultSidePanel} from './components/ResultSidePanel.
 import styles from './SearchAndReplace.module.scss';
 
 const SEARCH_RESULT_LIMIT = 200;
+const DEFAULT_OPTIONS: SearchOptions = {matchCase: false, deepSearch: false};
 
 interface SearchAndReplaceProps {
     readonly siteKey: string;
@@ -45,8 +46,8 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     const [selectedRows, setSelectedRows] = useState<string[]>([]);
     const [replaceModalOpen, setReplaceModalOpen] = useState(false);
     const [selectedLanguage, setSelectedLanguage] = useState(editedLanguage || uiLanguage.split('-')[0]);
-    const [deepSearch, setDeepSearch] = useState(false);
-    const [matchCase, setMatchCase] = useState(false);
+    const [searchOptions, setSearchOptions] = useState<SearchOptions>(DEFAULT_OPTIONS);
+    const [appliedOptions, setAppliedOptions] = useState<SearchOptions>(DEFAULT_OPTIONS);
     const [previewedRow, setPreviewedRow] = useState<ResultRow | null>(null);
     const {openSidePanel} = sidePanel;
     const handleOpenSidePanel = useMemo(() => openSidePanel && ((row: ResultRow) => {
@@ -128,8 +129,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
             language: selectedLanguage,
             filters: Object.keys(appliedFilters).length > 0 ? appliedFilters : null,
             limit: SEARCH_RESULT_LIMIT,
-            deepSearch,
-            matchCase
+            ...appliedOptions
         },
         skip: !currentSearchTerm || currentSearchTerm.trim() === '',
         fetchPolicy: 'network-only'
@@ -139,9 +139,10 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
         if (searchTerm.trim()) {
             setCurrentSearchTerm(searchTerm);
             setAppliedFilters(filters);
+            setAppliedOptions(searchOptions);
             setSelectedRows([]);
         }
-    }, [searchTerm, filters]);
+    }, [searchTerm, filters, searchOptions]);
 
     const handleKeyPress = useCallback((event: KeyboardEvent<HTMLInputElement>) => {
         if (event.key === 'Enter') {
@@ -182,7 +183,8 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     const hasResults = resultRows.length > 0;
     const appliedFilterCount = Object.keys(appliedFilters).length;
     const canSearch = Boolean(searchTerm.trim());
-    const filtersPending = canSearch && Boolean(currentSearchTerm) && !sameFilters(filters, appliedFilters);
+    const optionsChanged = searchOptions.matchCase !== appliedOptions.matchCase || searchOptions.deepSearch !== appliedOptions.deepSearch;
+    const searchPending = canSearch && Boolean(currentSearchTerm) && (optionsChanged || !sameFilters(filters, appliedFilters));
     const searchButtonRef = useRef<HTMLButtonElement>(null);
     useClickThroughSelectorOverlay(searchButtonRef);
 
@@ -268,22 +270,16 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 className={styles.matchCase}
                                 value="matchCase"
                                 label={t('label.matchCase')}
-                                checked={matchCase}
-                                onChange={(_event: unknown, _value: unknown, checked: boolean) => {
-                                    setMatchCase(checked);
-                                    setSelectedRows([]);
-                                }}
+                                checked={searchOptions.matchCase}
+                                onChange={(_event: unknown, _value: unknown, checked: boolean) => setSearchOptions(current => ({...current, matchCase: checked}))}
                             />
                             <CheckboxItem
                                 id="search-and-replace-deep-search"
                                 className={styles.deepSearch}
                                 value="deepSearch"
                                 label={t('label.deepSearch')}
-                                checked={deepSearch}
-                                onChange={(_event: unknown, _value: unknown, checked: boolean) => {
-                                    setDeepSearch(checked);
-                                    setSelectedRows([]);
-                                }}
+                                checked={searchOptions.deepSearch}
+                                onChange={(_event: unknown, _value: unknown, checked: boolean) => setSearchOptions(current => ({...current, deepSearch: checked}))}
                             />
                         </div>
                         <div className={styles.filterLine}>
@@ -300,8 +296,8 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                             </div>
                             <div className={styles.searchActions}>
                                 <div role="status">
-                                    {filtersPending && (
-                                        <Typography variant="caption" data-snr-role="filters-pending">{t('label.filterBar.applyOnSearch')}</Typography>
+                                    {searchPending && (
+                                        <Typography variant="caption" data-snr-role="search-pending">{t('label.applyOnSearch')}</Typography>
                                     )}
                                 </div>
                                 <ButtonWithRef
@@ -388,7 +384,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                             selectedLanguage={selectedLanguage}
                                             siteKey={siteKey}
                                             searchTerm={currentSearchTerm}
-                                            matchCase={matchCase}
+                                            matchCase={appliedOptions.matchCase}
                                             selectedRows={selectedRows}
                                             previewedRowId={previewedRowId}
                                             onSelectionChange={setSelectedRows}
@@ -409,7 +405,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                             siteKey={siteKey}
                             selectedRows={resultRows.filter(isReplaceableRow).filter(row => selectedRows.includes(row.id))}
                             searchTerm={currentSearchTerm}
-                            matchCase={matchCase}
+                            matchCase={appliedOptions.matchCase}
                             onClose={() => setReplaceModalOpen(false)}
                             onReplaceComplete={handleReplaceComplete}
                         />

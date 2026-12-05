@@ -2,7 +2,15 @@ import {TestUser} from './snr';
 
 export type GraphqlOperation = {
     operationName?: string;
-    variables?: {properties?: Array<{nodeUuid: string; name: string}>; replacementTerm?: string; language?: string};
+    variables?: {
+        properties?: Array<{nodeUuid: string; name: string}>;
+        replacementTerm?: string;
+        language?: string;
+        termToSearch?: string;
+        matchCase?: boolean;
+        deepSearch?: boolean;
+        searchMode?: string;
+    };
 };
 
 export const operationOf = (body: GraphqlOperation | GraphqlOperation[], name: string): GraphqlOperation | undefined =>

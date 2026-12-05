@@ -134,9 +134,12 @@ It provides:
   filter. A value picked in a filter shows on its chip at once; the selectors have a Close button and
   no Apply button. The filters apply to the next search, when the editor clicks Search or presses Enter:
   a change of filter leaves the results and the selection as they are. With a selector open, one click
-  on Search closes it and runs the search. While Search can run and the bar differs from the filters of
-  the results shown, a line beside the Search button says "Click Search to apply the filters". With no
-  results, Clear filters empties the bar and runs the search again.
+  on Search closes it and runs the search. While Search can run and the bar or the options differ from
+  the ones of the results shown, a line beside the Search button says "Click Search to apply the
+  changes". With no results, Clear filters empties the bar and runs the search again.
+- The Match case and "Also find parts of words" options apply to the next search too: checking or
+  unchecking one leaves the results and the selection as they are. The results shown, their highlight
+  and the replacement keep the options of the search that found them.
   - Content type: one or more of the editorial types of the site and of the types of the results, with
     a search above a long list.
   - Created and modified dates: a first day, a last day, or both.

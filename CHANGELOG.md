@@ -55,6 +55,11 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   default. Checked, the search finds the term in its case only, and the preview and the replacement
   keep that case: "Acme" changes "Acme Corp" and leaves "ACME CORP" as it is. The search row keeps the
   language list and the field, so the field keeps its width.
+- As the filters, the two search options apply when the editor clicks Search or presses Enter: checking
+  or unchecking one no longer runs the search again, so the results and the selection stay. The results
+  shown, their highlight and the replacement keep the options of the search that found them. The line
+  beside the Search button now says "Click Search to apply the changes" ("Cliquez sur Rechercher pour
+  appliquer les modifications"), for the options and the filters (Jahia/search-and-replace-jcontent#75).
 - The language list sits at the left of the search field; it was at its right.
 - The Search button sits at the right end of the last line of the search card, the line of the filter
   bar; it was beside the search field. Enter in the field still searches, and the button stays greyed

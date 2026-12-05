@@ -69,6 +69,8 @@ describe('Search and replace - jContent app', () => {
                 {name: 'sort-aardvark', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Aardvark wombat'}]},
                 {name: 'case-title', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Quasar lights, quasar dust'}]},
                 {name: 'case-lower', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a quasar far away'}]},
+                {name: 'option-title', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Nebula clouds'}]},
+                {name: 'option-lower', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a nebula of gas'}]},
                 {name: 'howl', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Dingo howls at night'}]},
                 {name: 'rich-marsupial', primaryNodeType: 'jnt:bigText', properties: [{name: 'text', language: 'en', value: RICH_BETTONG}]},
                 {name: 'long-name', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: `The bilby ${'digs long burrows in the red sand of the desert, '.repeat(8)}`}]},
@@ -231,6 +233,8 @@ describe('Search and replace - jContent app', () => {
         cy.get('table tbody tr').should('have.length', 2);
         cy.contains('label', 'Match case').find('input[type=checkbox]').should('not.be.checked').click();
         cy.contains('label', 'Match case').find('input[type=checkbox]').should('be.checked');
+        cy.get('[data-snr-role="search-pending"]').should('be.visible');
+        cy.get('[data-snr-role="search"]').click();
         cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Quasar lights, quasar dust');
         cy.get('table tbody tr').first().find('input[type=checkbox]').click();
         cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
@@ -245,6 +249,78 @@ describe('Search and replace - jContent app', () => {
         cy.contains('Replace completed successfully!').should('be.visible');
         readProperty(`/sites/${siteKey}/contents/snr/case-title`, 'text', 'en').its('value').should('eq', 'Pulsar lights, quasar dust');
         readProperty(`/sites/${siteKey}/contents/snr/case-lower`, 'text', 'en').its('value').should('eq', 'a quasar far away');
+    });
+
+    it('keeps the results and the selection when an option changes, and runs the search with the options checked at Enter or Search', () => {
+        const searches: Array<GraphqlOperation['variables']> = [];
+        cy.intercept('POST', '**/modules/graphql', req => {
+            const operation = operationOf(req.body, 'SearchNodesQuery');
+            if (operation) {
+                searches.push(operation.variables);
+            }
+        });
+        const matchCase = () => cy.contains('label', 'Match case').find('input[type=checkbox]');
+        search(admin, siteKey, 'Nebula');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('tr', 'a nebula of gas').find('input[type=checkbox]').click();
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
+        cy.get('[data-snr-role="search-pending"]').should('not.exist');
+        matchCase().click();
+        matchCase().should('be.checked');
+        cy.get('[data-snr-role="search-pending"]').should('be.visible').and('have.text', 'Click Search to apply the changes');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
+        matchCase().click();
+        cy.get('[data-snr-role="search-pending"]').should('not.exist');
+        matchCase().click();
+        cy.get('[data-snr-role="search-pending"]').should('be.visible');
+        cy.get('input[placeholder="Enter text to search for..."]').type('{enter}');
+        cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Nebula clouds');
+        cy.get('[data-snr-role="selected-count"]').should('not.exist');
+        cy.get('[data-snr-role="search-pending"]').should('not.exist');
+        cy.get('input[placeholder="Enter text to search for..."]').clear().type('ebul{enter}');
+        cy.contains('No Matches Found').should('be.visible');
+        cy.contains('label', 'Also find parts of words').find('input[type=checkbox]').click();
+        cy.get('[data-snr-role="search-pending"]').should('be.visible');
+        cy.contains('No Matches Found').should('be.visible');
+        cy.get('[data-snr-role="search"]').click();
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.get('[data-snr-role="search-pending"]').should('not.exist');
+        cy.wrap(searches).should(list => {
+            expect(list.map(variables => [variables?.termToSearch, variables?.matchCase, variables?.deepSearch])).to.deep.equal([
+                ['Nebula', false, false],
+                ['Nebula', true, false],
+                ['ebul', true, false],
+                ['ebul', true, true]
+            ]);
+        });
+    });
+
+    it('highlights, previews and replaces with the options of the search shown, not with an option checked since', () => {
+        const previews: Array<GraphqlOperation['variables']> = [];
+        cy.intercept('POST', '**/modules/graphql', req => {
+            const operation = operationOf(req.body, 'PreviewReplaceQuery');
+            if (operation) {
+                previews.push(operation.variables);
+            }
+        });
+        search(admin, siteKey, 'Nebula');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('label', 'Match case').find('input[type=checkbox]').click();
+        cy.get('[data-snr-role="search-pending"]').should('be.visible');
+        cy.contains('tr', 'a nebula of gas').find('mark').should('have.text', 'nebula');
+        cy.contains('tr', 'a nebula of gas').find('input[type=checkbox]').click();
+        cy.get('[data-snr-role="replace"]').click();
+        cy.get('input[placeholder="Enter replacement text..."]').type('Galaxy');
+        cy.get('[data-snr-role="preview"]').click();
+        cy.get('[data-snr-role="preview-summary"]').should('have.text', '1 occurrence in 1 property in 1 content item');
+        cy.wrap(previews).should(list => {
+            expect(list, 'preview requests').to.have.length.at.least(1);
+            list.forEach(variables => expect(variables?.searchMode).to.eq('CASE_INSENSITIVE'));
+        });
+        cy.get('[data-snr-role="cancel-replace"]').click();
+        cy.get('[role=dialog]').should('not.exist');
+        readProperty(`/sites/${siteKey}/contents/snr/option-lower`, 'text', 'en').its('value').should('eq', 'a nebula of gas');
     });
 
     it('opens one dialog close to the size of the screen, and folds each result of the preview until a click', () => {
@@ -624,7 +700,7 @@ describe('Search and replace - jContent app', () => {
         cy.get('[role=dialog][data-filter="path"] input').type(`/sites/${siteKey}/contents/snr/sort-zebra{enter}`);
         cy.get('[data-snr-role="filter-bar"] [data-filter="path"]').should('contain.text', `/sites/${siteKey}/contents/snr/sort-zebra`);
         cy.get('table').should('not.exist');
-        cy.get('[data-snr-role="filters-pending"]').should('not.exist');
+        cy.get('[data-snr-role="search-pending"]').should('not.exist');
         cy.get('input[placeholder="Enter text to search for..."]').type('wombat{enter}');
         cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Zebra wombat');
         cy.get('[data-snr-role="filter-bar"] [data-filter="path"] button[aria-label="Clear the Path filter"]').click();
@@ -642,7 +718,7 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-snr-role="clear-filters"]').click();
         cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').should('have.class', 'moonstone-empty');
         cy.get('table tbody tr').should('have.length', 2);
-        cy.get('[data-snr-role="filters-pending"]').should('not.exist');
+        cy.get('[data-snr-role="search-pending"]').should('not.exist');
         cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').contains('button', 'Content type').click();
         cy.get('[role=dialog][data-filter="contentType"]').within(() => {
             cy.get('input[value="jnt:bigText"]').check();
@@ -656,13 +732,13 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-snr-role="filter-bar"] [data-filter="path"]').should('have.class', 'moonstone-empty');
         cy.get('[data-snr-role="filter-bar"]').contains('button', 'Clear all').should('not.exist');
         cy.get('table tbody tr').should('have.length', 2);
-        cy.get('[data-snr-role="filters-pending"]').should('have.text', 'Click Search to apply the filters');
+        cy.get('[data-snr-role="search-pending"]').should('have.text', 'Click Search to apply the changes');
     });
 
     it('keeps the results and the selection when a filter changes, and applies the filters at the next search, which starts with no row selected', () => {
         search(admin, siteKey, 'wombat');
         cy.get('table tbody tr').should('have.length', 2);
-        cy.get('[data-snr-role="filters-pending"]').should('not.exist');
+        cy.get('[data-snr-role="search-pending"]').should('not.exist');
         cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').click();
         cy.get('table tbody input[type=checkbox]:checked').should('have.length', 1);
         cy.get('[data-snr-role="filter-bar"] [data-filter="path"]').contains('button', 'Path').click();
@@ -675,20 +751,20 @@ describe('Search and replace - jContent app', () => {
         cy.get('[role=dialog][data-filter="path"]').should('not.exist');
         cy.get('table tbody tr').should('have.length', 2);
         cy.get('table tbody input[type=checkbox]:checked').should('have.length', 1);
-        cy.get('[data-snr-role="filters-pending"]').should('be.visible').and('have.text', 'Click Search to apply the filters');
+        cy.get('[data-snr-role="search-pending"]').should('be.visible').and('have.text', 'Click Search to apply the changes');
         cy.get('[data-snr-role="filter-bar"] [data-filter="path"] button[aria-label="Clear the Path filter"]').click();
-        cy.get('[data-snr-role="filters-pending"]').should('not.exist');
+        cy.get('[data-snr-role="search-pending"]').should('not.exist');
         cy.get('table tbody input[type=checkbox]:checked').should('have.length', 1);
         cy.get('[data-snr-role="filter-bar"] [data-filter="path"]').contains('button', 'Path').click();
         cy.get('[role=dialog][data-filter="path"] input').type(`/sites/${siteKey}/contents/snr/sort-zebra{enter}`);
         cy.get('[role=dialog][data-filter="path"]').should('not.exist');
-        cy.get('[data-snr-role="filters-pending"]').should('be.visible');
+        cy.get('[data-snr-role="search-pending"]').should('be.visible');
         cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
         cy.get('[data-snr-role="search"]').click();
         cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Zebra wombat');
         cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
         cy.get('[data-snr-role="selected-count"]').should('not.exist');
-        cy.get('[data-snr-role="filters-pending"]').should('not.exist');
+        cy.get('[data-snr-role="search-pending"]').should('not.exist');
     });
 
     it('sets the path filter to the item picked in the jContent picker', () => {
@@ -750,7 +826,7 @@ describe('Search and replace - jContent app', () => {
         cy.get('table tbody tr').should('have.length', 4);
         cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').contains('button', 'Content type').click();
         cy.get('[role=dialog][data-filter="contentType"] input[value="jnt:bigText"]').check();
-        cy.get('[data-snr-role="filters-pending"]').should('be.visible');
+        cy.get('[data-snr-role="search-pending"]').should('be.visible');
         cy.get('[role=dialog][data-filter="contentType"]').should('be.visible');
         cy.get('[data-snr-role="search"]').should($search => {
             const box = $search[0].getBoundingClientRect();
@@ -761,23 +837,23 @@ describe('Search and replace - jContent app', () => {
         cy.get('[role=dialog][data-filter="contentType"]').should('not.exist');
         cy.get('table tbody tr').should('have.length', 1).and('not.contain.text', 'Quokka page');
         cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').should('not.have.class', 'moonstone-empty');
-        cy.get('[data-snr-role="filters-pending"]').should('not.exist');
+        cy.get('[data-snr-role="search-pending"]').should('not.exist');
     });
 
-    it('says to click Search to apply the filters only while Search can run', () => {
+    it('says to click Search to apply the changes only while Search can run', () => {
         search(admin, siteKey, 'wombat');
         cy.get('table tbody tr').should('have.length', 2);
         cy.get('[data-snr-role="filter-bar"] [data-filter="path"]').contains('button', 'Path').click();
         cy.get('[role=dialog][data-filter="path"] input').type(`/sites/${siteKey}/contents/snr/sort-zebra{enter}`);
         cy.get('[role=dialog][data-filter="path"]').should('not.exist');
-        cy.get('[data-snr-role="filters-pending"]').should('be.visible');
+        cy.get('[data-snr-role="search-pending"]').should('be.visible');
         cy.get('input[placeholder="Enter text to search for..."]').clear();
         cy.get('[data-snr-role="search"]').should('be.disabled');
-        cy.get('[data-snr-role="filters-pending"]').should('not.exist');
+        cy.get('[data-snr-role="search-pending"]').should('not.exist');
         cy.get('table tbody tr').should('have.length', 2);
         cy.get('input[placeholder="Enter text to search for..."]').type('wombat');
         cy.get('[data-snr-role="search"]').should('be.enabled');
-        cy.get('[data-snr-role="filters-pending"]').should('be.visible');
+        cy.get('[data-snr-role="search-pending"]').should('be.visible');
     });
 
     it('shows the Replace with button above the results table, at its right edge: greyed out until a row is selected, the count in the chip', () => {
