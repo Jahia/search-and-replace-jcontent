@@ -1,53 +1,52 @@
 package org.jahia.modules.searchandreplace.service;
 
-import org.jahia.services.content.JCRNodeIteratorWrapper;
 import org.jahia.services.content.JCRNodeWrapper;
 import org.jahia.services.content.JCRPropertyWrapper;
-import org.jahia.services.content.nodetypes.ExtendedNodeType;
-import org.jahia.services.content.nodetypes.ExtendedPropertyDefinition;
 
 import javax.jcr.RepositoryException;
 import javax.jcr.Value;
+import javax.jcr.nodetype.ConstraintViolationException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 /**
- * Computes, and optionally writes, the replacement of a term in the scope of a node
- * ({@link ReplaceScope}), on its text fields only ({@link TextFields}).
+ * Computes, and optionally writes, the replacement of a term in the named properties of one content
+ * item, when they are text fields ({@link TextFields}). Nothing else of the item, and nothing below it,
+ * is read or changed.
  * <p>
  * The node must come from a session opened for the calling user and the target language: i18n
  * properties are then read and written in that language, and the repository enforces the user's
- * rights (read, write, per-language write) on every node. Nothing is saved here; the caller saves the
- * session. Stateless; a call must stay on the thread that owns the session.
+ * rights (read, write, per-language write). Nothing is saved here; the caller saves the session.
+ * <p>
+ * A change never touches the links of a rich text to items and media files ({@link RichTextLinks}): a value whose
+ * link reads as missing is refused, and a write that would change the target of a link fails.
+ * Stateless; a call must stay on the thread that owns the session. The {@link Request} of a call carries the
+ * time its regular expression may still run, so a call builds one request for all its items.
  */
 public final class ReplaceEngine {
 
     /**
-     * What to replace.
+     * What to replace, and the time its regular expression may still run over the items of the call
+     * ({@link TextReplacer.RegexBudget}). One per call; not thread-safe.
      */
     public static final class Request {
         private final String term;
         private final String replacement;
         private final TextReplacer.Mode mode;
-        private final Collection<String> propertyFilter;
+        private final TextReplacer.RegexBudget regexBudget = new TextReplacer.RegexBudget();
 
         /**
-         * @param term           the term to find, not empty
-         * @param replacement    the replacement, {@code null} is an empty string
-         * @param mode           how the term is matched
-         * @param propertyFilter the property names to change, or {@code null} for every text field
+         * @param term        the term to find, not empty
+         * @param replacement the replacement, {@code null} is an empty string
+         * @param mode        how the term is matched
          */
-        public Request(String term, String replacement, TextReplacer.Mode mode, Collection<String> propertyFilter) {
+        public Request(String term, String replacement, TextReplacer.Mode mode) {
             this.term = term;
             this.replacement = replacement;
             this.mode = mode;
-            this.propertyFilter = propertyFilter == null ? null : Collections.unmodifiableList(new ArrayList<>(propertyFilter));
         }
     }
 
@@ -60,13 +59,15 @@ public final class ReplaceEngine {
         private final String propertyName;
         private final String oldValue;
         private final String newValue;
+        private final int occurrences;
 
-        Change(String nodeIdentifier, String nodePath, String propertyName, String oldValue, String newValue) {
+        Change(String nodeIdentifier, String nodePath, String propertyName, String oldValue, String newValue, int occurrences) {
             this.nodeIdentifier = nodeIdentifier;
             this.nodePath = nodePath;
             this.propertyName = propertyName;
             this.oldValue = oldValue;
             this.newValue = newValue;
+            this.occurrences = occurrences;
         }
 
         /** @return the identifier of the node that holds the property */
@@ -93,49 +94,39 @@ public final class ReplaceEngine {
         public String getNewValue() {
             return newValue;
         }
+
+        /** @return the occurrences of the term the replacement replaces, in every value of a multiple property */
+        public int getOccurrences() {
+            return occurrences;
+        }
     }
 
     private ReplaceEngine() {
     }
 
     /**
-     * Lists, and when {@code write} is {@code true} applies, every change in the scope of the root node.
+     * Lists, and when {@code write} is {@code true} applies, the change of each named property of the
+     * node. A name that is not a text field of the node, or that the node does not hold, changes nothing.
      *
-     * @param root    the selected node, read with the calling user's session in the target language
-     * @param request what to replace
-     * @param write   {@code true} to set the new values on the session, {@code false} for a preview
-     * @return the changes, in tree order; empty when nothing matches
-     * @throws RepositoryException when a node cannot be read or a value cannot be written (missing
-     *                             right, lock); nothing is saved
+     * @param node          the content item, read with the calling user's session in the target language
+     * @param propertyNames the properties to change
+     * @param request       what to replace
+     * @param write         {@code true} to set the new values on the session, {@code false} for a preview
+     * @return the changes, in the order of the names; empty when nothing matches
+     * @throws RepositoryException when a value cannot be read or written (missing right, lock), or when the change
+     *                             would remove or change a link of a rich text; nothing is saved, and the caller
+     *                             discards the changes of the session
      */
-    public static List<Change> apply(JCRNodeWrapper root, Request request, boolean write) throws RepositoryException {
+    public static List<Change> apply(JCRNodeWrapper node, Collection<String> propertyNames, Request request, boolean write)
+            throws RepositoryException {
         List<Change> changes = new ArrayList<>();
-        visit(root, request, write, changes);
+        for (String name : propertyNames) {
+            TextFields.Kind kind = TextFields.kindOf(node, name);
+            if (kind != null && node.hasProperty(name)) {
+                replaceProperty(node, node.getProperty(name), kind, request, write, changes);
+            }
+        }
         return changes;
-    }
-
-    private static void visit(JCRNodeWrapper node, Request request, boolean write, List<Change> changes) throws RepositoryException {
-        for (Map.Entry<String, TextFields.Kind> field : textFields(node).entrySet()) {
-            String name = field.getKey();
-            if (request.propertyFilter != null && !request.propertyFilter.contains(name)) {
-                continue;
-            }
-            if (!node.hasProperty(name)) {
-                continue;
-            }
-            replaceProperty(node, node.getProperty(name), field.getValue(), request, write, changes);
-        }
-
-        if (!ReplaceScope.coversChildrenOf(node)) {
-            return;
-        }
-        JCRNodeIteratorWrapper children = node.getNodes();
-        while (children.hasNext()) {
-            JCRNodeWrapper child = (JCRNodeWrapper) children.nextNode();
-            if (!ReplaceScope.isOutside(child)) {
-                visit(child, request, write, changes);
-            }
-        }
     }
 
     private static void replaceProperty(JCRNodeWrapper node, JCRPropertyWrapper property, TextFields.Kind kind,
@@ -145,48 +136,57 @@ public final class ReplaceEngine {
             Value[] values = property.getValues();
             String[] oldValues = new String[values.length];
             String[] newValues = new String[values.length];
+            int occurrences = 0;
             for (int i = 0; i < values.length; i++) {
                 oldValues[i] = values[i] == null ? null : values[i].getString();
-                newValues[i] = TextReplacer.replace(oldValues[i], request.term, request.replacement, request.mode, kind);
+                TextReplacer.Result result = TextReplacer.apply(oldValues[i], request.term, request.replacement, request.mode, kind,
+                        request.regexBudget);
+                newValues[i] = result.getValue();
+                occurrences += result.getOccurrences();
             }
             if (!Arrays.equals(oldValues, newValues)) {
+                List<String> links = linksToKeep(node, name);
                 if (write) {
                     node.setProperty(name, newValues);
+                    requireLinksKept(node, name, links);
                 }
                 changes.add(new Change(node.getIdentifier(), node.getPath(), name,
-                        String.join("\n", oldValues), String.join("\n", newValues)));
+                        String.join("\n", oldValues), String.join("\n", newValues), occurrences));
             }
             return;
         }
 
         String oldValue = property.getString();
-        String newValue = TextReplacer.replace(oldValue, request.term, request.replacement, request.mode, kind);
+        TextReplacer.Result result = TextReplacer.apply(oldValue, request.term, request.replacement, request.mode, kind,
+                request.regexBudget);
+        String newValue = result.getValue();
         if (!Objects.equals(oldValue, newValue)) {
+            List<String> links = linksToKeep(node, name);
             if (write) {
                 node.setProperty(name, newValue);
+                requireLinksKept(node, name, links);
             }
-            changes.add(new Change(node.getIdentifier(), node.getPath(), name, oldValue, newValue));
+            changes.add(new Change(node.getIdentifier(), node.getPath(), name, oldValue, newValue, result.getOccurrences()));
         }
     }
 
     /**
-     * Lists the text fields that the node's types declare, by name.
+     * The links of the property, which a write must keep. Fails when a link reads as missing: a write of the value
+     * read would remove it.
      */
-    private static Map<String, TextFields.Kind> textFields(JCRNodeWrapper node) throws RepositoryException {
-        Map<String, TextFields.Kind> fields = new LinkedHashMap<>();
-        addTextFields(node.getPrimaryNodeType(), fields);
-        for (ExtendedNodeType mixin : node.getMixinNodeTypes()) {
-            addTextFields(mixin, fields);
+    private static List<String> linksToKeep(JCRNodeWrapper node, String name) throws RepositoryException {
+        if (RichTextLinks.hasMissingTarget(node, name)) {
+            throw new ConstraintViolationException("The property " + name + " links to an item or an image that no longer exists,"
+                    + " and a replacement would remove the link: fix the link in the editor first");
         }
-        return fields;
+        return RichTextLinks.links(node, name);
     }
 
-    private static void addTextFields(ExtendedNodeType type, Map<String, TextFields.Kind> fields) {
-        for (ExtendedPropertyDefinition definition : type.getPropertyDefinitions()) {
-            TextFields.Kind kind = TextFields.kindOf(definition);
-            if (kind != null) {
-                fields.putIfAbsent(definition.getName(), kind);
-            }
+    /** Fails when the value set changed the links: Jahia stores them as the value is set, before the save. */
+    private static void requireLinksKept(JCRNodeWrapper node, String name, List<String> links) throws RepositoryException {
+        if (!links.equals(RichTextLinks.links(node, name))) {
+            throw new ConstraintViolationException("The replacement would change a link or an image of the property " + name
+                    + ": nothing is saved for this item");
         }
     }
 }
