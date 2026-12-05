@@ -36,6 +36,34 @@ public class TextReplacerTest {
     }
 
     @Test
+    public void aMatchNeverStartsOrEndsInsideACharacterReference() {
+        TextReplacer.Result result = TextReplacer.apply("<p>L&#39;agence a 39 ans.</p>", "39", "40", TextReplacer.Mode.CASE_INSENSITIVE,
+                TextFields.Kind.HTML);
+        assertEquals("<p>L&#39;agence a 40 ans.</p>", result.getValue());
+        assertEquals(1, result.getOccurrences());
+        assertEquals("<p>a&nbsp;b &#x27;27 c</p>", html("<p>a&nbsp;b &#x27;27 c</p>", "nbsp", "x"));
+        assertEquals("<p>a&nbsp;b &#x27;x c</p>", html("<p>a&nbsp;b &#x27;27 c</p>", "27", "x"));
+        assertEquals(0, occurrences("<p>L&#39;agence</p>", "#39", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.HTML));
+        // A regular expression neither
+        assertEquals("<p>L&#39;agence a NN ans</p>",
+                TextReplacer.replace("<p>L&#39;agence a 39 ans</p>", "\\d+", "NN", TextReplacer.Mode.REGEX, TextFields.Kind.HTML));
+        assertEquals("<p>a&amp;b</p>", TextReplacer.replace("<p>a&amp;b</p>", "&|;", "_", TextReplacer.Mode.REGEX, TextFields.Kind.HTML));
+    }
+
+    @Test
+    public void aMatchMayHoldAWholeCharacterReference() {
+        // "&" is written "&amp;": the term matches the whole reference
+        assertEquals("<p>Tom and Jerry</p>", html("<p>Tom &amp; Jerry</p>", "&", "and"));
+        assertEquals("<p>L'agence</p>", TextReplacer.replace("<p>L&#39;agence</p>", "&#39;", "'", TextReplacer.Mode.REGEX, TextFields.Kind.HTML));
+        assertEquals("<p>Lxagence</p>", TextReplacer.replace("<p>L&#39;agence</p>", "L&#39;", "Lx", TextReplacer.Mode.REGEX, TextFields.Kind.HTML));
+    }
+
+    @Test
+    public void plainTextHasNoCharacterReference() {
+        assertEquals("L&#40;agence", plain("L&#39;agence", "39", "40", TextReplacer.Mode.CASE_INSENSITIVE));
+    }
+
+    @Test
     public void richTextWithoutMarkupIsText() {
         assertEquals("Globex", html("acme", "acme", "Globex"));
     }

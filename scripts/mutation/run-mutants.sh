@@ -108,6 +108,8 @@ run_mutant every-text-match-replaceable "$JAVA/graphql/SearchAndReplaceQueries.j
   's/return GqlNotReplaceableReason\.DIFFERENT_SPELLING;/return null;/'
 run_mutant match-case-ignored "$JAVA/graphql/SearchAndReplaceQueries.java" search-and-batch.spec.ts \
   's/boolean ignoreCase = mode != TextReplacer\.Mode\.EXACT_MATCH;/boolean ignoreCase = true;/'
+run_mutant character-reference-split "$JAVA/service/TextReplacer.java" replace-scope.spec.ts \
+  's/insideCharacterReferences\(text\), result\)/null, result)/'
 
 echo "Restoring the original module"
 deploy

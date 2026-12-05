@@ -1,5 +1,6 @@
 package org.jahia.modules.searchandreplace.service;
 
+import java.util.BitSet;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -7,7 +8,8 @@ import java.util.regex.Pattern;
 /**
  * Replaces a term in a text value. Plain text is replaced as a whole; rich text is split into markup
  * and text, and only the text between tags is replaced, so attributes (links, image sources, classes),
- * comments and the content of {@code script} and {@code style} elements are never changed.
+ * comments and the content of {@code script} and {@code style} elements are never changed. In rich text, a match
+ * never starts or ends inside a character reference such as {@code &#39;}.
  * A regular expression runs for at most {@link #REGEX_TIMEOUT_MILLIS} per value, so a pattern with
  * catastrophic backtracking fails with {@link RegexTimeoutException} instead of holding the thread.
  * A replacement may at most double a value, or add {@link #MAX_ADDED_CHARACTERS} characters to a
@@ -57,6 +59,7 @@ public final class TextReplacer {
     }
 
     private static final Pattern MARKUP = Pattern.compile("<!--.*?-->|<[^>]*>", Pattern.DOTALL);
+    private static final Pattern CHARACTER_REFERENCE = Pattern.compile("&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);");
     private static final Pattern RAW_TEXT_OPENING = Pattern.compile("^<(script|style)\\b", Pattern.CASE_INSENSITIVE);
 
     /**
@@ -126,7 +129,7 @@ public final class TextReplacer {
         long maxLength = maxLength(value);
         StringBuilder result = new StringBuilder(value.length());
         if (kind != TextFields.Kind.HTML) {
-            int occurrences = replaceText(value, term, safeReplacement, mode, deadline, maxLength, result);
+            int occurrences = replaceText(value, term, safeReplacement, mode, deadline, maxLength, null, result);
             return new Result(checkLength(result, maxLength).toString(), occurrences);
         }
 
@@ -172,7 +175,17 @@ public final class TextReplacer {
             result.append(text);
             return 0;
         }
-        return replaceText(text, term, replacement, mode, deadline, maxLength, result);
+        return replaceText(text, term, replacement, mode, deadline, maxLength, insideCharacterReferences(text), result);
+    }
+
+    /** The positions strictly inside the character references of HTML text, such as those of "#39" in "&#39;". */
+    private static BitSet insideCharacterReferences(String text) {
+        BitSet inside = new BitSet(text.length());
+        Matcher reference = CHARACTER_REFERENCE.matcher(text);
+        while (reference.find()) {
+            inside.set(reference.start() + 1, reference.end());
+        }
+        return inside;
     }
 
     private static String nextRawTextElement(String current, String tag) {
@@ -185,10 +198,11 @@ public final class TextReplacer {
 
     /**
      * Appends the text, with each occurrence of the term replaced, to the result, as {@link Matcher#replaceAll(String)}
-     * does, and returns the number of occurrences replaced. Fails as soon as the result is longer than {@code maxLength}.
+     * does, and returns the number of occurrences replaced. An occurrence that starts or ends at a position of
+     * {@code protectedPositions}, when given, is left as it is. Fails as soon as the result is longer than {@code maxLength}.
      */
     private static int replaceText(String text, String term, String replacement, Mode mode, long deadline, long maxLength,
-                                   StringBuilder result) {
+                                   BitSet protectedPositions, StringBuilder result) {
         if (text.isEmpty()) {
             return 0;
         }
@@ -210,6 +224,9 @@ public final class TextReplacer {
         }
         int occurrences = 0;
         while (matcher.find()) {
+            if (protectedPositions != null && (protectedPositions.get(matcher.start()) || protectedPositions.get(matcher.end()))) {
+                continue;
+            }
             matcher.appendReplacement(result, matcherReplacement);
             checkLength(result, maxLength);
             occurrences++;

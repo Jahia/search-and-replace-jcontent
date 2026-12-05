@@ -42,7 +42,9 @@
 - **Text fields only:** non-protected `string` properties edited as small text, text area or rich text,
   with no value constraint, outside `jcr:`/`j:`/`wem:`/`rep:`/`mix:`/`nt:` (except `jcr:title` and
   `jcr:description`).
-- **Rich text:** only the text between tags; the replacement is escaped as text.
+- **Rich text:** only the text between tags; the replacement is escaped as text. A match never starts or
+  ends inside a character reference (`&#39;`, `&nbsp;`); it may hold a whole one, as the term `&` holds
+  `&amp;`.
 - **Language:** i18n fields in the selected language only.
 - **Per item:** one save per item; a failure discards that item's changes and keeps the others.
 - **Regular expressions:** at most 2 s per value.
@@ -119,6 +121,11 @@
   rich text only. A count in the browser would have to repeat those rules. The summary of the whole
   selection is its own field, `previewReplaceSummary`, which the dialog calls once per preview: the
   pages of the preview keep asking `previewReplace` for their own items only.
+- 2026-12-05: a match never splits a character reference (Jahia/search-and-replace-jcontent#70).
+  `TextReplacer` still matches on the HTML text, and skips a match that starts or ends inside a reference.
+  Splitting the text on references instead would stop the term `&`, escaped as `&amp;`, from matching the
+  `&amp;` an editor's "&" is stored as. A skipped match leaves the matcher at its end, so a match that
+  would start inside it is not looked for: no realistic term overlaps a reference that way.
 - 2026-10-25: the repository moved to the Jahia org as `Jahia/search-and-replace-jcontent`.
   `Jahia/search-and-replace` (private, 2014-2022) holds the legacy module
   `org.jahia.modules:search-and-replace`: same module id, so the two cannot run on one Jahia.

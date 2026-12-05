@@ -142,6 +142,11 @@
   outside the site: "Node not found in site", and nothing is written. Before, a request in one language
   that named the translation node of another language wrote that language's text, replaced, into its own
   language (Jahia/search-and-replace-jcontent#50).
+- In rich text, a match no longer starts or ends inside a character reference
+  (Jahia/search-and-replace-jcontent#70). Replacing `39` with `40` in `L&#39;agence a 39 ans` changed
+  `&#39;`, an apostrophe, into `&#40;`, an opening parenthesis, and counted 2 occurrences; it now gives
+  `L&#39;agence a 40 ans` and counts 1. A match inside a character reference only, such as `nbsp`, is
+  listed as not replaceable.
 
 ### Build
 
