@@ -672,6 +672,21 @@ describe('Search and replace - jContent app', () => {
         });
     });
 
+    it('shows in the Modified column the last modification of the item, in the time zone of the browser', () => {
+        const zebraPath = `/sites/${siteKey}/contents/snr/sort-zebra`;
+        const pad = (value: number) => String(value).padStart(2, '0');
+        const local = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+        // A tag belongs to the item, not to its English text
+        gqlOk(asRoot(), `mutation Tag($path: String!) { jcr { mutateNode(pathOrId: $path) {
+            addMixins(mixins: ["jmix:tagged"]) mutateProperty(name: "j:tagList") { setValues(values: ["snr-tag"]) } } } }`, {path: zebraPath});
+        readProperty(zebraPath, 'jcr:lastModified').its('value').then((modified: string) => {
+            search(admin, siteKey, 'zebra');
+            cy.contains('table thead th', 'Modified').invoke('index').then(column => {
+                cy.contains('table tbody tr', 'Zebra wombat').find('td').eq(column).should('have.text', local(new Date(modified)));
+            });
+        });
+    });
+
     it('uses the full width of the panel', () => {
         cy.viewport(1900, 1000);
         search(admin, siteKey, 'globex');

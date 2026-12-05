@@ -7,6 +7,7 @@ import {
     SearchNode,
     TestUser,
     addNodeTree,
+    asRoot,
     createTestSite,
     createTestUser,
     deleteTestSite,
@@ -47,6 +48,7 @@ describe('Search and replace - search bounds and batches', () => {
                 text('gizmo-twice', 'Gizmo and gizmo'),
                 text('nomatch', 'nothing here'),
                 text('sprocket', 'Named after the term'),
+                text('stamp', 'Lindon stamp'),
                 ...[1, 2, 3, 4, 5].map(i => text(`slow${i}`, slowText)),
                 text('quick-late', 'xaab')
             ]
@@ -155,6 +157,33 @@ describe('Search and replace - search bounds and batches', () => {
         countOf({createdAfter: '2000-01-01'}).should('eq', 3);
         countOf({createdAfter: '2999-01-01'}).should('eq', 0);
         countOf({modifiedBefore: '2000-01-01'}).should('eq', 0);
+    });
+
+    it('gives the last modification of the item, its own or its translation\'s, as an instant in UTC', () => {
+        const stampPath = `${folder}/stamp`;
+        const toSecond = (value: string) => new Date(value).toISOString().replace(/\.\d{3}Z$/, 'Z');
+        const searchedDate = () => gqlOk(admin, `query Stamp($siteKey: String!) { searchAndReplace {
+                searchNodes(siteKey: $siteKey, termToSearch: "Lindon", language: "en") { nodes { path lastModified } } } }`, {siteKey})
+            .then(data => data.searchAndReplace.searchNodes.nodes.find((node: {path: string}) => node.path === stampPath).lastModified);
+        const datesOf = () => readProperty(stampPath, 'jcr:lastModified').its('value').then((own: string) =>
+            readProperty(`${stampPath}/j:translation_en`, 'jcr:lastModified').its('value').then((translated: string) => ({own, translated})));
+
+        // A tag belongs to the item: its own date passes the date of its English text
+        gqlOk(asRoot(), `mutation Tag($path: String!) { jcr { mutateNode(pathOrId: $path) {
+            addMixins(mixins: ["jmix:tagged"]) mutateProperty(name: "j:tagList") { setValues(values: ["snr-stamp"]) } } } }`, {path: stampPath});
+        datesOf().then(({own, translated}) => {
+            expect(Date.parse(own) - Date.parse(translated), 'the tag a second or more after the text').to.be.at.least(1000);
+            searchedDate().should('eq', toSecond(own));
+        });
+
+        // The seconds of the stamp: the next change of the text must fall in a later one
+        cy.wait(1000);
+        gqlOk(asRoot(), `mutation Text($path: String!) { jcr { mutateNode(pathOrId: $path) {
+            mutateProperty(name: "text") { setValue(language: "en", value: "Lindon stamp, changed") } } } }`, {path: stampPath});
+        datesOf().then(({own, translated}) => {
+            expect(Date.parse(translated) - Date.parse(own), 'the text a second or more after the tag').to.be.at.least(1000);
+            searchedDate().should('eq', toSecond(translated));
+        });
     });
 
     it('refuses a content type filter that names no registered type, before it reads any hit', () => {
