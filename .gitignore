@@ -36,3 +36,9 @@ buildNumber.properties
 /.settings/
 .DS_Store
 
+
+# Vite federation temporary files
+.__*
+
+# Performance test reports
+/tests/performance/results/
