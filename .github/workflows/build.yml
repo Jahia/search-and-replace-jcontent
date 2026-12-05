@@ -144,7 +144,10 @@ jobs:
 
       - name: Install the Cypress suite
         working-directory: tests
-        run: corepack yarn install --immutable
+        # Yarn runs no build script of a dependency, so the binary of Cypress needs its own install
+        run: |
+          corepack yarn install --immutable
+          corepack yarn cypress install
         env:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
 
