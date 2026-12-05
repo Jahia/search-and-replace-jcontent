@@ -60,7 +60,7 @@ public final class TextReplacer {
     private static final Pattern RAW_TEXT_OPENING = Pattern.compile("^<(script|style)\\b", Pattern.CASE_INSENSITIVE);
 
     /**
-     * A value after the replacement, and how many occurrences of the term the replacement replaced in it.
+     * A value after the replacement, and how many occurrences of the term the replacement changed in it.
      */
     public static final class Result {
         private final String value;
@@ -76,7 +76,10 @@ public final class TextReplacer {
             return value;
         }
 
-        /** @return the occurrences of the term replaced: in rich text, those in the text between tags only */
+        /**
+         * @return the occurrences of the term whose replacement differs from them: in rich text, those in the text
+         * between tags only
+         */
         public int getOccurrences() {
             return occurrences;
         }
@@ -104,14 +107,14 @@ public final class TextReplacer {
     }
 
     /**
-     * Replaces every occurrence of the term in the value, and counts the occurrences it replaced.
+     * Replaces every occurrence of the term in the value, and counts the occurrences it changed.
      *
      * @param value       the current value, may be {@code null}
      * @param term        the term to find; an empty term changes nothing
      * @param replacement the replacement, {@code null} is an empty string
      * @param mode        how the term is matched
      * @param kind        whether the value is plain text or rich text
-     * @return the new value and the number of occurrences replaced, 0 when nothing matched
+     * @return the new value and the number of occurrences changed, 0 when nothing changed
      */
     public static Result apply(String value, String term, String replacement, Mode mode, TextFields.Kind kind) {
         return apply(value, term, replacement, mode, kind, REGEX_TIMEOUT_MILLIS);
@@ -185,7 +188,8 @@ public final class TextReplacer {
 
     /**
      * Appends the text, with each occurrence of the term replaced, to the result, as {@link Matcher#replaceAll(String)}
-     * does, and returns the number of occurrences replaced. Fails as soon as the result is longer than {@code maxLength}.
+     * does, and returns the number of occurrences whose replacement differs from them. Fails as soon as the result
+     * is longer than {@code maxLength}.
      */
     private static int replaceText(String text, String term, String replacement, Mode mode, long deadline, long maxLength,
                                    StringBuilder result) {
@@ -208,13 +212,20 @@ public final class TextReplacer {
                 matcher = Pattern.compile(Pattern.quote(term), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(text);
                 matcherReplacement = Matcher.quoteReplacement(replacement);
         }
+        int matches = 0;
         int occurrences = 0;
+        int copied = 0;
         while (matcher.find()) {
+            int replacementStart = result.length() + matcher.start() - copied;
             matcher.appendReplacement(result, matcherReplacement);
             checkLength(result, maxLength);
-            occurrences++;
+            copied = matcher.end();
+            matches++;
+            if (!result.substring(replacementStart).equals(matcher.group())) {
+                occurrences++;
+            }
         }
-        if (occurrences == 0) {
+        if (matches == 0) {
             result.append(text);
         } else {
             matcher.appendTail(result);

@@ -93,6 +93,18 @@ public class TextReplacerTest {
     }
 
     @Test
+    public void countsOnlyTheOccurrencesTheReplacementChanges() {
+        TextReplacer.Result caseFix = TextReplacer.apply("Acme and acme", "acme", "Acme", TextReplacer.Mode.CASE_INSENSITIVE,
+                TextFields.Kind.PLAIN);
+        assertEquals("Acme and Acme", caseFix.getValue());
+        assertEquals(1, caseFix.getOccurrences());
+        assertEquals(0, TextReplacer.apply("Acme", "acme", "Acme", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN).getOccurrences());
+        assertEquals(1, TextReplacer.apply("v1-w2", "(v|w)(\\d)", "v$2", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN).getOccurrences());
+        assertEquals(0, TextReplacer.apply("<p>Tom &amp; Jerry</p>", "&", "&", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.HTML)
+                .getOccurrences());
+    }
+
+    @Test
     public void countsNothingWhenNothingMatches() {
         assertEquals(0, occurrences("abc", "z", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
         assertEquals(0, occurrences(null, "a", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
