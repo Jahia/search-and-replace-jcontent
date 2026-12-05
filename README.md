@@ -68,7 +68,8 @@ It provides:
 - A match is **replaceable** when it is a text field and the replacement would change it. Other matches
   carry `notReplaceableReason`: `NOT_A_TEXT_FIELD` (system property, link, list value),
   `DIFFERENT_SPELLING` (only inside markup, with other accents, "cafe" for "Café", or split by
-  formatting), `SYSTEM_NAME` or `REFERENCE`. The UI shows such a row muted, with the reason, and its
+  formatting), `SYSTEM_NAME`, `REFERENCE` or `MISSING_LINK_TARGET` (a rich text with a link or an image
+  whose target no longer exists, which a replacement would remove). The UI shows such a row muted, with the reason, and its
   checkbox greyed out: it cannot be selected. Filters, sorting and paging treat it as any other row.
 
 ### Replace
@@ -80,7 +81,7 @@ It provides:
   it: not the content of a page's areas, not a sub-page. Example: a news with "Jahia" in its title and
   its body gives two rows; selecting the body row only leaves the title as it is.
 - **One save per item:** an item that fails (missing right, lock, regular expression timeout, text
-  made too long) is reported in `failedNodes` with its path, its partial changes are discarded, and the other items are
+  made too long, a link of a rich text it would remove or change) is reported in `failedNodes` with its path, its partial changes are discarded, and the other items are
   kept. Items with nothing to replace are listed in `unchangedNodes`. At most 200 items and 2000
   properties per call.
 - **Regular expressions** run for at most 2 seconds per value.
@@ -92,9 +93,17 @@ It provides:
   without a choicelist, outside the system namespaces (`jcr:title` and `jcr:description` excepted).
   URLs (`j:url`), tags, segment definitions (`wem:*`), node names and choicelist keys are never changed,
   even when named; search shows such matches as read-only.
-- **Rich text:** only the text between tags is replaced. Attributes (`href`, `src`, `title`), comments,
-  `script` and `style` are left as they are, and the replacement is written as text (`&`, `<`, `>`
-  escaped).
+- **Rich text:** only the text between tags is replaced. Attributes (`href`, `src`, `title`, `alt`),
+  comments, `script` and `style` are left as they are, and the replacement is written as text (`&`, `<`,
+  `>` escaped). A `>` inside a quoted attribute value belongs to its tag.
+- **Links and images of a rich text:** Jahia stores a link to a page or an image of the media library as a
+  placeholder, such as `##ref:link1##`, and a `j:referenceInField` child of the item that names the
+  target. A replacement keeps both as they are. A rich text with a link or an image whose target no longer
+  exists is not replaced, since its save would remove the link: `previewReplace` gives the item an `error`
+  and `replaceInNodes` lists it in `failedNodes`. A replacement that would change a link, such as a
+  regular expression that adds a link to a page, fails for its item. Example: "See our offices", where
+  "our offices" links to /sites/luxe/home/offices, with `offices` replaced by `agencies`, gives "See our
+  agencies", and the link still opens /sites/luxe/home/offices.
 - **Language:** i18n fields are read and written in the selected language only.
 
 ### UI

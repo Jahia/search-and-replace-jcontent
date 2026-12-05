@@ -1,6 +1,6 @@
 /** Shapes of the GraphQL results in SearchAndReplace.gql-queries.ts */
 
-export type NotReplaceableReason = 'DIFFERENT_SPELLING' | 'NOT_A_TEXT_FIELD' | 'SYSTEM_NAME' | 'REFERENCE';
+export type NotReplaceableReason = 'DIFFERENT_SPELLING' | 'NOT_A_TEXT_FIELD' | 'SYSTEM_NAME' | 'REFERENCE' | 'MISSING_LINK_TARGET';
 
 export interface MatchingProperty {
     name: string;
