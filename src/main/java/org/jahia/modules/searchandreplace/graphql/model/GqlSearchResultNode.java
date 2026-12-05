@@ -82,6 +82,8 @@ public class GqlSearchResultNode {
 
     // nosemgrep: jahia-graphql-admin-no-permission - read-only field of a result; searchNodes checks the searchAndReplace permission
     @GraphQLField
+    @GraphQLDescription("When the item, or its translation in the language of the search, was created: an ISO 8601 instant in UTC, "
+            + "such as 2026-12-05T13:52:18Z")
     public String getCreated() {
         return created;
     }
@@ -91,6 +93,8 @@ public class GqlSearchResultNode {
     }
 
     @GraphQLField
+    @GraphQLDescription("The last modification of the item in the language of the search: the later of the item's own and its "
+            + "translation's, as jContent shows it. An ISO 8601 instant in UTC, such as 2026-12-05T13:52:18Z")
     public String getLastModified() {
         return lastModified;
     }

@@ -114,6 +114,10 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
 - A failure no longer passes in silence. The replace dialog names how many selected items could not be
   previewed, as the replacement may fail on them. The side panel says when it cannot open an item. The
   Content type filter says when the content types of the site could not be loaded.
+- The Modified column shows the last modification of the item, as jContent does: the later of a change of
+  the item itself, such as a tag, and a change of its text in the language of the search. It showed the
+  last change of the text. Its time is in the time zone of the browser; it was the time of the server
+  (Jahia/search-and-replace-jcontent#85).
 
 ### API
 
@@ -185,6 +189,9 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
 - The `label` of a match of `searchNodes` is the label of its definition, as in `previewReplace`.
 - `nodeUuid` and `name` of `InputSearchAndReplacePropertyRef` are required (`String!`).
 - With a content type filter, the scan of `deepSearch` reads the items of those types only.
+- `created` and `lastModified` of `searchNodes` are ISO 8601 instants in UTC, such as
+  `2026-12-05T13:52:18Z`; they had no time zone. `lastModified` and the modified date filters take the
+  later of the item's own date and its translation's (Jahia/search-and-replace-jcontent#85).
 
 ### Build
 
