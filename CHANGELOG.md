@@ -139,11 +139,9 @@
   Past that, `previewReplace` gives the item an error and `replaceInNodes` lists it in `failedNodes`;
   its text stays as it is.
 - A regular expression runs for at most 2 seconds on one value and 10 seconds on all the values of one
-  call. Past that, `previewReplace` gives each item left an error, and `replaceInNodes` lists it in
-  `failedNodes`.
+  call. Past that, each item whose value it still reads gets the error: `previewReplace` gives it an
+  error, and `replaceInNodes` lists it in `failedNodes`.
 - `searchNodes` skips at most 10,000 items: a larger `offset` is refused with its message.
-- `nodeTypeProperties` takes a `siteKey`, as `nodeTypes` does, and requires the searchAndReplace
-  permission on that site, as the other fields do.
 - `previewReplace` and `replaceInNodes` refuse a translation node named as an item, as they refuse an item
   outside the site: "Node not found in site", and nothing is written. Before, a request in one language
   that named the translation node of another language wrote that language's text, replaced, into its own
@@ -177,6 +175,11 @@
   jContent app and its rules; 1.1.0 still described a Content Editor tool and recursive matching.
 - `package.json` follows the pom version (1.1.1-SNAPSHOT): `release:prepare` bumps the pom only, so the
   1.1.0 jar carried `"version": "1.1.0-SNAPSHOT"` in `javascript/apps/package.json`.
+
+### Breaking
+
+- `nodeTypeProperties` takes a `siteKey`, as `nodeTypes` does, and requires the searchAndReplace
+  permission on that site, as the other fields do. A call without `siteKey` fails validation.
 
 ## 1.1.0 (2026-10-25)
 

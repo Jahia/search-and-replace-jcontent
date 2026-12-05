@@ -84,8 +84,8 @@ It provides:
   kept. Items with nothing to replace are listed in `unchangedNodes`. At most 200 items and 2000
   properties per call.
 - **Regular expressions** run for at most 2 seconds on one value, and 10 seconds on all the values of
-  one call. Past that, each item left gets the error too. Example: a call whose first five values each
-  take 2 seconds has no time left for the sixth.
+  one call. Past that, each item whose value it still reads gets the error too. Example: a call whose
+  first five values each take 2 seconds has no time left for the sixth.
 - **Length:** a replacement may at most double a value, or add 10,000 characters to a shorter one. Past
   that the item keeps its text: `previewReplace` gives it an `error`, and `replaceInNodes` lists it in
   `failedNodes`. Example: a 40-character title may become 10,040 characters long at most.
