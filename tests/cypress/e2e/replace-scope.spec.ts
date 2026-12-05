@@ -117,15 +117,15 @@ describe('Search and replace - selected properties and text fields', () => {
     });
 
     it('lists the system name and the references to an item whose system name or title holds the term, never replaceable, and keeps the references of the path filter whatever their item', () => {
-        const row = (name: string, value: string, notReplaceableReason: string) => ({name, label: name, value, replaceable: false, notReplaceableReason});
+        const row = (name: string, value: string, notReplaceableReason: string, label = name) => ({name, label, value, replaceable: false, notReplaceableReason});
         gqlOk(admin, SEARCH, {siteKey, term: 'agence', language: 'en'}).its('searchAndReplace.searchNodes.nodes').should((nodes: SearchNode[]) => {
             expect(matchesOf(nodes, agencyPath), 'found by its system name').to.deep.eq([row('j:nodename', 'agence-paris', 'SYSTEM_NAME')]);
             expect(matchesOf(nodes, agencyFolderPath), 'a folder by its name').to.deep.eq([row('j:nodename', 'agence-docs', 'SYSTEM_NAME')]);
             expect(namesOf(nodes, `${agencyFolderPath}/leaflet`), 'the name of a parent adds no row to its child').to.deep.eq(['text']);
             expect(matchesOf(nodes, `${linksPath}/by-name`), 'a reference to an item whose name holds the term')
-                .to.deep.eq([row('j:node', agencyPath, 'REFERENCE')]);
+                .to.deep.eq([row('j:node', agencyPath, 'REFERENCE', 'Node')]);
             expect(matchesOf(nodes, `${linksPath}/by-title`), 'a reference to an item whose title holds the term, with its title and path')
-                .to.deep.eq([row('j:node', `Agence Lyon (${lyonPath})`, 'REFERENCE')]);
+                .to.deep.eq([row('j:node', `Agence Lyon (${lyonPath})`, 'REFERENCE', 'Node')]);
         });
         gqlOk(admin, SEARCH, {siteKey, term: 'agence', language: 'en', filters: {path: linksPath}})
             .its('searchAndReplace.searchNodes.nodes')

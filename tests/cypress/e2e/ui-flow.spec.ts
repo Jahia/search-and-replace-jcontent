@@ -1,7 +1,7 @@
 import {Dropdown, createSite, deleteUser, getComponentByAttr} from '@jahia/cypress';
 import {TEMPLATE_SET, TestUser, addNodeTree, asRoot, createTestSite, createTestUser, deleteTestSite, gqlOk, readProperty, uuidOf} from '../support/snr';
 import {clickWithPointer, movePointerAway, movePointerOver} from '../support/pointer';
-import {GraphqlOperation, numbers, operationOf, search} from '../support/ui';
+import {GraphqlOperation, answerWithError, numbers, operationOf, search} from '../support/ui';
 
 // Rich text an editor could save: a handler, a javascript: link inside SVG, a style attribute
 const HOSTILE_HTML = '<p style="position:fixed;inset:0">Quokka <img src="x" onerror="window.snrXss=1">'
@@ -74,7 +74,8 @@ describe('Search and replace - jContent app', () => {
                 {name: 'long-name', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: `The bilby ${'digs long burrows in the red sand of the desert, '.repeat(8)}`}]},
                 {name: 'late-match', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: `${'Red sand covers the plain. '.repeat(8)}A dunnart hides under a rock.`}]},
                 {name: 'lizard-1', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Gecko one'}]},
-                {name: 'lizard-2', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Gecko two'}]}
+                {name: 'lizard-2', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Gecko two'}]},
+                {name: 'den', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Quoll den'}]}
             ]
         });
         addNodeTree(`/sites/${siteKey}/contents`, {
@@ -369,7 +370,7 @@ describe('Search and replace - jContent app', () => {
         cy.get('[role=dialog]').should('not.exist');
     });
 
-    it('says which item failed when a replacement fails on one item and changes the other', () => {
+    it('warns before Replace that an item could not be previewed, then says which item failed and changes the other', () => {
         search(admin, siteKey, 'gecko');
         cy.get('table tbody tr').should('have.length', 2);
         cy.get('table thead input[type=checkbox]').click();
@@ -380,6 +381,10 @@ describe('Search and replace - jContent app', () => {
         cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 2);
         uuidOf(lizardPath('2')).then(uuid => {
             gqlOk(asRoot(), 'mutation Delete($path: String!) { jcr { deleteNode(pathOrId: $path) } }', {path: lizardPath('2')});
+            cy.get('[data-snr-role="preview-summary-failed"]').should('not.exist');
+            cy.get('[data-snr-role="preview"]').click();
+            cy.get('[data-snr-role="preview-summary-failed"]')
+                .should('have.text', '1 selected content item could not be previewed: the replacement may fail on it');
             cy.get('[data-snr-role="run-replace"]').should('be.enabled').click();
             cy.get('[role=dialog]').contains('Replace completed with some errors').should('be.visible');
             cy.get('[role=dialog] .moonstone-chip').should($chips => {
@@ -479,16 +484,8 @@ describe('Search and replace - jContent app', () => {
     });
 
     it('says why the summary of the whole selection failed, and keeps Replace disabled', () => {
-        // The answer the server gives a selection of more than 2000 properties; jContent batches the summary with the preview
-        cy.intercept('POST', '**/modules/graphql', req => {
-            const index = ([] as GraphqlOperation[]).concat(req.body).findIndex(op => op?.operationName === 'PreviewReplaceSummaryQuery');
-            if (index >= 0) {
-                req.continue(res => {
-                    const refusal = {data: null, errors: [{message: 'At most 2000 properties per call'}]};
-                    res.body = Array.isArray(res.body) ? res.body.map((answer: unknown, answerIndex: number) => (answerIndex === index ? refusal : answer)) : refusal;
-                });
-            }
-        });
+        // The answer the server gives a selection of more than 2000 properties
+        answerWithError('PreviewReplaceSummaryQuery', 'At most 2000 properties per call');
         search(admin, siteKey, 'wombat');
         cy.get('table tbody tr').should('have.length', 2);
         cy.get('table thead input[type=checkbox]').click();
@@ -956,6 +953,29 @@ describe('Search and replace - jContent app', () => {
             .should('have.length', 2).and('not.be.visible');
         cy.get('[data-sel-role="side-panel-close"]').click();
         cy.get('table tbody tr[data-snr-previewed]').should('not.exist');
+    });
+
+    it('says in the results card that the side panel cannot open an item deleted since the search', () => {
+        search(admin, siteKey, 'quoll');
+        cy.get('table tbody tr').should('have.length', 1);
+        gqlOk(asRoot(), 'mutation Delete($path: String!) { jcr { deleteNode(pathOrId: $path) } }', {path: `/sites/${siteKey}/contents/snr/den`});
+        cy.get('[data-snr-role="side-panel-error"]').should('not.exist');
+        cy.contains('tr', 'Quoll den').find('[data-snr-role="open-in-side-panel"]').then(clickWithPointer);
+        cy.contains('tr', 'Quoll den').find('.moonstone-typography[title]').first().invoke('attr', 'title').then(name => {
+            cy.get('[data-snr-role="side-panel-error"]').should('have.attr', 'role', 'alert')
+                .and('have.text', `${name} could not be opened in the side panel`);
+        });
+    });
+
+    it('says in the content type selector that the content types of the site could not be loaded', () => {
+        answerWithError('GetSiteNodeTypesQuery', 'Unavailable');
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').contains('button', 'Content type').click();
+        cy.get('[role=dialog][data-filter="contentType"]').within(() => {
+            cy.get('[data-snr-role="content-types-error"]').should('have.text', 'The content types of the site could not be loaded');
+            cy.contains('No content type matches the search').should('not.exist');
+        });
     });
 
     it('empties the term, the results and the selection with the cross of the search field, and keeps the filters for the next search', () => {

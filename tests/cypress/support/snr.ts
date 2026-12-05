@@ -140,7 +140,7 @@ export const PREVIEW_SUMMARY = `query PreviewSummary($siteKey: String!, $propert
     searchAndReplace {
         previewReplaceSummary(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
                 language: $language, searchMode: $mode) {
-            occurrences properties items
+            occurrences properties items failedItems
         }
     }
 }`;

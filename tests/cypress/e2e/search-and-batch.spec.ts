@@ -1,6 +1,7 @@
 import {deleteUser} from '@jahia/cypress';
 import {
     PREVIEW,
+    PREVIEW_SUMMARY,
     REPLACE,
     SEARCH,
     SearchNode,
@@ -98,6 +99,21 @@ describe('Search and replace - search bounds and batches', () => {
             .should(nodes => expect(nodes.map((n: {path: string}) => n.path)).to.deep.eq([`${folder}/partial`]));
     });
 
+    it('scans for parts of words in the items of the content type filter, which read their own translation', () => {
+        const pathsOf = (nodeTypes: string[]) => gqlOk(admin, SEARCH, {siteKey, term: 'zorblax', language: 'en', deepSearch: true, filters: {nodeTypes}})
+            .its('searchAndReplace.searchNodes.nodes').then(nodes => nodes.map((n: {path: string}) => n.path));
+        pathsOf(['jnt:text']).should('deep.eq', [`${folder}/partial`]);
+        pathsOf(['jnt:bigText']).should('deep.eq', []);
+    });
+
+    it('counts in failedItems, and nowhere else, a selected item that cannot be previewed', () => {
+        uuidOf(`${folder}/widget1`).then(uuid => {
+            const properties = [...props(uuid, 'text'), ...props('00000000-0000-0000-0000-000000000000', 'text')];
+            gqlOk(admin, PREVIEW_SUMMARY, {siteKey, properties, term: 'widget', replacement: 'Gadget', language: 'en'})
+                .its('searchAndReplace.previewReplaceSummary').should('deep.eq', {occurrences: 1, properties: 1, items: 1, failedItems: 1});
+        });
+    });
+
     it('keeps the case of the term when matchCase is asked: in the search, the preview and the replacement', () => {
         const pathsOf = (matchCase?: boolean) => gqlOk(admin, SEARCH, {siteKey, term: 'Acme', language: 'en', matchCase})
             .its('searchAndReplace.searchNodes.nodes')
@@ -156,6 +172,8 @@ describe('Search and replace - search bounds and batches', () => {
         refusal('/sites', 'must be in the site');
         refusal(`${folder}/../../..`, 'Invalid path filter');
         refusal(`${folder}/missing`, 'names no item of the site');
+        refusal(`${folder}/bad[`, 'names no item of the site');
+        refusal(`${folder}/foo:bar`, 'names no item of the site');
     });
 
     it('shows a match written with other accents as found but not replaceable, and previews no change', () => {

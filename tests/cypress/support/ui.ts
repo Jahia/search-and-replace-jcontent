@@ -8,6 +8,19 @@ export type GraphqlOperation = {
 export const operationOf = (body: GraphqlOperation | GraphqlOperation[], name: string): GraphqlOperation | undefined =>
     ([] as GraphqlOperation[]).concat(body).find(op => op?.operationName === name);
 
+// jContent batches its GraphQL operations: the answer of one operation is one entry of an array
+export const answerWithError = (operationName: string, message: string): void => {
+    cy.intercept('POST', '**/modules/graphql', req => {
+        const index = ([] as GraphqlOperation[]).concat(req.body).findIndex(op => op?.operationName === operationName);
+        if (index >= 0) {
+            req.continue(res => {
+                const refusal = {data: null, errors: [{message}]};
+                res.body = Array.isArray(res.body) ? res.body.map((answer: unknown, answerIndex: number) => (answerIndex === index ? refusal : answer)) : refusal;
+            });
+        }
+    });
+};
+
 export const numbers = (count: number): string[] => Array.from({length: count}, (_, index) => String(index + 1).padStart(2, '0'));
 
 export const search = (user: TestUser, siteKey: string, term: string): void => {

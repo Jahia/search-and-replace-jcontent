@@ -74,7 +74,7 @@ describe('Search and replace - authorization', () => {
             });
         uuidOf(textPath).then(uuid => {
             gqlOk(admin, PREVIEW_SUMMARY, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
-                .its('searchAndReplace.previewReplaceSummary').should('deep.eq', {occurrences: 1, properties: 1, items: 1});
+                .its('searchAndReplace.previewReplaceSummary').should('deep.eq', {occurrences: 1, properties: 1, items: 1, failedItems: 0});
             gqlOk(admin, REPLACE, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .its('searchAndReplace.replaceInNodes')
                 .should(result => {
