@@ -17,7 +17,7 @@ export function serverDelta(start, stop, site) {
         allocatedMB: (stop.allocatedBytes - start.allocatedBytes) / MB,
         gcCount: stop.gcCount - start.gcCount,
         gcMs: stop.gcMs - start.gcMs,
-        oldPeakMB: stop.oldPeakBytes / MB,
+        oldPeakMB: stop.oldPeakBytes === null ? null : stop.oldPeakBytes / MB,
         heapUsedMB: stop.heapUsedBytes / MB,
         queries: siteQueries.reduce((count, query) => count + query.count, 0),
         queryMs: stop.jcr.QUERY_DURATION,
@@ -72,7 +72,8 @@ export function summarise(result, overhead) {
         kb: samples.length ? pick('bytes') / 1024 : null,
         server,
         statements: samples[samples.length - 1]?.server?.statements ?? [],
-        error: result.error
+        error: result.error,
+        cleanupError: result.cleanupError
     };
 }
 
@@ -124,7 +125,8 @@ export function markdown(run) {
     }
     lines.push('', '## Cases', '');
     for (const summary of summaries) {
-        lines.push(`- \`${summary.name}\`: ${summary.label}.${summary.error ? ` Failed: ${summary.error}` : ''}`);
+        lines.push(`- \`${summary.name}\`: ${summary.label}.${summary.error ? ` Failed: ${summary.error}` : ''}` +
+            `${summary.cleanupError ? ` Cleanup failed: ${summary.cleanupError}` : ''}`);
     }
     const overhead = summaries.find(summary => summary.name === 'probe-overhead');
     if (overhead) {

@@ -91,12 +91,16 @@ function readOptions() {
 /** Creates the site and the editor, then writes the news that are missing, ten batches per call. */
 async function prepareSite(jahia, options, editor) {
     const password = Buffer.from(editor.password, 'utf8').toString('base64');
-    await jahia.groovy(groovy('setup-site.groovy'), {
+    const setup = await jahia.groovy(groovy('setup-site.groovy'), {
         SITE: options.site,
         TEMPLATE_SET: process.env.SNR_TEMPLATE_SET || 'dx-base-demo-templates',
         USER: editor.username,
         PASSWORD_BASE64: password
     });
+    // The console answers 200 with the stack trace of a script that throws.
+    if (setup !== `site=${options.site} user=${editor.username}`) {
+        throw new Error(`setup-site.groovy failed: ${setup.slice(0, 1000)}`);
+    }
     try {
         await jahia.graphql(editor, '{ currentUser { username } }');
     } catch (error) {
@@ -143,14 +147,32 @@ async function runCase(jahia, ctx, testCase) {
         result.error = error.message;
     } finally {
         if (testCase.cleanup) {
-            await testCase.cleanup(ctx, state);
+            try {
+                await testCase.cleanup(ctx, state);
+            } catch (error) {
+                result.cleanupError = error.message;
+            }
         }
     }
     return result;
 }
 
+/** The cases that --only names, with probe-overhead first; refuses a name that no case holds. */
+function selectCases(all, only) {
+    if (!only) {
+        return all;
+    }
+    const names = all.map(testCase => testCase.name);
+    const unknown = only.filter(name => !names.includes(name));
+    if (unknown.length > 0) {
+        throw new Error(`--only: no case named ${unknown.join(', ')}. The cases: ${names.join(', ')}`);
+    }
+    return all.filter(testCase => testCase.name === 'probe-overhead' || only.includes(testCase.name));
+}
+
 async function main() {
     const options = readOptions();
+    const selected = selectCases(cases(options), options.only);
     const jahia = new Jahia(process.env.JAHIA_URL || 'http://localhost:8080', process.env.SUPER_USER_PASSWORD || 'root1234');
     const editor = {username: EDITOR, password: randomBytes(18).toString('base64url')};
     const startedAt = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
@@ -163,14 +185,15 @@ async function main() {
     }
 
     const ctx = {jahia, editor, site: options.site};
-    const selected = cases(options).filter(testCase =>
-        testCase.name === 'probe-overhead' || !options.only || options.only.includes(testCase.name));
     const results = [];
     for (const testCase of selected) {
         console.log(`${testCase.name}: ${testCase.label}`);
         const result = await runCase(jahia, ctx, testCase);
         console.log(result.error ? `  failed: ${result.error}` :
             `  ${result.samples.map(sample => Math.round(sample.ms)).join(', ')} ms`);
+        if (result.cleanupError) {
+            console.log(`  cleanup failed: ${result.cleanupError}`);
+        }
         results.push(result);
     }
     const serverAfter = await jahia.groovyJson(groovy('server-info.groovy'), {SITE: options.site});
@@ -185,7 +208,7 @@ async function main() {
     writeFileSync(`${base}.md`, report);
     console.log(`\n${report}\nReport: ${base}.md`);
 
-    if (summaries.some(summary => summary.error)) {
+    if (summaries.some(summary => summary.error || summary.cleanupError)) {
         process.exit(1);
     }
     if (options.strict && summaries.some(summary => summary.budgetMs && summary.ms > summary.budgetMs)) {

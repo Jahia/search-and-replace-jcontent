@@ -60,7 +60,8 @@ Map jvm() {
     return [allocatedBytes: allocated, gcCount: gcCount, gcMs: gcMs, heapUsedBytes: heap.getUsed(), heapMaxBytes: heap.getMax()]
 }
 
-def oldGeneration = ManagementFactory.getMemoryPoolMXBeans().find { it.getType() == MemoryType.HEAP && it.getName().contains("Old") }
+// "G1 Old Gen", "PS Old Gen", "ZGC Old Generation", "Tenured Gen" (Serial GC); Shenandoah and single-generation ZGC have none.
+def oldGeneration = ManagementFactory.getMemoryPoolMXBeans().find { it.getType() == MemoryType.HEAP && it.getName() =~ /Old|Tenured/ }
 def repositoryContext = JCRSessionFactory.getInstance().getDefaultProvider().getRepository().getRepository().@context
 def statistics = repositoryContext.getRepositoryStatistics()
 def queryStat = repositoryContext.getStatManager().getQueryStat()
@@ -110,7 +111,7 @@ if (mode == "start") {
 }
 
 def snapshot = jvm()
-snapshot.oldPeakBytes = oldGeneration ? oldGeneration.getPeakUsage().getUsed() : -1
+snapshot.oldPeakBytes = oldGeneration ? oldGeneration.getPeakUsage().getUsed() : null
 if (previous == null) {
     snapshot.jcr = null
 } else {

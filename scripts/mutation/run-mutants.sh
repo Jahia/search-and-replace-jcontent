@@ -8,10 +8,6 @@
 # Extra Cypress env (CYPRESS_SNR_TEMPLATE_SET...) is passed through.
 # ONLY="name1 name2" runs those mutants only. The jContent specs (ui-*.spec.ts) are never used to
 # kill a mutant: they can fail for a reason of their own (a licence seat), which would hide a survivor.
-#
-# Equivalent mutant, not listed: dropping the system-namespace check in TextFields#isEditableName
-# survives this suite because j:tagList, the system property it seeds, is refused by its tag
-# selector too; the name check is defence in depth for system properties edited as small text.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -74,6 +70,8 @@ run_mutant value-constraint-check-dropped "$JAVA/service/TextFields.java" replac
   's/if \(constraints != null && constraints\.length > 0\)/if (false)/'
 run_mutant any-selector-as-text "$JAVA/service/TextFields.java" replace-text-fields.spec.ts \
   's/^(\s*)default:$/$1default: if (true) return Kind.PLAIN;/'
+run_mutant system-namespace-dropped "$JAVA/service/TextFields.java" replace-text-fields.spec.ts \
+  's/if \(propertyName\.startsWith\(prefix\)\) \{/if (false) {/'
 run_mutant request-language-ignored "$JAVA/graphql/SearchAndReplaceMutations.java" replace-selected-only.spec.ts \
   's/SiteAccess\.openEditSession\(normalizedLanguage\)/SiteAccess.openEditSession("en")/'
 # An identity set keeps each name sent, so a pair named twice is replaced twice
@@ -95,7 +93,7 @@ run_mutant hidden-properties-listed "$JAVA/graphql/SearchAndReplaceQueries.java"
 run_mutant system-name-not-listed "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
   's/contains\(node\.getName\(\), run\.term, run\.mode\)\) \{/false) {/'
 run_mutant referrers-not-listed "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
-  's/truncated = collectReferrers\(run\);/truncated = false;/'
+  's/truncated = collectReferrers\(run\) \|\| run\.targetsLeftOver;/truncated = false;/'
 run_mutant reference-targets-in-path-only "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \
   's/^\s*collectReferenceTargets\(run, siteQuery\.execute\(\)\.getNodes\(\)\);$//'
 run_mutant referrers-outside-path "$JAVA/graphql/SearchAndReplaceQueries.java" replace-scope.spec.ts \

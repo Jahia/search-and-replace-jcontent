@@ -13,9 +13,9 @@ const SEARCH = `query SearchNodesQuery($termToSearch: String!, $siteKey: String!
     searchAndReplace {
         searchNodes(termToSearch: $termToSearch, siteKey: $siteKey, language: $language, filters: $filters, limit: $limit,
                 deepSearch: $deepSearch, matchCase: $matchCase) {
-            totalCount truncated
+            truncated
             nodes {
-                uuid path name displayName nodeType nodeTypeLabel created lastModified parentPath parentContainerPath
+                uuid path name displayName nodeType nodeTypeLabel lastModified parentContainerPath
                 matchingProperties { name value label replaceable notReplaceableReason }
             }
         }
@@ -27,7 +27,17 @@ const PREVIEW = `query PreviewReplaceQuery($siteKey: String!, $properties: [Inpu
     searchAndReplace {
         previewReplace(siteKey: $siteKey, properties: $properties, termToReplace: $termToReplace,
                 replacementTerm: $replacementTerm, language: $language, searchMode: $searchMode) {
-            nodeUuid nodePath error propertyPreviews { name currentValue newValue label }
+            nodeUuid nodePath error propertyPreviews { name currentValue newValue label occurrences }
+        }
+    }
+}`;
+
+const PREVIEW_SUMMARY = `query PreviewReplaceSummaryQuery($siteKey: String!, $properties: [InputSearchAndReplacePropertyRef!]!,
+        $termToReplace: String!, $replacementTerm: String!, $language: String!, $searchMode: SearchAndReplaceSearchMode) {
+    searchAndReplace {
+        previewReplaceSummary(siteKey: $siteKey, properties: $properties, termToReplace: $termToReplace,
+                replacementTerm: $replacementTerm, language: $language, searchMode: $searchMode) {
+            occurrences properties items
         }
     }
 }`;
@@ -69,7 +79,7 @@ function searchCase(name, label, budgetMs, variables, runs) {
         budgetMs,
         runs,
         step: async ctx => {
-            const {nodes, ...measures} = await search(ctx, variables);
+            const {nodes, ...measures} = await search(ctx, typeof variables === 'function' ? variables(ctx) : variables);
             return measures;
         }
     };
@@ -101,7 +111,27 @@ async function preview(ctx, properties) {
     if (failed > 0) {
         throw new Error(`the preview failed on ${failed} items`);
     }
+    const unchanged = previews.filter(item => item.propertyPreviews.length === 0).length;
+    if (unchanged > 0) {
+        throw new Error(`the preview changes nothing in ${unchanged} items`);
+    }
     return {ms, bytes, items: previews.length, rows: previews.reduce((count, item) => count + item.propertyPreviews.length, 0)};
+}
+
+async function previewSummary(ctx, properties) {
+    const {data, ms, bytes} = await ctx.jahia.graphql(ctx.editor, PREVIEW_SUMMARY, {
+        siteKey: ctx.site,
+        properties,
+        termToReplace: 'northwind',
+        replacementTerm: 'southwind',
+        language: 'en',
+        searchMode: 'EXACT_MATCH'
+    });
+    const summary = data.searchAndReplace.previewReplaceSummary;
+    if (summary.items < countItems(properties)) {
+        throw new Error(`the summary counts ${summary.items} of the ${countItems(properties)} selected items`);
+    }
+    return {ms, bytes, items: summary.items, rows: summary.properties};
 }
 
 async function replace(ctx, properties, term, replacement) {
@@ -146,17 +176,9 @@ export function cases({runs, deepRuns, previewPageSize, concurrentEditors, batch
             BUDGETS.interactive, {termToSearch: 'northwind', limit: 1000}, runs),
         searchCase('search-filter-type', 'Search "northwind", content type filter News',
             BUDGETS.interactive, {termToSearch: 'northwind', filters: {nodeTypes: ['jnt:news']}}, runs),
-        {
-            ...searchCase('search-filter-path', `Search "northwind", path filter on one folder of ${batchSize} news`,
-                BUDGETS.interactive, {}, runs),
-            step: async ctx => {
-                const {nodes, ...measures} = await search(ctx, {
-                    termToSearch: 'northwind',
-                    filters: {path: `/sites/${ctx.site}/contents/perf-news/batch-000`}
-                });
-                return measures;
-            }
-        },
+        searchCase('search-filter-path', `Search "northwind", path filter on one folder of ${batchSize} news`,
+            BUDGETS.interactive,
+            ctx => ({termToSearch: 'northwind', filters: {path: `/sites/${ctx.site}/contents/perf-news/batch-000`}}), runs),
         searchCase('search-filter-date', 'Search "northwind", modified before 2000: the filter keeps nothing',
             BUDGETS.interactive, {termToSearch: 'northwind', filters: {modifiedBefore: '2000-01-01'}}, runs),
         searchCase('search-parts-frequent', 'Search "orthwin" with "Also find parts of words": the scan stops at 200 items',
@@ -201,6 +223,14 @@ export function cases({runs, deepRuns, previewPageSize, concurrentEditors, batch
             step: (ctx, state) => preview(ctx, state.properties)
         },
         {
+            name: 'preview-summary',
+            label: 'Summary of the preview of the 200 selected items, which the UI sends with each Preview',
+            budgetMs: BUDGETS.interactive,
+            runs,
+            prepare: async ctx => ({properties: await selectedProperties(ctx)}),
+            step: (ctx, state) => previewSummary(ctx, state.properties)
+        },
+        {
             name: 'replace',
             label: 'Replacement in the 200 selected items (one save per item)',
             budgetMs: BUDGETS.batch,
@@ -217,12 +247,15 @@ export function cases({runs, deepRuns, previewPageSize, concurrentEditors, batch
                     await replace(ctx, state.properties, 'southwind', 'northwind') :
                     await replace(ctx, state.properties, 'northwind', 'southwind');
                 state.replaced = !state.replaced;
+                if (measures.items < countItems(state.properties)) {
+                    throw new Error(`the replacement changed ${measures.items} of the ${countItems(state.properties)} selected items`);
+                }
                 return measures;
             },
+            // The server saves each item on its own: a step that throws can leave some items with "southwind".
             cleanup: async (ctx, state) => {
-                if (state.replaced) {
+                if (state.properties) {
                     await replace(ctx, state.properties, 'southwind', 'northwind');
-                    state.replaced = false;
                 }
             }
         }
