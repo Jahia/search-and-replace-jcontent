@@ -1,0 +1,66 @@
+@use '../shared' as *;
+
+// The table and its pagination, as items of the card: a box only to find the header checkbox in
+.tableArea {
+    display: contents;
+}
+
+// The table keeps Moonstone's look. The checkbox of a row with nothing to replace is greyed out and does
+// not respond, since DataTable cannot disable one row.
+.resultsTable :global(tbody tr[data-snr-replaceable='false'] td:first-child) {
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+// A row stays on one line, as in jContent's lists: Moonstone wraps it, and a table narrowed by the side
+// panel would put the actions under the row. The data columns give way; the actions keep their width.
+.resultsTable :global(tr) {
+    flex-wrap: nowrap;
+}
+
+.resultsTable :global(tr > :last-child) {
+    flex-shrink: 0;
+}
+
+// The eye and the three dots, on one line at the end of the row
+.rowActions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+}
+
+// The eye shows as jContent's row actions do, on the row under the pointer, and also on the row a keyboard
+// user is in and on the row that opened the side panel. Transparent, it keeps its place, so nothing
+// moves, and it stays focusable: hidden with `visibility`, it would hide again as Tab leaves the checkbox,
+// and the focus would fall to the page.
+.openInSidePanel {
+    opacity: 0;
+}
+
+.resultsTable :global(tbody tr:hover),
+.resultsTable :global(tbody tr:has(:focus-visible)),
+.resultsTable :global(tbody tr[data-snr-previewed='true']) {
+    .openInSidePanel {
+        opacity: 1;
+    }
+}
+
+// The reason and the text of a match the replacement never changes, on one line; the cell scrolls on hover
+.match {
+    display: inline-flex;
+    gap: $spacing-unit;
+    align-items: baseline;
+}
+
+.highlight {
+    @include highlight;
+}
+
+// A match the replacement never changes: muted
+.readOnly {
+    color: var(--color-gray_dark, #6b6b6b);
+
+    .highlight {
+        background-color: var(--color-gray_light, #dadada);
+    }
+}
