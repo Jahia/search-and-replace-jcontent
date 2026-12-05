@@ -140,11 +140,19 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   the item itself, such as a tag, and a change of its text in the language of the search. It showed the
   last change of the text. Its time is in the time zone of the browser; it was the time of the server
   (Jahia/search-and-replace-jcontent#85).
+- New publication status filter, always in the bar after Path: Never published, Unpublished, Marked for
+  deletion, Published and Modified, the statuses jContent shows in its lists, in the language of the
+  search. The editor can tick several. Example: Modified keeps the items published, then changed in this
+  language (Jahia/search-and-replace-jcontent#93).
 
 ### API
 
 - The `label` of a property in `previewReplace` is the label of its definition in the language of the
   request, such as "Title" for `jcr:title`. It was the name of the property.
+- `SearchAndReplaceSearchFiltersInput` has `publicationStatuses`, a list of the new enum
+  `SearchAndReplacePublicationStatus`: `NEVER_PUBLISHED`, `UNPUBLISHED`, `MARKED_FOR_DELETION`,
+  `PUBLISHED`, `MODIFIED`. The search keeps a result with one of them in its language. An item marked for
+  deletion has `MARKED_FOR_DELETION`, published or not (Jahia/search-and-replace-jcontent#93).
 - The server applies the filters. graphql-java-annotations built `SearchAndReplaceSearchFiltersInput`
   through its no-argument constructor, so every filter reached `searchNodes` empty; the screen only
   filtered the 200 rows it held. The input now has one constructor with a parameter per field.

@@ -20,7 +20,7 @@ It provides:
 
 ### Main use cases
 - Find a term across a site subtree.
-- Filter results by content type, creation date, modification date and path.
+- Filter results by content type, creation date, modification date, path and publication status.
 - Preview and apply replacement on the selected properties: one result row per matching property.
 - Work in multilingual sites by choosing the target language.
 
@@ -55,6 +55,13 @@ It provides:
   - `modifiedAfter`, `modifiedBefore`
   - `path`: the item at this path and the items below it. The path must be the site or below it; a
     path outside the site, with a `.` or `..` segment, or with no item the user can read is refused.
+  - `publicationStatuses`: a result with one of these statuses in the language of the search is kept,
+    as jContent shows them on the left edge of a row in its lists: `NEVER_PUBLISHED`, `UNPUBLISHED`,
+    `MARKED_FOR_DELETION`, `PUBLISHED`, `MODIFIED`. An item marked for deletion is `MARKED_FOR_DELETION`,
+    published or not. The status is the item's own, without the items below it. An item in another
+    state, such as a page that cannot be published for a missing mandatory property, matches none.
+    Example: an item published in English and French, then changed in English, is `MODIFIED` in a
+    search in English and `PUBLISHED` in a search in French.
   - `properties` (optional property-name whitelist)
 - Results: through the full-text index, at most `limit` items (default 200, maximum 1000) after
   `offset` items (at most 10,000); `truncated` tells that more exist. Each item lists its own matching properties, one
@@ -142,9 +149,9 @@ It provides:
   bar. Enter in the search field also starts the search.
 - A filter bar in the search card, below the option to find parts of words, a copy of the Moonstone
   `CollectionBar` (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). It shows
-  before the first search, so a path or a content type can be set first. Content type and path are
-  always in the bar, as empty chips until the editor picks a value. Add filter offers created date and
-  modified date. A click on a chip changes its filter, its cross clears it, and Clear all clears every
+  before the first search, so a path or a content type can be set first. Content type, path and
+  publication status are always in the bar, as empty chips until the editor picks a value. Add filter
+  offers created date and modified date. A click on a chip changes its filter, its cross clears it, and Clear all clears every
   filter. A value picked in a filter shows on its chip at once; the selectors have a Close button and
   no Apply button. The filters apply to the next search, when the editor clicks Search or presses Enter:
   a change of filter leaves the results and the selection as they are. With a selector open, one click
@@ -159,6 +166,8 @@ It provides:
   - Created and modified dates: a first day, a last day, or both.
   - Path: a typed path, which Enter closes, or a page or content item from the jContent picker, as the
     Path filter of site-history.
+  - Publication status: one or more of Never published, Unpublished, Marked for deletion, Published and
+    Modified, in the language of the search.
 - Result table, the Moonstone DataTable as in jContent's tables, one row per matching property:
   - Name of the item, property, content type, full path, modification date, and the matching text.
   - Three dots at the end of the row, as in browse-content-types, open a menu of three actions: Edit
@@ -279,6 +288,13 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
   - `modifiedAfter`
   - `path`
   - `properties`
+  - `publicationStatuses`
+- `SearchAndReplacePublicationStatus`
+  - `NEVER_PUBLISHED`
+  - `UNPUBLISHED`
+  - `MARKED_FOR_DELETION`
+  - `PUBLISHED`
+  - `MODIFIED`
 - `InputSearchAndReplacePropertyRef` (generated from `SearchAndReplacePropertyRef`): one property of
   one item, a row of the search
   - `nodeUuid`

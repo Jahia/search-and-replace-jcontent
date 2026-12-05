@@ -136,6 +136,9 @@ export interface ReplaceInNodesData {
     };
 }
 
+/** The publication status of an item in the language of the search, as jContent shows it in its lists */
+export type PublicationStatus = 'NEVER_PUBLISHED' | 'UNPUBLISHED' | 'MARKED_FOR_DELETION' | 'PUBLISHED' | 'MODIFIED';
+
 /** Filters of the search, as the filter bar edits them: days as YYYY-MM-DD, a path of the site */
 export interface SearchFiltersValue {
     nodeTypes?: string[];
@@ -144,4 +147,5 @@ export interface SearchFiltersValue {
     modifiedAfter?: string;
     modifiedBefore?: string;
     path?: string;
+    publicationStatuses?: PublicationStatus[];
 }

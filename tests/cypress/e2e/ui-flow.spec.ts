@@ -830,11 +830,12 @@ describe('Search and replace - jContent app', () => {
             });
         });
         cy.contains('button', /^Filters/).should('not.exist');
-        cy.get('[data-snr-role="filter-bar"] [data-filter]').should('have.length', 2).then($chips => {
-            expect([...$chips].map(chip => chip.dataset.filter)).to.deep.equal(['contentType', 'path']);
+        cy.get('[data-snr-role="filter-bar"] [data-filter]').should('have.length', 3).then($chips => {
+            expect([...$chips].map(chip => chip.dataset.filter)).to.deep.equal(['contentType', 'path', 'publicationStatus']);
         });
         cy.get('[data-snr-role="filter-bar"] [data-filter="contentType"]').should('have.class', 'moonstone-empty').and('have.text', 'Content type');
         cy.get('[data-snr-role="filter-bar"] [data-filter="path"]').should('have.class', 'moonstone-empty').and('have.text', 'Path');
+        cy.get('[data-snr-role="filter-bar"] [data-filter="publicationStatus"]').should('have.class', 'moonstone-empty').and('have.text', 'Publication status');
         cy.get('[data-snr-role="filter-bar"]').contains('button', 'Add filter').click();
         cy.get('.moonstone-collectionBar_addFilterMenu [data-filter]').then($items => {
             expect([...$items].map(item => item.dataset.filter)).to.deep.equal(['created', 'modified']);

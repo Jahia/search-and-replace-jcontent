@@ -3,6 +3,7 @@ package org.jahia.modules.searchandreplace.graphql;
 import org.apache.commons.lang.StringUtils;
 import org.jahia.modules.graphql.provider.dxm.BaseGqlClientException;
 import org.jahia.modules.searchandreplace.graphql.model.GqlPropertyRefInput;
+import org.jahia.modules.searchandreplace.graphql.model.GqlPublicationStatus;
 import org.jahia.modules.searchandreplace.graphql.model.GqlSearchFiltersInput;
 import org.jahia.modules.searchandreplace.graphql.model.GqlSearchMode;
 import org.jahia.modules.searchandreplace.service.TextReplacer;
@@ -111,13 +112,29 @@ final class InputValidation {
         String modifiedAfter = StringUtils.trimToNull(filters.getModifiedAfter());
         List<String> properties = sanitizePropertyNames(filters.getProperties());
         String path = normalizePath(filters.getPath());
+        List<GqlPublicationStatus> publicationStatuses = sanitizePublicationStatuses(filters.getPublicationStatuses());
 
         if (nodeTypes == null && createdBefore == null && createdAfter == null && modifiedBefore == null
-                && modifiedAfter == null && properties == null && path == null) {
+                && modifiedAfter == null && properties == null && path == null && publicationStatuses == null) {
             return null;
         }
 
-        return new GqlSearchFiltersInput(null, nodeTypes, createdBefore, createdAfter, modifiedBefore, modifiedAfter, properties, path);
+        return new GqlSearchFiltersInput(null, nodeTypes, createdBefore, createdAfter, modifiedBefore, modifiedAfter, properties, path,
+                publicationStatuses);
+    }
+
+    /** Each status once, in its order, or null when there is none. */
+    private static List<GqlPublicationStatus> sanitizePublicationStatuses(List<GqlPublicationStatus> statuses) {
+        if (statuses == null) {
+            return null;
+        }
+        List<GqlPublicationStatus> sanitized = new ArrayList<>();
+        for (GqlPublicationStatus status : statuses) {
+            if (status != null && !sanitized.contains(status)) {
+                sanitized.add(status);
+            }
+        }
+        return sanitized.isEmpty() ? null : sanitized;
     }
 
     /** The types of nodeType and nodeTypes in one list, or null when there is none. */
