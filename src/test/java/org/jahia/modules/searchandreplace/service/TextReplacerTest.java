@@ -248,6 +248,68 @@ public class TextReplacerTest {
         }
     }
 
+    private static int count(String value, String term, String replacement, TextReplacer.Mode mode, TextFields.Kind kind) {
+        return TextReplacer.count(value, term, replacement, mode, kind, new TextReplacer.RegexBudget());
+    }
+
+    @Test
+    public void theCountIsTheOccurrencesThatTheReplacementCounts() {
+        Object[][] cases = {
+                {"Acme, acme and ACME", "acme", "Globex", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN},
+                {"Acme and acme", "acme", "Acme", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN},
+                {"Acme", "acme", "Acme", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN},
+                {"aaaa", "aa", "a", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.PLAIN},
+                {"cost X", "X", "$5", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.PLAIN},
+                {"v1-w2", "(v|w)(\\d)", "v$2", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN},
+                {"v1-v2", "v(\\d)", "v$1", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN},
+                {"<!-- acme --><p class=\"acme\">Acme <a href=\"/acme\">acme</a></p><script>acme()</script><p>ACME &amp; co</p>",
+                        "acme", "Globex", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML},
+                {"<p>Tom &amp; Jerry</p>", "&", "&", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.HTML},
+                {"<p>L&#39;agence a 39 ans.</p>", "39", "40", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML},
+                {"<p>abc</p>", "z", "y", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML},
+                {null, "a", "b", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN}
+        };
+        for (Object[] c : cases) {
+            String value = (String) c[0];
+            String term = (String) c[1];
+            String replacement = (String) c[2];
+            TextReplacer.Mode mode = (TextReplacer.Mode) c[3];
+            TextFields.Kind kind = (TextFields.Kind) c[4];
+            assertEquals(value + " / " + term, TextReplacer.apply(value, term, replacement, mode, kind).getOccurrences(),
+                    count(value, term, replacement, mode, kind));
+        }
+    }
+
+    @Test
+    public void theCountFailsWhereTheReplacementIsTooLong() {
+        assertEquals(20_000, count("e".repeat(20_000), "e", "ee", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
+        String value = "Acme" + "-".repeat(19_996);
+        assertEquals(1, count(value, "Acme", "x".repeat(20_004), TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.PLAIN));
+        try {
+            count(value, "Acme", "x".repeat(20_005), TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.PLAIN);
+            fail("40,001 characters");
+        } catch (TextReplacer.ValueTooLongException e) {
+            assertEquals("The replacement would make a value longer than 40000 characters", e.getMessage());
+        }
+        try {
+            count("<p>" + "e".repeat(20_000) + "</p>", "e", "&", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML);
+            fail("five characters for each e");
+        } catch (TextReplacer.ValueTooLongException e) {
+            assertEquals("The replacement would make a value longer than 40014 characters", e.getMessage());
+        }
+        try {
+            count("e".repeat(20_000), "(e)", "$1$1$1", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN);
+            fail("three characters for each e");
+        } catch (TextReplacer.ValueTooLongException e) {
+            assertEquals("The replacement would make a value longer than 40000 characters", e.getMessage());
+        }
+    }
+
+    @Test(expected = TextReplacer.RegexTimeoutException.class, timeout = 5000)
+    public void theCountStopsASlowRegularExpression() {
+        TextReplacer.count(SLOW_TEXT, SLOW_REGEX, "x", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN, new TextReplacer.RegexBudget(100, 1000));
+    }
+
     @Test(expected = TextReplacer.ValueTooLongException.class)
     public void richTextCountsTheReplacementAsWritten() {
         // "&" is written "&amp;": five characters for each "e"

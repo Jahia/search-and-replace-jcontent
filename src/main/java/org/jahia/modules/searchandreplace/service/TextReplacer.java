@@ -15,7 +15,8 @@ import java.util.regex.Pattern;
  * {@link #REGEX_CALL_TIMEOUT_MILLIS} over all the values that share a {@link RegexBudget}, so a pattern with
  * catastrophic backtracking fails with {@link RegexTimeoutException} instead of holding the thread.
  * A replacement may at most double a value, or add {@link #MAX_ADDED_CHARACTERS} characters to a
- * shorter one; past that it fails with {@link ValueTooLongException}.
+ * shorter one; past that it fails with {@link ValueTooLongException}. {@link #count} counts the occurrences that a
+ * replacement changes, and fails the same way, without building the new value.
  * Stateless and thread-safe.
  */
 public final class TextReplacer {
@@ -189,24 +190,40 @@ public final class TextReplacer {
      * @see #apply(String, String, String, Mode, TextFields.Kind)
      */
     public static Result apply(String value, String term, String replacement, Mode mode, TextFields.Kind kind, RegexBudget budget) {
+        return run(value, term, replacement, mode, kind, budget, true);
+    }
+
+    /**
+     * Counts the occurrences that {@link #apply(String, String, String, Mode, TextFields.Kind, RegexBudget)} changes in
+     * the value, without building the new value. It fails as that method does, with {@link ValueTooLongException} and
+     * {@link RegexTimeoutException}.
+     *
+     * @return the number of occurrences the replacement changes, 0 when nothing changes
+     */
+    public static int count(String value, String term, String replacement, Mode mode, TextFields.Kind kind, RegexBudget budget) {
+        return run(value, term, replacement, mode, kind, budget, false).getOccurrences();
+    }
+
+    private static Result run(String value, String term, String replacement, Mode mode, TextFields.Kind kind, RegexBudget budget,
+                              boolean build) {
         if (value == null || term == null || term.isEmpty()) {
             return new Result(value, 0);
         }
         long start = System.nanoTime();
         try {
-            return replaceValue(value, term, replacement, mode, kind, budget.deadlineFrom(start));
+            Output output = new Output(maxLength(value), build ? new StringBuilder(value.length()) : null);
+            return replaceValue(value, term, replacement, mode, kind, budget.deadlineFrom(start), output);
         } finally {
             budget.spend(System.nanoTime() - start);
         }
     }
 
-    private static Result replaceValue(String value, String term, String replacement, Mode mode, TextFields.Kind kind, Deadline deadline) {
+    private static Result replaceValue(String value, String term, String replacement, Mode mode, TextFields.Kind kind, Deadline deadline,
+                                       Output output) {
         String safeReplacement = replacement == null ? "" : replacement;
-        long maxLength = maxLength(value);
-        StringBuilder result = new StringBuilder(value.length());
         if (kind != TextFields.Kind.HTML) {
-            int occurrences = replaceText(value, term, safeReplacement, mode, deadline, maxLength, null, result);
-            return new Result(checkLength(result, maxLength).toString(), occurrences);
+            int occurrences = replaceText(value, term, safeReplacement, mode, deadline, null, output);
+            return new Result(output.finish(), occurrences);
         }
 
         // In HTML text, '&', '<' and '>' are written as entities: match and insert them the same way.
@@ -224,14 +241,14 @@ public final class TextReplacer {
                 break;
             }
             occurrences += replaceOutsideRawText(value.substring(cursor, start), rawTextElement, htmlTerm, htmlReplacement, mode, deadline,
-                    maxLength, result);
+                    output);
             String tag = value.substring(start, end);
-            result.append(tag);
+            output.copy(tag, 0);
             rawTextElement = nextRawTextElement(rawTextElement, tag);
             cursor = end;
         }
-        occurrences += replaceOutsideRawText(value.substring(cursor), rawTextElement, htmlTerm, htmlReplacement, mode, deadline, maxLength, result);
-        return new Result(checkLength(result, maxLength).toString(), occurrences);
+        occurrences += replaceOutsideRawText(value.substring(cursor), rawTextElement, htmlTerm, htmlReplacement, mode, deadline, output);
+        return new Result(output.finish(), occurrences);
     }
 
     /**
@@ -295,21 +312,76 @@ public final class TextReplacer {
         return value.length() + (long) Math.max(value.length(), MAX_ADDED_CHARACTERS);
     }
 
-    private static StringBuilder checkLength(StringBuilder result, long maxLength) {
-        if (result.length() > maxLength) {
-            throw new ValueTooLongException(maxLength);
+    /**
+     * Where a replacement goes: the new value, or only its length when the caller counts the occurrences. Either way, it
+     * fails as soon as the new value is longer than its maximum.
+     */
+    private static final class Output {
+        private final long maxLength;
+        private final StringBuilder value;
+        private StringBuilder fragment;
+        private long length;
+
+        private Output(long maxLength, StringBuilder value) {
+            this.maxLength = maxLength;
+            this.value = value;
         }
-        return result;
+
+        private void copy(String text, int from) {
+            if (value != null) {
+                value.append(text, from, text.length());
+            }
+            length += text.length() - from;
+        }
+
+        /**
+         * Appends the text from {@code copied} to the match, then the replacement of the match, and returns that
+         * replacement: {@code literalReplacement} when given, else the replacement as the matcher expands it.
+         */
+        private String replace(Matcher matcher, int copied, String matcherReplacement, String literalReplacement) {
+            int gap = matcher.start() - copied;
+            String replaced;
+            if (value != null) {
+                int start = value.length() + gap;
+                matcher.appendReplacement(value, matcherReplacement);
+                replaced = value.substring(start);
+            } else if (literalReplacement != null) {
+                replaced = literalReplacement;
+            } else {
+                // Only the matcher expands group references, and it copies the text before the match with them
+                if (fragment == null) {
+                    fragment = new StringBuilder();
+                }
+                fragment.setLength(0);
+                matcher.appendReplacement(fragment, matcherReplacement);
+                replaced = fragment.substring(gap);
+            }
+            length += gap + replaced.length();
+            requireMaxLength();
+            return replaced;
+        }
+
+        /** @return the new value, {@code null} when counting */
+        private String finish() {
+            requireMaxLength();
+            return value == null ? null : value.toString();
+        }
+
+        private void requireMaxLength() {
+            if (length > maxLength) {
+                throw new ValueTooLongException(maxLength);
+            }
+        }
     }
 
     // The content of a script or style element is copied as it is
     private static int replaceOutsideRawText(String text, String rawTextElement, String term, String replacement, Mode mode, Deadline deadline,
-                                             long maxLength, StringBuilder result) {
+                                             Output output) {
         if (rawTextElement != null) {
-            result.append(text);
+            output.copy(text, 0);
             return 0;
         }
-        return replaceText(text, term, replacement, mode, deadline, maxLength, insideCharacterReferences(text), result);
+        return replaceText(text, term, replacement, mode, deadline, insideCharacterReferences(text), output);
     }
 
     /** The positions strictly inside the character references of HTML text, such as those of "#39" in "&#39;". */
@@ -331,22 +403,23 @@ public final class TextReplacer {
     }
 
     /**
-     * Appends the text, with each occurrence of the term replaced, to the result, as {@link Matcher#replaceAll(String)}
+     * Appends the text, with each occurrence of the term replaced, to the output, as {@link Matcher#replaceAll(String)}
      * does, and returns the number of occurrences whose replacement differs from them. An occurrence that starts or
-     * ends at a position of {@code protectedPositions}, when given, is left as it is. Fails as soon as the result is
-     * longer than {@code maxLength}.
+     * ends at a position of {@code protectedPositions}, when given, is left as it is.
      */
-    private static int replaceText(String text, String term, String replacement, Mode mode, Deadline deadline, long maxLength,
-                                   BitSet protectedPositions, StringBuilder result) {
+    private static int replaceText(String text, String term, String replacement, Mode mode, Deadline deadline,
+                                   BitSet protectedPositions, Output output) {
         if (text.isEmpty()) {
             return 0;
         }
         Matcher matcher;
         String matcherReplacement;
+        String literalReplacement = replacement;
         switch (mode == null ? Mode.CASE_INSENSITIVE : mode) {
             case REGEX:
                 matcher = Pattern.compile(term).matcher(new DeadlineCharSequence(text, deadline));
                 matcherReplacement = replacement;
+                literalReplacement = null;
                 break;
             case EXACT_MATCH:
                 matcher = Pattern.compile(Pattern.quote(term)).matcher(text);
@@ -357,27 +430,19 @@ public final class TextReplacer {
                 matcher = Pattern.compile(Pattern.quote(term), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(text);
                 matcherReplacement = Matcher.quoteReplacement(replacement);
         }
-        int matches = 0;
         int occurrences = 0;
         int copied = 0;
         while (matcher.find()) {
             if (protectedPositions != null && (protectedPositions.get(matcher.start()) || protectedPositions.get(matcher.end()))) {
                 continue;
             }
-            int replacementStart = result.length() + matcher.start() - copied;
-            matcher.appendReplacement(result, matcherReplacement);
-            checkLength(result, maxLength);
+            String replaced = output.replace(matcher, copied, matcherReplacement, literalReplacement);
             copied = matcher.end();
-            matches++;
-            if (!result.substring(replacementStart).equals(matcher.group())) {
+            if (!replaced.equals(matcher.group())) {
                 occurrences++;
             }
         }
-        if (matches == 0) {
-            result.append(text);
-        } else {
-            matcher.appendTail(result);
-        }
+        output.copy(text, copied);
         return occurrences;
     }
 

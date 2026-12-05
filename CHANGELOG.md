@@ -147,7 +147,8 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
 - A property preview of `previewReplace` has `occurrences`: the occurrences of the term that the
   replacement changes in it, in its case with `EXACT_MATCH`, and in the text of rich text only. New
   query field `previewReplaceSummary`, with the arguments of `previewReplace`, sums up the occurrences,
-  properties and items that the replacement changes (Jahia/search-and-replace-jcontent#63).
+  properties and items that the replacement changes, without building the new values
+  (Jahia/search-and-replace-jcontent#63).
 - A replacement may at most double the text of a property, or add 10,000 characters to a shorter text.
   Past that, `previewReplace` gives the item an error and `replaceInNodes` lists it in `failedNodes`;
   its text stays as it is.

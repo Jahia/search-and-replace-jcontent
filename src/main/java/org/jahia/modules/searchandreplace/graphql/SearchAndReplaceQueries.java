@@ -217,28 +217,16 @@ public class SearchAndReplaceQueries {
             @GraphQLName("language") @GraphQLNonNull String language,
             @GraphQLName("searchMode") GqlSearchMode searchMode
     ) throws RepositoryException {
-        String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
-        String normalizedLanguage = InputValidation.normalizeLanguage(language);
-        String normalizedTerm = InputValidation.normalizeSearchTerm(termToReplace);
-        if (normalizedTerm.isEmpty()) {
-            throw InputValidation.invalid("termToReplace is required");
-        }
-        Map<String, Set<String>> propertiesByNode = InputValidation.groupProperties(properties);
-        ReplaceEngine.Request request = new ReplaceEngine.Request(normalizedTerm, replacementTerm,
-                InputValidation.toMode(searchMode, normalizedTerm));
-
-        JCRSessionWrapper session = SiteAccess.openEditSession(normalizedLanguage);
-        SiteAccess.requirePermission(session, validatedSiteKey);
-
+        PreviewCall call = openPreview(siteKey, properties, termToReplace, replacementTerm, language, searchMode);
         List<GqlReplacePreview> previews = new ArrayList<>();
-        for (Map.Entry<String, Set<String>> entry : propertiesByNode.entrySet()) {
+        for (Map.Entry<String, Set<String>> entry : call.propertiesByNode.entrySet()) {
             String uuid = entry.getKey();
             GqlReplacePreview preview = new GqlReplacePreview();
             preview.setNodeUuid(uuid);
             try {
-                JCRNodeWrapper node = SearchAndReplaceMutations.getNodeInSite(session, uuid, validatedSiteKey);
+                JCRNodeWrapper node = SearchAndReplaceMutations.getNodeInSite(call.session, uuid, call.siteKey);
                 preview.setNodePath(node.getPath());
-                for (ReplaceEngine.Change change : ReplaceEngine.apply(node, entry.getValue(), request, false)) {
+                for (ReplaceEngine.Change change : ReplaceEngine.apply(node, entry.getValue(), call.request, false)) {
                     preview.getPropertyPreviews().add(new GqlPropertyPreview(change.getPropertyName(),
                             change.getOldValue(), change.getNewValue(), propertyLabel(node, change.getPropertyName()),
                             change.getOccurrences()));
@@ -256,7 +244,8 @@ public class SearchAndReplaceQueries {
     @GraphQLField
     @GraphQLDescription("Sum up, without writing, what replaceInNodes would change in the given properties: the occurrences "
             + "of the term it replaces, the properties and the content items it changes, and the items whose preview holds "
-            + "an error. Same arguments, rules and limits as previewReplace. Requires the searchAndReplace permission on the site.")
+            + "an error. Same arguments, rules and limits as previewReplace; it counts without building the new values. "
+            + "Requires the searchAndReplace permission on the site.")
     public GqlReplaceSummary previewReplaceSummary(
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
             @GraphQLName("properties") @GraphQLNonNull List<GqlPropertyRefInput> properties,
@@ -265,26 +254,62 @@ public class SearchAndReplaceQueries {
             @GraphQLName("language") @GraphQLNonNull String language,
             @GraphQLName("searchMode") GqlSearchMode searchMode
     ) throws RepositoryException {
-        return summarize(previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode));
-    }
-
-    /** Sums the previews: an item counts when it changes, and an item whose preview holds an error counts as failed. */
-    static GqlReplaceSummary summarize(List<GqlReplacePreview> previews) {
+        PreviewCall call = openPreview(siteKey, properties, termToReplace, replacementTerm, language, searchMode);
         int occurrences = 0;
         int changedProperties = 0;
         int items = 0;
         int failedItems = 0;
-        for (GqlReplacePreview preview : previews) {
-            List<GqlPropertyPreview> propertyPreviews = preview.getPropertyPreviews();
-            if (preview.getError() != null) {
+        for (Map.Entry<String, Set<String>> entry : call.propertiesByNode.entrySet()) {
+            String uuid = entry.getKey();
+            try {
+                JCRNodeWrapper node = SearchAndReplaceMutations.getNodeInSite(call.session, uuid, call.siteKey);
+                ReplaceEngine.Count count = ReplaceEngine.count(node, entry.getValue(), call.request);
+                if (count.getProperties() > 0) {
+                    items++;
+                    changedProperties += count.getProperties();
+                    occurrences += count.getOccurrences();
+                }
+            } catch (RepositoryException | RuntimeException e) {
                 failedItems++;
-            } else if (!propertyPreviews.isEmpty()) {
-                items++;
-                changedProperties += propertyPreviews.size();
-                occurrences += propertyPreviews.stream().mapToInt(GqlPropertyPreview::getOccurrences).sum();
+                logger.warn("Search and replace preview failed on node {}: {}", uuid, e.getMessage());
+                logger.debug("Search and replace preview failure on node {}", uuid, e);
             }
         }
         return new GqlReplaceSummary(occurrences, changedProperties, items, failedItems);
+    }
+
+    /** The checked arguments of a preview: the site, the caller's session in the language, each item's properties, the request. */
+    private static final class PreviewCall {
+        private final String siteKey;
+        private final JCRSessionWrapper session;
+        private final Map<String, Set<String>> propertiesByNode;
+        private final ReplaceEngine.Request request;
+
+        private PreviewCall(String siteKey, JCRSessionWrapper session, Map<String, Set<String>> propertiesByNode,
+                            ReplaceEngine.Request request) {
+            this.siteKey = siteKey;
+            this.session = session;
+            this.propertiesByNode = propertiesByNode;
+            this.request = request;
+        }
+    }
+
+    /** Checks the arguments of a preview, opens the caller's session and requires the permission on the site. */
+    private static PreviewCall openPreview(String siteKey, List<GqlPropertyRefInput> properties, String termToReplace,
+                                           String replacementTerm, String language, GqlSearchMode searchMode) throws RepositoryException {
+        String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
+        String normalizedLanguage = InputValidation.normalizeLanguage(language);
+        String normalizedTerm = InputValidation.normalizeSearchTerm(termToReplace);
+        if (normalizedTerm.isEmpty()) {
+            throw InputValidation.invalid("termToReplace is required");
+        }
+        Map<String, Set<String>> propertiesByNode = InputValidation.groupProperties(properties);
+        ReplaceEngine.Request request = new ReplaceEngine.Request(normalizedTerm, replacementTerm,
+                InputValidation.toMode(searchMode, normalizedTerm));
+
+        JCRSessionWrapper session = SiteAccess.openEditSession(normalizedLanguage);
+        SiteAccess.requirePermission(session, validatedSiteKey);
+        return new PreviewCall(validatedSiteKey, session, propertiesByNode, request);
     }
 
     // Helper methods

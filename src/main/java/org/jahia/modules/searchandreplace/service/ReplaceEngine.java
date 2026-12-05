@@ -14,8 +14,8 @@ import java.util.Objects;
 
 /**
  * Computes, and optionally writes, the replacement of a term in the named properties of one content
- * item, when they are text fields ({@link TextFields}). Nothing else of the item, and nothing below it,
- * is read or changed.
+ * item, when they are text fields ({@link TextFields}), or only counts what it changes. Nothing else of the item,
+ * and nothing below it, is read or changed.
  * <p>
  * The node must come from a session opened for the calling user and the target language: i18n
  * properties are then read and written in that language, and the repository enforces the user's
@@ -87,6 +87,29 @@ public final class ReplaceEngine {
         }
     }
 
+    /**
+     * What the replacement changes in one content item.
+     */
+    public static final class Count {
+        private final int properties;
+        private final int occurrences;
+
+        Count(int properties, int occurrences) {
+            this.properties = properties;
+            this.occurrences = occurrences;
+        }
+
+        /** @return the properties the replacement changes */
+        public int getProperties() {
+            return properties;
+        }
+
+        /** @return the occurrences of the term the replacement changes, in all these properties */
+        public int getOccurrences() {
+            return occurrences;
+        }
+    }
+
     private ReplaceEngine() {
     }
 
@@ -113,6 +136,44 @@ public final class ReplaceEngine {
             }
         }
         return changes;
+    }
+
+    /**
+     * Counts what {@link #apply} changes in the named properties of the node, without building the new values: a
+     * property counts when the replacement changes an occurrence in it. It fails where a preview fails: on a value it
+     * cannot read, a value that would grow too long, or a rich text whose link reads as missing.
+     *
+     * @param node          the content item, read with the calling user's session in the target language
+     * @param propertyNames the properties to count
+     * @param request       what to replace
+     * @return the properties and the occurrences the replacement changes
+     * @throws RepositoryException when a value cannot be read, or when a rich text that changes has a missing link
+     */
+    public static Count count(JCRNodeWrapper node, Collection<String> propertyNames, Request request) throws RepositoryException {
+        int properties = 0;
+        int occurrences = 0;
+        for (String name : propertyNames) {
+            TextFields.Kind kind = TextFields.kindOf(node, name);
+            if (kind != null && node.hasProperty(name)) {
+                int changed = countProperty(node.getProperty(name), kind, request);
+                if (changed > 0) {
+                    requireNoMissingTarget(node, name);
+                    properties++;
+                    occurrences += changed;
+                }
+            }
+        }
+        return new Count(properties, occurrences);
+    }
+
+    private static int countProperty(JCRPropertyWrapper property, TextFields.Kind kind, Request request) throws RepositoryException {
+        Value[] values = property.isMultiple() ? property.getValues() : new Value[]{property.getValue()};
+        int occurrences = 0;
+        for (Value value : values) {
+            occurrences += TextReplacer.count(value == null ? null : value.getString(), request.term, request.replacement, request.mode,
+                    kind, request.regexBudget);
+        }
+        return occurrences;
     }
 
     private static void replaceProperty(JCRNodeWrapper node, JCRPropertyWrapper property, TextFields.Kind kind,
@@ -156,15 +217,19 @@ public final class ReplaceEngine {
     }
 
     /**
-     * The links of the property, which a write must keep. Fails when a link reads as missing: a write of the value
-     * read would remove it.
+     * The links of the property, which a write must keep. Fails when a link reads as missing.
      */
     private static List<String> linksToKeep(JCRNodeWrapper node, String name) throws RepositoryException {
+        requireNoMissingTarget(node, name);
+        return RichTextLinks.links(node, name);
+    }
+
+    /** Fails when a link of the property reads as missing: a write of the value read would remove it. */
+    private static void requireNoMissingTarget(JCRNodeWrapper node, String name) throws RepositoryException {
         if (RichTextLinks.hasMissingTarget(node, name)) {
             throw new ConstraintViolationException("The property " + name + " links to an item or an image that no longer exists,"
                     + " and a replacement would remove the link: fix the link in the editor first");
         }
-        return RichTextLinks.links(node, name);
     }
 
     /** Fails when the value set changed the links: Jahia stores them as the value is set, before the save. */

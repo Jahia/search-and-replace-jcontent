@@ -177,8 +177,8 @@ It provides:
   by its label and its technical name, such as "Title (jcr:title)", with its current value on the
   left and its new value on the right.
   The preview shows 20 items per page, or 10 or 50, with the Moonstone pagination under the list. The
-  server computes the preview of the page shown only; the replacement applies to every selected item,
-  on every page.
+  server builds the preview of the page shown only, and counts the summary of the whole selection
+  without building its new values; the replacement applies to every selected item, on every page.
 
 ## 3. Architecture
 
@@ -243,8 +243,8 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
 - `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`:
   the same arguments, rules and limits as `previewReplace`, summed up: `occurrences`, `properties` and
   `items` that the replacement changes. An item that cannot be previewed counts in `failedItems` only,
-  and the dialog then names how many items may fail. The replace dialog sends it the properties of the
-  whole selection, once per preview.
+  and the dialog then names how many items may fail. It counts without building the new values. The
+  replace dialog sends it the properties of the whole selection, once per preview.
 
 ### Mutation operations
 - `replaceInNodes(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`

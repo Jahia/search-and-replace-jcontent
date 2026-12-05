@@ -1,6 +1,7 @@
 import {deleteUser, uploadFile} from '@jahia/cypress';
 import {
     PREVIEW,
+    PREVIEW_SUMMARY,
     REPLACE,
     SEARCH,
     TestUser,
@@ -154,6 +155,8 @@ describe('Search and replace - a rich text keeps its links and images', () => {
                         expect(preview.propertyPreviews).to.deep.eq([]);
                         expect(preview.error).to.match(/links to an item or an image that no longer exists/);
                     });
+                gqlOk(editor, PREVIEW_SUMMARY, {siteKey, properties: props(uuid, 'text'), term: 'kiosk', replacement: 'stall', language: 'en'})
+                    .its('searchAndReplace.previewReplaceSummary').should('deep.eq', {occurrences: 0, properties: 0, items: 0, failedItems: 1});
             });
             replace(rich('rich-missing'), 'kiosk', 'stall').then(({uuid, result}) => {
                 expect(result.failedNodes, 'refused').to.deep.eq([uuid]);

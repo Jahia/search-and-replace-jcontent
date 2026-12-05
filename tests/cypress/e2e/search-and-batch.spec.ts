@@ -114,6 +114,20 @@ describe('Search and replace - search bounds and batches', () => {
         });
     });
 
+    it('sums up only the occurrences that the replacement changes, as the preview counts them', () => {
+        uuidOf(`${folder}/case-both`).then(bothUuid => {
+            uuidOf(`${folder}/case-exact`).then(exactUuid => {
+                const variables = {siteKey, properties: [...props(bothUuid, 'text'), ...props(exactUuid, 'text')], term: 'acme', replacement: 'Acme', language: 'en'};
+                gqlOk(admin, PREVIEW, variables).its('searchAndReplace.previewReplace').should(previews => {
+                    expect(previews[0].propertyPreviews[0].newValue, 'ACME only').to.eq('Acme and Acme');
+                    expect(previews[1].propertyPreviews, 'Acme stays Acme').to.be.empty;
+                });
+                gqlOk(admin, PREVIEW_SUMMARY, variables)
+                    .its('searchAndReplace.previewReplaceSummary').should('deep.eq', {occurrences: 1, properties: 1, items: 1, failedItems: 0});
+            });
+        });
+    });
+
     it('keeps the case of the term when matchCase is asked: in the search, the preview and the replacement', () => {
         const pathsOf = (matchCase?: boolean) => gqlOk(admin, SEARCH, {siteKey, term: 'Acme', language: 'en', matchCase})
             .its('searchAndReplace.searchNodes.nodes')
@@ -261,6 +275,8 @@ describe('Search and replace - search bounds and batches', () => {
                     expect(previews[1].propertyPreviews).to.be.empty;
                     expect(previews[1].error).to.contain('longer than');
                 });
+                gqlOk(admin, PREVIEW_SUMMARY, variables)
+                    .its('searchAndReplace.previewReplaceSummary').should('deep.eq', {occurrences: 1, properties: 1, items: 1, failedItems: 1});
                 gqlOk(admin, REPLACE, variables).its('searchAndReplace.replaceInNodes').should(result => {
                     expect(result.successfulNodes).to.deep.eq([onceUuid]);
                     expect(result.failedNodes).to.deep.eq([twiceUuid]);
