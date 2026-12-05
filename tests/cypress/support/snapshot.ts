@@ -1,0 +1,92 @@
+import {publishAndWaitJobEnding} from '@jahia/cypress';
+import {asRoot, gql, gqlOk} from './snr';
+
+export type Snapshot = Record<string, string>;
+
+const WORKSPACES = ['EDIT', 'LIVE'];
+
+const SAVE_STAMPS = ['jcr:lastModified', 'jcr:lastModifiedBy'];
+
+type ReadProperty = {name: string; value: string | null; values: string[] | null};
+type ReadNode = {path: string; properties: ReadProperty[]};
+
+const READ_TREE = `query SnrSnapshot($path: String!, $workspace: Workspace!, $language: String!) {
+    jcr(workspace: $workspace) {
+        nodeByPath(path: $path) {
+            path properties(language: $language) { name value values }
+            descendants(typesFilter: {types: ["jnt:translation"], multi: NONE}) {
+                nodes { path properties(language: $language) { name value values } }
+            }
+        }
+    }
+}`;
+
+const keyOf = (workspace: string, language: string, path: string, property: string) => `${workspace} ${language} ${path} ${property}`;
+
+const partsOf = (key: string): {workspace: string; language: string; path: string; property: string} => {
+    const [workspace, language, path, property] = key.split(' ');
+    return {workspace, language, path, property};
+};
+
+export function snapshot(paths: string[], languages: string[] = ['en', 'fr']): Cypress.Chainable<Snapshot> {
+    const result: Snapshot = {};
+    WORKSPACES.forEach(workspace => languages.forEach(language => paths.forEach(path => {
+        gql(asRoot(), READ_TREE, {path, workspace, language}).then(body => {
+            const root = body.data?.jcr?.nodeByPath;
+            if (root) {
+                expect(body.errors, `no error reading ${workspace} ${language} ${path}: ${JSON.stringify(body.errors)}`).to.be.undefined;
+            } else {
+                expect(workspace, `${path} is missing from ${workspace} only`).to.eq('LIVE');
+                return;
+            }
+
+            [root, ...root.descendants.nodes].forEach((node: ReadNode) => node.properties.forEach(property => {
+                result[keyOf(workspace, language, node.path, property.name)] = JSON.stringify(property.values ?? property.value);
+            }));
+        });
+    })));
+    return cy.wrap(result);
+}
+
+const PUBLICATION_JOBS = '{ admin { jahia { scheduler { jobs { group jobStatus } } } } }';
+
+const UNFINISHED = ['ADDED', 'SCHEDULED', 'EXECUTING'];
+
+/**
+ * Waits until no publication job is left to run. `publishAndWaitJobEnding` waits for EXECUTING jobs only,
+ * and returns while the job still waits its turn; the job then stamps versions (`jcr:baseVersion`,
+ * `jcr:predecessors`) and `j:fullpath` during the tests.
+ */
+function waitForPublications(): void {
+    cy.waitUntil(() => gqlOk(asRoot(), PUBLICATION_JOBS).then(data => {
+        const jobs: Array<{group: string; jobStatus: string}> = data.admin.jahia.scheduler.jobs;
+        return !jobs.some(job => job.group === 'PublicationJob' && UNFINISHED.includes(job.jobStatus));
+    }), {timeout: 120000, interval: 500, errorMsg: 'A publication job is still waiting or running after 2 minutes'});
+}
+
+export function publishAll(sitePath: string, paths: string[]): void {
+    publishAndWaitJobEnding(sitePath, ['en', 'fr']);
+    waitForPublications();
+    snapshot(paths).should(values => {
+        expect(Object.keys(values).filter(key => key.startsWith('LIVE ')), 'live values').to.not.be.empty;
+    });
+}
+
+function changedKeys(before: Snapshot, after: Snapshot): string[] {
+    return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+        .filter(key => before[key] !== after[key])
+        .sort();
+}
+
+export function expectChanges(before: Snapshot, after: Snapshot, expected: Record<string, unknown>, savedPaths: string[] = []): void {
+    const changed = changedKeys(before, after);
+    const values = changed.filter(key => !SAVE_STAMPS.includes(partsOf(key).property));
+    expect(values, 'the values that changed').to.deep.eq(Object.keys(expected).sort());
+    Object.entries(expected).forEach(([key, value]) => {
+        expect(after[key], key).to.eq(JSON.stringify(value));
+    });
+    const stamped = [...new Set(changed.filter(key => SAVE_STAMPS.includes(partsOf(key).property)).map(key => partsOf(key).path))];
+    expect(stamped.filter(path => !savedPaths.includes(path)), 'the items saved besides those changed').to.deep.eq([]);
+}
+
+export const edited = (language: string, path: string, property: string): string => keyOf('EDIT', language, path, property);
