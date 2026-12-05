@@ -64,7 +64,7 @@ export function gql(user: TestUser, query: string, variables: Record<string, unk
 /** Sends an operation as `user` and fails on any GraphQL error. */
 export function gqlOk(user: TestUser, query: string, variables: Record<string, unknown> = {}): Cypress.Chainable<any> {
     return gql(user, query, variables).then(body => {
-        expect(body.errors, `no GraphQL error for ${user.username}`).to.be.undefined;
+        expect(body.errors, `no GraphQL error for ${user.username}: ${JSON.stringify(body.errors)}`).to.be.undefined;
         return body.data;
     });
 }
@@ -85,32 +85,62 @@ export function assertRefusedByField(body: GqlBody, field: string): void {
 }
 
 export const SEARCH = `query Search($siteKey: String!, $term: String!, $language: String!, $limit: Int, $offset: Int,
-        $deepSearch: Boolean) {
+        $deepSearch: Boolean, $matchCase: Boolean, $filters: InputSearchAndReplaceSearchFiltersInput) {
     searchAndReplace {
         searchNodes(termToSearch: $term, siteKey: $siteKey, language: $language, limit: $limit, offset: $offset,
-                deepSearch: $deepSearch) {
+                deepSearch: $deepSearch, matchCase: $matchCase, filters: $filters) {
             totalCount truncated
             nodes { uuid path matchingProperties { name label value replaceable notReplaceableReason } }
         }
     }
 }`;
 
-export const REPLACE = `mutation Replace($siteKey: String!, $uuids: [String!]!, $term: String!, $replacement: String!,
-        $language: String!, $properties: [String!], $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE) {
+export type PropertyMatch = {name: string; label: string; value: string; replaceable: boolean; notReplaceableReason: string | null};
+
+export type SearchNode = {uuid: string; path: string; matchingProperties: PropertyMatch[]};
+
+export function matchesOf(nodes: SearchNode[], path: string): PropertyMatch[] {
+    const node = nodes.find(candidate => candidate.path === path);
+    expect(node, `${path} is a result`).to.exist;
+    return node!.matchingProperties;
+}
+
+export const NODE_TYPE_PROPERTIES = `query NodeTypeProperties($siteKey: String!, $nodeType: String!) {
+    searchAndReplace { nodeTypeProperties(siteKey: $siteKey, nodeType: $nodeType) { name } }
+}`;
+
+export type PropertyRef = {nodeUuid: string; name: string};
+
+export function props(nodeUuid: string, ...names: string[]): PropertyRef[] {
+    return names.map(name => ({nodeUuid, name}));
+}
+
+export const REPLACE = `mutation Replace($siteKey: String!, $properties: [InputSearchAndReplacePropertyRef!]!, $term: String!,
+        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE) {
     searchAndReplace {
-        replaceInNodes(siteKey: $siteKey, nodeUuids: $uuids, termToReplace: $term, replacementTerm: $replacement,
-                language: $language, propertiesToReplace: $properties, searchMode: $mode) {
+        replaceInNodes(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
+                language: $language, searchMode: $mode) {
             successfulNodes unchangedNodes failedNodes totalPropertiesUpdated errors { nodeUuid nodePath message }
         }
     }
 }`;
 
-export const PREVIEW = `query Preview($siteKey: String!, $uuids: [String!]!, $term: String!, $replacement: String!,
-        $language: String!) {
+export const PREVIEW = `query Preview($siteKey: String!, $properties: [InputSearchAndReplacePropertyRef!]!, $term: String!,
+        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE) {
     searchAndReplace {
-        previewReplace(siteKey: $siteKey, nodeUuids: $uuids, termToReplace: $term, replacementTerm: $replacement,
-                language: $language) {
-            nodeUuid nodePath error propertyPreviews { label currentValue newValue }
+        previewReplace(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
+                language: $language, searchMode: $mode) {
+            nodeUuid nodePath error propertyPreviews { name label currentValue newValue }
+        }
+    }
+}`;
+
+export const PREVIEW_SUMMARY = `query PreviewSummary($siteKey: String!, $properties: [InputSearchAndReplacePropertyRef!]!, $term: String!,
+        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE) {
+    searchAndReplace {
+        previewReplaceSummary(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
+                language: $language, searchMode: $mode) {
+            occurrences properties items failedItems
         }
     }
 }`;
@@ -144,10 +174,11 @@ export function addNodeTree(parentPath: string, node: Record<string, unknown>): 
  * Creates a site with the module enabled, after removing what a killed run may have left.
  *
  * @param {string} siteKey the site key.
+ * @param {string} languages the languages of the site, separated by commas; English is the default one.
  */
-export function createTestSite(siteKey: string): void {
+export function createTestSite(siteKey: string, languages = 'en,fr'): void {
     deleteTestSite(siteKey);
-    createSite(siteKey, {templateSet: TEMPLATE_SET, serverName: 'localhost', locale: 'en', languages: 'en,fr'});
+    createSite(siteKey, {templateSet: TEMPLATE_SET, serverName: 'localhost', locale: 'en', languages});
     enableModule(MODULE_NAME, siteKey);
     gqlOk(asRoot(), 'query S($path: String!) { jcr { nodeByPath(path: $path) { path } } }', {path: `/sites/${siteKey}/home`});
 }

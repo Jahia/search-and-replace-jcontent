@@ -15,6 +15,7 @@ public class GqlPropertyMatch {
     private String label;
     private boolean replaceable;
     private GqlNotReplaceableReason notReplaceableReason;
+    private boolean insideWord;
 
     public GqlPropertyMatch() {
     }
@@ -44,6 +45,9 @@ public class GqlPropertyMatch {
     }
 
     @GraphQLField
+    @GraphQLDescription("The values of the property that hold the term, joined with a line break. For a reference, the "
+            + "title and path of each item it points to whose system name or title holds the term, such as "
+            + "\"Agence Lyon (/sites/digitall/offices/agence-lyon)\", or the path alone when the item has no title")
     public String getValue() {
         return value;
     }
@@ -53,6 +57,8 @@ public class GqlPropertyMatch {
     }
 
     @GraphQLField
+    @GraphQLDescription("The label of the property in the language of the search, such as Title for jcr:title, or its "
+            + "name when its definition has no label")
     public String getLabel() {
         return label;
     }
@@ -78,5 +84,16 @@ public class GqlPropertyMatch {
 
     public void setNotReplaceableReason(GqlNotReplaceableReason notReplaceableReason) {
         this.notReplaceableReason = notReplaceableReason;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("Whether the replacement changes an occurrence of the term inside a longer word, such as \"dwarve\" "
+            + "in \"Dwarves\". Always false for a match that is not replaceable, and with wholeWord true")
+    public boolean isInsideWord() {
+        return insideWord;
+    }
+
+    public void setInsideWord(boolean insideWord) {
+        this.insideWord = insideWord;
     }
 }
