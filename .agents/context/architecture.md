@@ -42,9 +42,12 @@
 - **Text fields only:** non-protected `string` properties edited as small text, text area or rich text,
   with no value constraint, outside `jcr:`/`j:`/`wem:`/`rep:`/`mix:`/`nt:` (except `jcr:title` and
   `jcr:description`).
-- **Rich text:** only the text between tags; the replacement is escaped as text. A match never starts or
-  ends inside a character reference (`&#39;`, `&nbsp;`); it may hold a whole one, as the term `&` holds
-  `&amp;`.
+- **Rich text:** only the text between tags; the replacement is escaped as text. A `>` inside a quoted
+  attribute value belongs to its tag. A match never starts or ends inside a character reference
+  (`&#39;`, `&nbsp;`); it may hold a whole one, as the term `&` holds `&amp;`.
+- **Links of a rich text:** a replacement never changes a link to a page or an image of the media library
+  (`RichTextLinks`). A value with a link whose target no longer exists is refused, and a write that
+  changes the placeholders of the stored value or their targets fails the item.
 - **Language:** i18n fields in the selected language only.
 - **Per item:** one save per item; a failure discards that item's changes and keeps the others.
 - **Regular expressions:** at most 2 s per value.
@@ -121,6 +124,18 @@
   rich text only. A count in the browser would have to repeat those rules. The summary of the whole
   selection is its own field, `previewReplaceSummary`, which the dialog calls once per preview: the
   pages of the preview keep asking `previewReplace` for their own items only.
+- 2026-12-05: a replacement keeps the links and images of a rich text (Jahia/search-and-replace-jcontent#69).
+  Jahia stores each one as a placeholder (`##ref:link1##`) and a `j:referenceInField` child that names the
+  target. Read through the API, the placeholder becomes the path of the target, `#` or `/missing-image.png`
+  when the target no longer exists, and a save parses the links of the new value again. Jahia resolves
+  a link with its own rights, so a target the editor may not read still resolves: only a deleted target
+  reads as missing. The module refuses such a value (search reason `MISSING_LINK_TARGET`, preview error,
+  failed item) rather than writing the stored form: written back through the API, a placeholder loses its
+  child too, and a write past the API would skip Jahia's interceptors. As defence in depth, the
+  `setProperty` of each replacement is followed by a comparison of the placeholders of the stored value
+  and their targets, in their order: Jahia updates both as the value is set, before the save, so any
+  change of a link fails the item. A sorted list of targets would miss a link added or moved to a page
+  the text already links to: Jahia gives two links to one page a single child.
 - 2026-12-05: a match never splits a character reference (Jahia/search-and-replace-jcontent#70).
   `TextReplacer` still matches on the HTML text, and skips a match that starts or ends inside a reference.
   Splitting the text on references instead would stop the term `&`, escaped as `&amp;`, from matching the

@@ -108,6 +108,14 @@ run_mutant every-text-match-replaceable "$JAVA/graphql/SearchAndReplaceQueries.j
   's/return GqlNotReplaceableReason\.DIFFERENT_SPELLING;/return null;/'
 run_mutant match-case-ignored "$JAVA/graphql/SearchAndReplaceQueries.java" search-and-batch.spec.ts \
   's/boolean ignoreCase = mode != TextReplacer\.Mode\.EXACT_MATCH;/boolean ignoreCase = true;/'
+run_mutant quoted-greater-than-ends-tag "$JAVA/service/TextReplacer.java" replace-rich-text-links.spec.ts \
+  "s/i = c == '=' \\? afterAttributeValue\\(html, i \\+ 1\\) : i \\+ 1;/i = i + 1;/"
+run_mutant missing-link-target-replaceable "$JAVA/graphql/SearchAndReplaceQueries.java" replace-rich-text-links.spec.ts \
+  's/\? GqlNotReplaceableReason\.MISSING_LINK_TARGET : null/? null : null/'
+run_mutant missing-link-target-written "$JAVA/service/ReplaceEngine.java" replace-rich-text-links.spec.ts \
+  's/if \(RichTextLinks\.hasMissingTarget\(node, name\)\)/if (false)/'
+run_mutant links-not-compared "$JAVA/service/ReplaceEngine.java" replace-rich-text-links.spec.ts \
+  's/if \(!links\.equals\(RichTextLinks\.links\(node, name\)\)\)/if (false)/'
 run_mutant character-reference-split "$JAVA/service/TextReplacer.java" replace-scope.spec.ts \
   's/insideCharacterReferences\(text\), result\)/null, result)/'
 

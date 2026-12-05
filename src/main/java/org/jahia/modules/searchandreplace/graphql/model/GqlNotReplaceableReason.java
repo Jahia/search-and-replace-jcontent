@@ -20,5 +20,8 @@ public enum GqlNotReplaceableReason {
     SYSTEM_NAME,
     /** A reference or weak reference to an item whose system name or title holds the term. */
     @GraphQLDescription("A reference to an item whose system name or title holds the term; the value gives that item's title and path")
-    REFERENCE
+    REFERENCE,
+    /** A rich text with a link or an image whose target no longer exists: a replacement would remove the link. */
+    @GraphQLDescription("A rich text with a link or an image whose target no longer exists, which a replacement would remove")
+    MISSING_LINK_TARGET
 }

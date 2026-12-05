@@ -94,6 +94,7 @@
     "reasonDifferentSpelling": "only inside markup, with other accents or split by formatting",
     "reasonSystemName": "system name, which a replacement does not change",
     "reasonReference": "reference to an item whose system name or title holds the term",
+    "reasonMissingLinkTarget": "a link or an image of this text points to an item that no longer exists, and a replacement would remove it",
     "notReplaceableRow": "This property cannot be replaced ({{reason}}): it cannot be selected",
     "systemName": "System name",
     "rowActions": {
