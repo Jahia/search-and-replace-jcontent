@@ -1,6 +1,6 @@
 import {useTranslation} from 'react-i18next';
 import type {TFunction} from 'i18next';
-import {Button, Typography} from '@jahia/moonstone';
+import {Typography} from '@jahia/moonstone';
 import styles from './SelectionLine.module.scss';
 import type {SelectionLineState} from '../utils/selection.utils.ts';
 
@@ -50,25 +50,15 @@ export const SelectionLine = ({state, selectable, isEveryRowSelectable, onSelect
                         {sentenceOf(t, state, isEveryRowSelectable)}
                     </Typography>
                     {canSelectAll && (
-                        <Button
-                            variant="ghost"
-                            color="accent"
-                            size="small"
-                            label={t(isEveryRowSelectable ? 'label.selection.selectAll' : 'label.selection.selectAllReplaceable', {count: selectable})}
-                            data-snr-role="select-every-result"
-                            onClick={onSelectAll}
-                        />
+                        <Typography component="button" type="button" variant="body" weight="bold" className={styles.link} data-snr-role="select-every-result" onClick={onSelectAll}>
+                            {t(isEveryRowSelectable ? 'label.selection.selectAll' : 'label.selection.selectAllReplaceable', {count: selectable})}
+                        </Typography>
                     )}
                     {canSelectAll && canClear && <span aria-hidden="true">·</span>}
                     {canClear && (
-                        <Button
-                            variant="ghost"
-                            color="accent"
-                            size="small"
-                            label={t('label.selection.clear')}
-                            data-snr-role="clear-selection"
-                            onClick={onClear}
-                        />
+                        <Typography component="button" type="button" variant="body" weight="bold" className={styles.link} data-snr-role="clear-selection" onClick={onClear}>
+                            {t('label.selection.clear')}
+                        </Typography>
                     )}
                 </>
             )}

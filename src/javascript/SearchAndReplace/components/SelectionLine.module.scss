@@ -14,6 +14,27 @@
     text-align: center;
 }
 
+// A link is a text button in the sentence, in the dark accent of Moonstone, which keeps a contrast of
+// 4.5:1 on the light background: Moonstone's ghost button gives light 12 px text in the bright accent
+.selectionLine .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--moon-color-accent_dark, #0072b1);
+    text-decoration: underline;
+    cursor: pointer;
+
+    &:hover {
+        color: var(--moon-color-accent_dark_contrast, #004781);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--moon-color-accent, #00a0e3);
+        outline-offset: 2px;
+        border-radius: 2px;
+    }
+}
+
 // A status region stays in the page while empty: no height, and no gap of the card around it
 .empty {
     margin-bottom: calc(-1 * var(--moon-spacing-medium, 16px));
