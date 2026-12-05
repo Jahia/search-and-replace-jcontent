@@ -22,12 +22,13 @@ interface PreviewItemProps {
     readonly nodeType?: string | null;
     readonly path?: string | null;
     readonly summary: string;
+    readonly marks?: ReactNode;
     readonly isDefaultExpanded?: boolean;
     readonly children?: ReactNode;
 }
 
 // Moonstone's Collapsible takes a string label only, hence this header
-export const PreviewItem = ({id, name, typeLabel, nodeType, path, summary, isDefaultExpanded = false, children}: PreviewItemProps) => {
+export const PreviewItem = ({id, name, typeLabel, nodeType, path, summary, marks, isDefaultExpanded = false, children}: PreviewItemProps) => {
     const [isExpanded, setExpanded] = useState(isDefaultExpanded);
     const type = typeLabel || nodeType;
 
@@ -49,6 +50,7 @@ export const PreviewItem = ({id, name, typeLabel, nodeType, path, summary, isDef
                     {' '}
                     <Typography isNowrap component="span" variant="caption" className={styles.summary}>{summary}</Typography>
                 </button>
+                {marks}
                 {path && (
                     <Typography isNowrap component="span" variant="caption" className={styles.path} title={path} data-snr-role="preview-item-path">
                         {shortenPath(path)}

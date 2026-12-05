@@ -8,6 +8,7 @@ import {
     Chip,
     EmptyData,
     Input,
+    Language,
     Loader,
     Modal,
     ModalBody,
@@ -47,10 +48,11 @@ interface ReplaceModalProps {
     readonly selectedRows: ReplaceableRow[];
     readonly searchTerm: string;
     readonly matchCase: boolean;
+    readonly isSiteMultilingual: boolean;
     readonly onReplaceComplete: () => void;
 }
 
-export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, searchTerm, matchCase, onReplaceComplete}: ReplaceModalProps) => {
+export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, searchTerm, matchCase, isSiteMultilingual, onReplaceComplete}: ReplaceModalProps) => {
     const {t, i18n} = useTranslation('search-and-replace');
     const [replacementTerm, setReplacementTerm] = useState('');
     const [previewedTerm, setPreviewedTerm] = useState<string | null>(null);
@@ -154,6 +156,11 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
         });
     };
 
+    const isShared = (prop: PropertyPreview) => isSiteMultilingual && Boolean(prop.sharedByAllLanguages);
+    const sharedChip = (hintKey: string, role: string) => (
+        <Chip color="warning" icon={<Language/>} label={t('label.sharedByAllLanguages')} title={t(hintKey)} data-snr-role={role}/>
+    );
+
     const summary = summaryResult?.searchAndReplace?.previewReplaceSummary;
     const isSummaryShown = isPreviewShown && !summaryLoading && !summaryError && Boolean(summary?.occurrences);
 
@@ -212,6 +219,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                             nodeType={row?.nodeType}
                             path={row?.path || preview.nodePath}
                             summary={itemSummary(preview)}
+                            marks={(preview.propertyPreviews || []).some(isShared) && sharedChip('label.sharedItemHint', 'shared-item')}
                             isDefaultExpanded={Boolean(preview.error)}
                         >
                             {preview.error && (
@@ -219,9 +227,12 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                             )}
                             {(preview.propertyPreviews || []).map(prop => (
                                 <div key={`${preview.nodeUuid}-${prop.name}`} className={styles.modalPreviewProperty} data-snr-role="preview-property">
-                                    <Typography variant="body" weight="bold">
-                                        {propertyLabel(prop)}
-                                    </Typography>
+                                    <div className={styles.modalPreviewPropertyHeader}>
+                                        <Typography variant="body" weight="bold">
+                                            {propertyLabel(prop)}
+                                        </Typography>
+                                        {isShared(prop) && sharedChip('label.sharedFieldHint', 'shared-field')}
+                                    </div>
                                     <div className={styles.modalPreviewValues}>
                                         {renderPreviewValue(prop.currentValue, searchTerm, styles.modalOldValue)}
                                         {renderPreviewValue(prop.newValue, shownTerm || searchTerm, styles.modalNewValue)}

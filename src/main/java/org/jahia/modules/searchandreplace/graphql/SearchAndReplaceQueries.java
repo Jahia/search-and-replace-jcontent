@@ -229,9 +229,9 @@ public class SearchAndReplaceQueries {
                 node = SearchAndReplaceMutations.getNodeInSite(call.session, uuid, call.siteKey);
                 preview.setNodePath(node.getPath());
                 for (ReplaceEngine.Change change : ReplaceEngine.apply(node, entry.getValue(), call.request, false)) {
-                    preview.getPropertyPreviews().add(new GqlPropertyPreview(change.getPropertyName(),
-                            change.getOldValue(), change.getNewValue(), propertyLabel(node, change.getPropertyName()),
-                            change.getOccurrences()));
+                    String name = change.getPropertyName();
+                    preview.getPropertyPreviews().add(new GqlPropertyPreview(name, change.getOldValue(), change.getNewValue(),
+                            propertyLabel(node, name), change.getOccurrences(), isSharedByAllLanguages(node, name)));
                 }
             } catch (RepositoryException | RuntimeException e) {
                 preview.setFailure(ReplaceFailures.of(uuid, node, e));
@@ -334,6 +334,12 @@ public class SearchAndReplaceQueries {
             logger.debug("No definition for property {} of {}", name, node.getPath(), e);
         }
         return name;
+    }
+
+    /** Whether the property holds one value for every language: its definition is not internationalized. */
+    static boolean isSharedByAllLanguages(JCRNodeWrapper node, String name) throws RepositoryException {
+        ExtendedPropertyDefinition definition = node.getApplicablePropertyDefinition(name);
+        return definition != null && !definition.isInternationalized();
     }
 
     /** One search: its arguments, the rows found so far, and the hits whose system name or title holds the term. */
