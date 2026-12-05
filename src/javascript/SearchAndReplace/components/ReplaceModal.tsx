@@ -1,6 +1,7 @@
 import {useState, useCallback, useMemo} from 'react';
 import type {ChangeEvent, KeyboardEvent} from 'react';
 import {useTranslation} from 'react-i18next';
+import type {TFunction} from 'i18next';
 import {useLazyQuery, useMutation} from '@apollo/client';
 import {
     Banner,
@@ -26,6 +27,7 @@ import type {
     PropertyPreview,
     ReplaceInNodesData,
     ReplaceResult,
+    ReplaceSummary,
     ReplaceableRow
 } from '../SearchAndReplace.types.ts';
 import {groupByItem, toPropertyRefs} from '../utils/rows.utils.ts';
@@ -39,6 +41,15 @@ type Step = 'review' | 'progress' | 'complete';
 
 const DEFAULT_PREVIEW_ITEMS_PER_PAGE = 20;
 const PREVIEW_ITEMS_PER_PAGE_OPTIONS = [10, 20, 50];
+
+// Once a preview is shown and Replace can run, the button names the items it changes, as the summary ends with them
+const replaceLabelOf = (t: TFunction, canReplace: boolean, isSummaryShown: boolean, summary?: ReplaceSummary | null) => {
+    if (!canReplace || !isSummaryShown || !summary) {
+        return t('label.executeReplace');
+    }
+
+    return t(summary.items === 1 ? 'label.replaceInOneItem' : 'label.replaceInItems', {count: summary.items});
+};
 
 const propertyLabel = (prop: PropertyPreview) => (prop.label && prop.label !== prop.name ? `${prop.label} (${prop.name})` : prop.name);
 
@@ -165,6 +176,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
 
     const summary = summaryResult?.searchAndReplace?.previewReplaceSummary;
     const isSummaryShown = isPreviewShown && !summaryLoading && !summaryError && Boolean(summary?.occurrences);
+    const replaceLabel = replaceLabelOf(t, canReplace, isSummaryShown, summary);
 
     const renderPreviewValue = (value: string | null | undefined, highlightTerm: string, valueClassName: string) => {
         if (isHtmlContent(value)) {
@@ -342,7 +354,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                     onClick={onClose}
                 />
                 <Button
-                    label={t('label.executeReplace')}
+                    label={replaceLabel}
                     size="big"
                     color="accent"
                     isDisabled={!canReplace}

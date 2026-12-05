@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {MouseEvent} from 'react';
 import {useTranslation} from 'react-i18next';
 import {Button, DataTable, Pagination, Tooltip, Typography, Visibility} from '@jahia/moonstone';
@@ -11,6 +11,8 @@ import {excerptAround, htmlToText, isHtmlContent, renderHighlightedText} from '.
 import {buildParentLink} from '../utils/links.utils.ts';
 import {ROW_ACTIONS_MENU} from '../rowActions/RowActions.register.tsx';
 import {isResultSortKey, sortResults} from '../utils/sort.utils.ts';
+import {selectionCountsOf, selectionLineOf} from '../utils/selection.utils.ts';
+import {SelectionLine} from './SelectionLine.tsx';
 import type {ResultSortKey} from '../utils/sort.utils.ts';
 import type {MatchOptions, NotReplaceableReason, ResultRow} from '../SearchAndReplace.types.ts';
 
@@ -32,6 +34,24 @@ const width = (share: number) => `calc(${LONG_WIDTH} * ${share})`;
 const stopRowClick = (event: MouseEvent) => event.stopPropagation();
 
 const canSelectRow = (row: {original: ResultRow}) => row.original.replaceable;
+
+// Keys that name no row: TanStack shows a dash while it holds fewer keys than the table has rows, greyed rows included
+const FILLER_KEY = 'snr-filler-';
+
+/**
+ * The selection DataTable gets: the selected rows of this page only, so its header checkbox shows this page
+ * (tick, dash, empty) and its click acts on this page. Once every row of the page that can be replaced is
+ * selected, keys that name no row make up the count of the greyed rows, so the box shows a tick.
+ */
+const pageSelectionOf = (pageRows: ResultRow[], selection: ReadonlySet<string>) => {
+    const selectable = pageRows.filter(row => row.replaceable);
+    const selected = selectable.filter(row => selection.has(row.id)).map(row => row.id);
+    if (selected.length === 0 || selected.length < selectable.length) {
+        return selected;
+    }
+
+    return [...selected, ...Array.from({length: pageRows.length - selected.length}, (_, index) => `${FILLER_KEY}${index}`)];
+};
 
 const formatDate = (value: string | null | undefined) => (value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '');
 
@@ -142,6 +162,11 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
     const page = Math.min(currentPage, Math.max(1, Math.ceil(sortedRows.length / itemsPerPage)));
     const pageRows = useMemo(() => sortedRows.slice((page - 1) * itemsPerPage, page * itemsPerPage), [sortedRows, page, itemsPerPage]);
     const replaceableIds = useMemo(() => new Set(rows.filter(row => row.replaceable).map(row => row.id)), [rows]);
+    const selection = useMemo(() => new Set(selectedRows), [selectedRows]);
+    const tableSelection = useMemo(() => pageSelectionOf(pageRows, selection), [pageRows, selection]);
+    const counts = selectionCountsOf(rows, pageRows, selection, sortedRows.length <= itemsPerPage);
+    const tableAreaRef = useRef<HTMLDivElement>(null);
+    const selectPageLabel = t('label.selection.selectPage');
 
     useEffect(() => {
         setCurrentPage(1);
@@ -153,10 +178,30 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         setCurrentPage(1);
     }, []);
 
-    const handleSelectionChange = useCallback(
-        (selection: string[]) => onSelectionChange(selection.filter(id => replaceableIds.has(id))),
-        [onSelectionChange, replaceableIds]
+    // DataTable answers with the selection of this page: the rows of the other pages stay as they are
+    const handleSelectionChange = useCallback((pageSelection: string[]) => {
+        const pageIds = new Set(pageRows.map(row => row.id));
+        onSelectionChange([
+            ...selectedRows.filter(id => !pageIds.has(id)),
+            ...pageSelection.filter(id => pageIds.has(id) && replaceableIds.has(id))
+        ]);
+    }, [onSelectionChange, selectedRows, pageRows, replaceableIds]);
+
+    const handleSelectAll = useCallback(
+        () => onSelectionChange(rows.filter(row => row.replaceable).map(row => row.id)),
+        [onSelectionChange, rows]
     );
+
+    const handleClearSelection = useCallback(() => onSelectionChange([]), [onSelectionChange]);
+
+    // DataTable gives its header checkbox no name and cannot disable it: it is set on the element after each render
+    useEffect(() => {
+        const headerCheckbox = tableAreaRef.current?.querySelector<HTMLInputElement>('thead input[type=checkbox]');
+        if (headerCheckbox) {
+            headerCheckbox.setAttribute('aria-label', selectPageLabel);
+            headerCheckbox.disabled = counts.pageSelectable === 0;
+        }
+    });
 
     const columns = useMemo((): Array<DataTableColumn<ResultRow>> => [
         {
@@ -254,42 +299,51 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
 
     return (
         <>
-            <DataTable
-                enableSorting
-                // DataTable hands enableSelection to TanStack's enableRowSelection, which also takes a test per row
-                enableSelection={canSelectRow as unknown as true}
-                enablePagination={false}
-                className={styles.resultsTable}
-                aria-label={t('label.resultsTable')}
-                primaryKey="id"
-                data={pageRows}
-                columns={columns}
-                selection={selectedRows}
-                sortBy={sortBy}
-                sortDirection={sortDirection}
-                rowProps={({data}) => ({
-                    ...(data.id === previewedRowId ? {isHighlighted: true, 'data-snr-previewed': 'true'} : {}),
-                    ...(data.replaceable ? {} : {'data-snr-replaceable': 'false', title: t('label.notReplaceableRow', {reason: t(reasonKey(data))})})
-                })}
-                onSortChange={(key, direction) => {
-                    if (isResultSortKey(key)) {
-                        handleSortChange(key, direction);
-                    }
-                }}
-                onChangeSelection={handleSelectionChange}
+            <SelectionLine
+                state={selectionLineOf(counts)}
+                selectable={counts.selectable}
+                isEveryRowSelectable={counts.selectable === rows.length}
+                onSelectAll={handleSelectAll}
+                onClear={handleClearSelection}
             />
-            <Pagination
-                currentPage={page}
-                itemsPerPage={itemsPerPage}
-                itemsPerPageOptions={ITEMS_PER_PAGE_OPTIONS}
-                totalOfItems={sortedRows.length}
-                i18n={{itemsPerPage: t('label.itemsPerPage'), of: t('label.of')}}
-                onPageChange={setCurrentPage}
-                onItemsPerPageChange={size => {
-                    setItemsPerPage(size);
-                    setCurrentPage(1);
-                }}
-            />
+            <div ref={tableAreaRef} className={styles.tableArea}>
+                <DataTable
+                    enableSorting
+                    // DataTable hands enableSelection to TanStack's enableRowSelection, which also takes a test per row
+                    enableSelection={canSelectRow as unknown as true}
+                    enablePagination={false}
+                    className={styles.resultsTable}
+                    aria-label={t('label.resultsTable')}
+                    primaryKey="id"
+                    data={pageRows}
+                    columns={columns}
+                    selection={tableSelection}
+                    sortBy={sortBy}
+                    sortDirection={sortDirection}
+                    rowProps={({data}) => ({
+                        ...(data.id === previewedRowId ? {isHighlighted: true, 'data-snr-previewed': 'true'} : {}),
+                        ...(data.replaceable ? {} : {'data-snr-replaceable': 'false', title: t('label.notReplaceableRow', {reason: t(reasonKey(data))})})
+                    })}
+                    onSortChange={(key, direction) => {
+                        if (isResultSortKey(key)) {
+                            handleSortChange(key, direction);
+                        }
+                    }}
+                    onChangeSelection={handleSelectionChange}
+                />
+                <Pagination
+                    currentPage={page}
+                    itemsPerPage={itemsPerPage}
+                    itemsPerPageOptions={ITEMS_PER_PAGE_OPTIONS}
+                    totalOfItems={sortedRows.length}
+                    i18n={{itemsPerPage: t('label.itemsPerPage'), of: t('label.of')}}
+                    onPageChange={setCurrentPage}
+                    onItemsPerPageChange={size => {
+                        setItemsPerPage(size);
+                        setCurrentPage(1);
+                    }}
+                />
+            </div>
         </>
     );
 };

@@ -1,5 +1,10 @@
 @use '../shared' as *;
 
+// The table and its pagination, as items of the card: a box only to find the header checkbox in
+.tableArea {
+    display: contents;
+}
+
 // The table keeps Moonstone's look. The checkbox of a row with nothing to replace is greyed out and does
 // not respond, since DataTable cannot disable one row.
 .resultsTable :global(tbody tr[data-snr-replaceable='false'] td:first-child) {

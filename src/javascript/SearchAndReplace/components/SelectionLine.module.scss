@@ -1,0 +1,20 @@
+@use '../shared' as *;
+
+// The width of the table, a light accent background, the text centred, on one line when it fits
+.selectionLine {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0 $spacing-unit;
+    padding: var(--moon-spacing-nano, 4px) var(--moon-spacing-medium, 16px);
+    border: 1px solid var(--moon-color-accent_dark_plain20, #cae1ee);
+    border-radius: 4px;
+    background: var(--moon-color-accent_light_plain20, #def4fd);
+    text-align: center;
+}
+
+// A status region stays in the page while empty: no height, and no gap of the card around it
+.empty {
+    margin-bottom: calc(-1 * var(--moon-spacing-medium, 16px));
+}

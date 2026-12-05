@@ -189,7 +189,20 @@ It provides:
   - An eye beside the three dots opens the side panel in one click. It shows on the row under the
     pointer, on the row a keyboard user is in, and on the row that opened the side panel, which is
     highlighted. The other rows of that item stay as they are.
-  - Selecting a row selects that property of that item.
+  - Selecting a row selects that property of that item. The selection stays across pages, sorts and
+    page sizes, and a new search clears it.
+  - The header checkbox ("Select this page") shows the page shown: a tick when every row of the page that
+    can be replaced is selected, a dash for some, nothing for none. A click on the tick clears the page;
+    otherwise it selects every row of the page that can be replaced. It is disabled on a page with no row
+    to replace.
+  - A selection line between the Replace with… button and the table, while the results take more than
+    one page, says what the selection holds beyond the page shown, Gmail style: "All 84 results on this
+    page are selected." with a link "Select the 129 results that can be replaced"; "84 results are
+    selected on other pages." or "128 results are selected, 45 of them on other pages." with that link and
+    "Clear selection"; "All 129 results that can be replaced are selected." with "Clear selection". Greyed
+    rows never count; when every row can be replaced, the line says "Select all 177 results" and "All 177
+    results are selected.". The link selects every row that can be replaced, on every page, and keeps the
+    page and the sort. A screen reader reads each change of the line.
   - Each column but the matching text sorts from its header. The table starts sorted by name.
   - The matching text on one line, which scrolls on hover. A property the replacement never changes
     shows its reason before the text. The Property column names the system name "System name".
@@ -213,7 +226,8 @@ It provides:
   whole selection, on every page: "5 occurrences in 3 properties in 2 content items". The footer holds Cancel and
   Replace, a big accent button that stays greyed out until the preview shown matches the replacement
   term in the field: a changed term marks the preview out of date, and a replacement always runs the
-  term the editor checked. The progress and the result show in the same dialog.
+  term the editor checked. Once the preview is shown, the button names the items it changes, as the
+  summary does: "Replace in 2 items". The progress and the result show in the same dialog.
   Each item of the preview is folded: its header names the item, shows its content type as a badge,
   counts the occurrences of the term that the replacement changes and the properties that hold them,
   such as "3 occurrences in 2 properties", and gives its path at the right, cut on the left past 80

@@ -18,7 +18,8 @@
 - UI: `AdminPanel` (permission and module gate, `key={siteKey}`), `SearchAndReplace` (LayoutContent +
   Header + cards), `FilterBar` (the filters, on the CollectionBar of `vendor/moonstone/`), `ResultsTable`
   (Moonstone DataTable and Pagination, one row per matching property from `utils/rows.utils.ts`, sorted
-  and paged on the client), `ReplaceModal` (Moonstone Modal: the terms card above the
+  and paged on the client), `SelectionLine` (the line above the table, its rules in
+  `utils/selection.utils.ts`), `ReplaceModal` (Moonstone Modal: the terms card above the
   preview card, server preview of the selected properties, one folded `PreviewItem` per item, one page
   of items at a time), `PreviewItem` (the
   header of an item: name, type badge, summary and path; its own header because Moonstone's
@@ -187,6 +188,16 @@
   publication info of the item alone (`ComplexPublicationService`, no sub-nodes, no references), as
   graphql-dxm-provider's `aggregatedPublicationInfo` gives jContent. It is read last, for an item with a
   match only: on 450 results it added about 0.03 s to a 0.2 s search on a local Jahia.
+- 2026-12-05: a selection line says what the selection holds beyond the page, and selects every result
+  (Jahia/search-and-replace-jcontent#95). Its rules are `selectionLineOf`: the first that matches wins,
+  and only the rows that can be replaced count. The header checkbox shows the page shown: Moonstone's
+  DataTable draws it from TanStack's state of the rows it holds and takes no prop for it, so `ResultsTable`
+  gives it the selected rows of the page only, and merges its answer with the rows of the other pages.
+  TanStack shows a dash while it holds fewer keys than the table has rows, greyed rows included: once every
+  row of the page that can be replaced is selected, keys that name no row make up the count. DataTable gives
+  the header checkbox no name and cannot disable it, so an effect sets both on the element. The line is a
+  status region kept in the page while empty, so a screen reader reads its first sentence. The Replace
+  button of the dialog names the items of the summary, the items the replacement changes.
 - 2026-10-25: the repository moved to the Jahia org as `Jahia/search-and-replace-jcontent`.
   `Jahia/search-and-replace` (private, 2014-2022) holds the legacy module
   `org.jahia.modules:search-and-replace`: same module id, so the two cannot run on one Jahia.

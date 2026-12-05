@@ -155,6 +155,17 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   do: "Le remplacement rendrait Text (text) plus long que 10 240 caractères : utilisez un terme de
   remplacement plus court." (Jahia/search-and-replace-jcontent#84). The preview no longer says that
   nothing will change when a selected item failed.
+- A selection line between the Replace with… button and the results table says what the selection holds
+  beyond the page shown, and offers to select every result (Jahia/search-and-replace-jcontent#95). After
+  a click on the header checkbox it says "All 84 results on this page are selected." with a link "Select
+  the 129 results that can be replaced"; on another page, "84 results are selected on other pages."; once
+  every result is selected, "All 129 results that can be replaced are selected." with "Clear selection".
+  Greyed rows never count, and the line says "Select all 177 results" when every row can be replaced. It
+  shows only while the results take more than one page, and a screen reader reads each change. The header
+  checkbox shows the page shown: a tick when every row of the page that can be replaced is selected, a dash
+  for some, nothing for none, and it is disabled on a page with no row to replace; it showed the whole
+  selection. Once a preview is shown, the dialog's Replace button names the items it changes: "Replace in
+  86 items" ("Remplacer dans 86 contenus").
 
 ### API
 
