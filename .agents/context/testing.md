@@ -4,7 +4,7 @@
 
 ```bash
 mise install                      # JDK 17, Maven 3.8, Node 22
-mvn clean install                 # lint, webpack, unit tests, bundle
+mvn clean install                 # lint, type check, Vite, unit tests, bundle
 curl -u root:<password> -F 'script=[{"installAndStartBundle":"search-and-replace-<version>.jar","forceUpdate":true}];type=application/json' \
   -F file=@target/search-and-replace-<version>.jar http://localhost:8080/modules/api/provisioning
 ```
@@ -14,9 +14,18 @@ Enable the module on a site (Site Settings or `j:installedModules`) to see the j
 ## Continuous integration
 
 `.github/workflows/build.yml`: on every pull request (any base branch) and push to `main`, `jdx/mise-action`
-installs `mise.toml`, the job fails unless Maven is 3.8, runs `mvn -B clean install` (lint, webpack, unit
-tests, bundle) and checks that the jar carries `remoteEntry.js`. Cypress is not run in CI: it needs a
-running Jahia and a licence.
+installs `mise.toml`, the job fails unless Maven is 3.8, runs `mvn -B clean install` (lint, type check,
+Vite, unit tests, bundle) and checks that the jar carries `remoteEntry.js`. A second job, beside the build,
+runs `yarn typecheck` in `tests/`. The first run of a pull request has no Maven or Yarn cache and takes 15
+to 20 minutes, a later run about one: the build job has 30.
+
+A third job, `e2e`, runs after the build. It starts the public image `jahia/jahia-ee:8.2.3.7`, on its free
+licence and with a root password generated for the run. `tests/ci/provision.sh` installs app-shell 4.0.0,
+jContent 3.8.2 and `dx-base-demo-templates` with its dependencies from Jahia's public repository, then the
+jar of the build, and checks that each bundle is active. The job then runs `yarn e2e:ci`. It uses no
+secret, so it also runs on a pull request from a fork. On a failure it keeps the Cypress results, the
+screenshots and the Jahia log as the `cypress-results` artifact. For example, to run the same provisioning
+on a local container: `JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> tests/ci/provision.sh target/search-and-replace-<version>.jar`.
 
 ## Cypress (`tests/`)
 
@@ -27,14 +36,65 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
 
 - `authorization.spec.ts`, `replace-scope.spec.ts`, `search-and-batch.spec.ts`: the API, run as the
   users they create; each refusal is asserted on the field's error path (past the API filter).
-- `ui-flow.spec.ts`: the jContent flow. It takes a back-office licence seat: on a trial licence with no
-  seat left, Jahia answers 503 "License terms violation" (seats are held 60 minutes per session).
+- `replace-text-fields.spec.ts`: each kind of property that is not a text field (system name, system
+  property, list value, constraint, picker, colour, hidden, protected, residual, URL, number, date,
+  Boolean, reference) holds the term, is named on its own, and stays as it was.
+- `replace-selected-only.spec.ts`: a replacement changes the pairs it names, in the language of the
+  request, and nothing else: another property, item, area content, sub-page, language or the live
+  workspace.
+- `replace-rich-text-links.spec.ts`: a rich text with a link to a page and an image of the media library,
+  with a `>` in an attribute, keeps both after a replacement, and they open once published; a link to a
+  page the editor may not read is kept too; a rich text whose link and image no longer exist is refused,
+  as is a replacement that adds a link. Its image is the fixture `cypress/fixtures/snr-image.png`.
+- These three specs and `ui-replace-safety.spec.ts` read every value of their part of the site before and
+  after, in both workspaces and languages, with `support/snapshot.ts`, and compare. All but
+  `replace-rich-text-links.spec.ts` take their types from a test module that `support/testDefinitions.ts`
+  builds in the browser and installs, `search-and-replace-test-definitions` (group `org.jahia.pm.modules`):
+  each suite installs it and removes it.
+- `publishAll` waits until no publication job is queued or running. `publishAndWaitJobEnding` of
+  `@jahia/cypress` waits for a running job only: after a deploy the job waits its turn, then stamps
+  `jcr:baseVersion` and `j:fullpath` while the first cases run.
+- `ui-flow.spec.ts`: the jContent flow. `ui-replace-safety.spec.ts`: the selection of the jContent app,
+  across two pages and a sort, after a filter change and the next search, after a language change, and
+  with the header checkbox, then
+  the pairs the app sends and the values stored. Both take a back-office licence seat: on a trial
+  licence with no seat left, Jahia answers 503 "License terms violation" (seats are held 60 minutes per
+  session).
+- `ui-shared-fields.spec.ts`: the Internationalized column says "yes (i18n)" or "no (shared)" for each
+  result and sorts by it; Property, Internationalized, Content type and Modified show their values whole
+  from a 1280 px window, and their headers from 1600 px; the preview marks "All languages" on a field that is
+  not translated and on its folded item, on a site in English and French, and the replacement changes
+  the field in French too; a site in English only shows no mark.
+- `ui-publication-status.spec.ts`: the publication status filter, with one item per status of jContent,
+  a never published item marked for deletion, and an item changed in English only, read in English and
+  in French.
 - Fixture sites use `dx-base-demo-templates`; set `CYPRESS_SNR_TEMPLATE_SET` on an instance without it.
+
+## Performance test (`tests/performance/`)
+
+The [Tests section of the README](../../README.md#tests) gives the command and when to run it.
+
+- The Jahia needs the module, the news module and the template set `dx-base-demo-templates` (an
+  instance provisioned with Digitall has both), and the Groovy console of the tools area for root.
+- The first run creates the site `snr-perf` with 10,000 news in English and French, in folders of 100;
+  later runs reuse it, and a run cut short resumes it. The steps run as `snr-perf-editor`, site
+  administrator of the site, whose password changes at each run.
+- Each case: one warm-up call, then 5 calls (3 for a scan of the whole site). `probe.groovy` runs before
+  and after each call and returns the bytes allocated by the JVM, the garbage collections, and
+  Jackrabbit's counters: queries on the site, session reads, bundle reads. An empty step measures the
+  probes' own cost, which the report subtracts.
+- The report goes to `tests/performance/results/` (ignored by git), in Markdown and JSON. `--strict`
+  exits 2 when a case is over its budget; `--help` lists the options.
+- The replacement case changes 200 news, then puts them back.
+- `tests/performance/REPORT.md` holds the reference run and the verdict on the limits.
+- Traps: Jackrabbit resets its counters every second, so `probe.groovy` adds them up in a thread. A
+  user that Groovy creates cannot log in until a later session sets its password again, so
+  `setup-site.groovy` does it.
 
 ## Mutation check
 
 `scripts/mutation/run-mutants.sh` disables each guard in turn, redeploys and expects its spec to fail
-(`ONLY="name ..."` for some). It never relies on `ui-flow.spec.ts`. Wait until it has restored the
+(`ONLY="name ..."` for some). It never relies on a jContent spec (`ui-*.spec.ts`). Wait until it has restored the
 sources before committing: it patches Java files in place while it runs.
 
 ## Release
