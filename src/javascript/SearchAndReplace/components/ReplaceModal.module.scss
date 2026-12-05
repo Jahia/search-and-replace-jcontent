@@ -93,6 +93,14 @@ $modal-margin: 32px;
     opacity: 0.5;
 }
 
+// The label of a field, then its marks
+.modalPreviewPropertyHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-unit;
+}
+
 .modalPreviewProperty + .modalPreviewProperty {
     margin-top: $spacing-unit * 3;
 }

@@ -87,6 +87,7 @@ export interface PropertyPreview {
     newValue?: string | null;
     label?: string | null;
     occurrences: number;
+    sharedByAllLanguages?: boolean | null;
 }
 
 export interface NodePreview {

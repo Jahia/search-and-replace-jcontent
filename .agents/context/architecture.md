@@ -49,7 +49,9 @@
 - **Links of a rich text:** a replacement never changes a link to a page or an image of the media library
   (`RichTextLinks`). A value with a link whose target no longer exists is refused, and a write that
   changes the placeholders of the stored value or their targets fails the item.
-- **Language:** i18n fields in the selected language only.
+- **Language:** i18n fields in the selected language only. A field that is not translated holds one
+  value for every language, so the replacement changes it in all of them: the preview marks it "All
+  languages" (`sharedByAllLanguages`).
 - **Per item:** one save per item; a failure discards that item's changes and keeps the others.
 - **Regular expressions:** at most 2 s per value and 10 s per call: the `ReplaceEngine.Request` of a call
   carries one `TextReplacer.RegexBudget` for all its values.
@@ -72,7 +74,7 @@
   200 items.
 - 2026-12-04: the filters apply at the next search (Jahia/search-and-replace-jcontent#59). The bar edits
   `filters`, and Search copies them to `appliedFilters`, the variables of the search query: a change of
-  filter keeps the results and the selection. The language still runs the search again at once.
+  filter keeps the results and the selection.
 - 2026-12-05: match case and deep search apply at the next search too (Jahia/search-and-replace-jcontent#75).
   The boxes edit `searchOptions`, and Search copies them to `appliedOptions`. The results table, the
   preview and the replacement read `appliedOptions.matchCase`, the case of the search that found the
@@ -91,6 +93,11 @@
   into the straight one, as it folds accents, and the index query adds the straight and the typographic
   spellings: on Jahia 8.2, `"Durin's"` found both apostrophes and `"Durin’s"` only its own. The
   replacement does not fold them, so the other apostrophe is a `DIFFERENT_SPELLING` row.
+- 2026-12-05: the content language applies at the next search too (Jahia/search-and-replace-jcontent#80).
+  The list and jContent's switcher edit `selectedLanguage`, and Search copies it to `appliedLanguage`.
+  The results table and the replace dialog read `appliedLanguage`, so a replacement writes the language
+  of the rows shown. The path picker of the filter bar reads `selectedLanguage`, the language of the
+  next search.
 - 2026-12-04: one click on Search runs the search while a selector is open
   (Jahia/search-and-replace-jcontent#62). An open selector of the CollectionBar lays an overlay over
   the page, which takes the first click outside it, as Moonstone's menus do. `FilterBar` exports
@@ -168,6 +175,9 @@
   Splitting the text on references instead would stop the term `&`, escaped as `&amp;`, from matching the
   `&amp;` an editor's "&" is stored as. A skipped match leaves the matcher at its end, so a match that
   would start inside it is not looked for: no realistic term overlaps a reference that way.
+- 2026-12-05: the preview marks a field that is not translated, on the field and in the header of its
+  item, so a folded item shows it (Jahia/search-and-replace-jcontent#81). The UI hides the mark on a site
+  with one language, where every field shows in that language only.
 - 2026-10-25: the repository moved to the Jahia org as `Jahia/search-and-replace-jcontent`.
   `Jahia/search-and-replace` (private, 2014-2022) holds the legacy module
   `org.jahia.modules:search-and-replace`: same module id, so the two cannot run on one Jahia.

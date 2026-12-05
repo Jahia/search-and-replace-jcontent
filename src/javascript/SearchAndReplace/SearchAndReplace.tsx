@@ -46,6 +46,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     const [selectedRows, setSelectedRows] = useState<string[]>([]);
     const [replaceModalOpen, setReplaceModalOpen] = useState(false);
     const [selectedLanguage, setSelectedLanguage] = useState(editedLanguage || uiLanguage.split('-')[0]);
+    const [appliedLanguage, setAppliedLanguage] = useState(selectedLanguage);
     const [searchOptions, setSearchOptions] = useState<SearchOptions>(DEFAULT_OPTIONS);
     const [appliedOptions, setAppliedOptions] = useState<SearchOptions>(DEFAULT_OPTIONS);
     const [previewedRow, setPreviewedRow] = useState<ResultRow | null>(null);
@@ -108,7 +109,6 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     useEffect(() => {
         if (editedLanguage) {
             setSelectedLanguage(editedLanguage);
-            setSelectedRows([]);
         }
     }, [editedLanguage]);
 
@@ -126,7 +126,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
         variables: {
             termToSearch: currentSearchTerm,
             siteKey,
-            language: selectedLanguage,
+            language: appliedLanguage,
             filters: Object.keys(appliedFilters).length > 0 ? appliedFilters : null,
             limit: SEARCH_RESULT_LIMIT,
             ...appliedOptions
@@ -138,11 +138,12 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     const handleSearch = useCallback(() => {
         if (searchTerm.trim()) {
             setCurrentSearchTerm(searchTerm);
+            setAppliedLanguage(selectedLanguage);
             setAppliedFilters(filters);
             setAppliedOptions(searchOptions);
             setSelectedRows([]);
         }
-    }, [searchTerm, filters, searchOptions]);
+    }, [searchTerm, selectedLanguage, filters, searchOptions]);
 
     const handleKeyPress = useCallback((event: KeyboardEvent<HTMLInputElement>) => {
         if (event.key === 'Enter') {
@@ -184,7 +185,8 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     const appliedFilterCount = Object.keys(appliedFilters).length;
     const canSearch = Boolean(searchTerm.trim());
     const optionsChanged = (Object.keys(DEFAULT_OPTIONS) as Array<keyof SearchOptions>).some(option => searchOptions[option] !== appliedOptions[option]);
-    const searchPending = canSearch && Boolean(currentSearchTerm) && (optionsChanged || !sameFilters(filters, appliedFilters));
+    const searchChanged = selectedLanguage !== appliedLanguage || optionsChanged || !sameFilters(filters, appliedFilters);
+    const searchPending = canSearch && Boolean(currentSearchTerm) && searchChanged;
     const searchButtonRef = useRef<HTMLButtonElement>(null);
     useClickThroughSelectorOverlay(searchButtonRef);
 
@@ -248,7 +250,6 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 onChange={(event, item) => {
                                     if (item?.value) {
                                         setSelectedLanguage(item.value);
-                                        setSelectedRows([]);
                                     }
                                 }}
                             />
@@ -389,7 +390,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                     {!loading && !error && hasResults && (
                                         <ResultsTable
                                             rows={resultRows}
-                                            selectedLanguage={selectedLanguage}
+                                            selectedLanguage={appliedLanguage}
                                             siteKey={siteKey}
                                             searchTerm={currentSearchTerm}
                                             options={appliedOptions}
@@ -409,11 +410,12 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
 
                     {replaceModalOpen && (
                         <ReplaceModal
-                            selectedLanguage={selectedLanguage}
+                            selectedLanguage={appliedLanguage}
                             siteKey={siteKey}
                             selectedRows={resultRows.filter(isReplaceableRow).filter(row => selectedRows.includes(row.id))}
                             searchTerm={currentSearchTerm}
                             options={appliedOptions}
+                            isSiteMultilingual={siteLanguages.length > 1}
                             onClose={() => setReplaceModalOpen(false)}
                             onReplaceComplete={handleReplaceComplete}
                         />

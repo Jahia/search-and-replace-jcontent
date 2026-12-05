@@ -136,7 +136,8 @@ It provides:
 - The search field is a Moonstone `SearchInput`: its cross empties the term, the results and the
   selection, and keeps the filters in the bar for the next search.
 - Language dropdown at the left of the search field, based on site active languages. It starts on the
-  language of jContent's language switcher, and follows the switcher when it changes.
+  language of jContent's language switcher, and follows the switcher when it changes. A change of
+  language applies to the next search, as the options and the filters.
 - The Search button sits at the right end of the last line of the search card, the line of the filter
   bar. Enter in the search field also starts the search.
 - A filter bar in the search card, below the option to find parts of words, a copy of the Moonstone
@@ -147,12 +148,12 @@ It provides:
   filter. A value picked in a filter shows on its chip at once; the selectors have a Close button and
   no Apply button. The filters apply to the next search, when the editor clicks Search or presses Enter:
   a change of filter leaves the results and the selection as they are. With a selector open, one click
-  on Search closes it and runs the search. While Search can run and the bar or the options differ from
-  the ones of the results shown, a line beside the Search button says "Click Search to apply the
+  on Search closes it and runs the search. While Search can run and the language, the bar or the options
+  differ from the ones of the results shown, a line beside the Search button says "Click Search to apply the
   changes". With no results, Clear filters empties the bar and runs the search again.
 - The Match case, Whole word and "Also find parts of words" options apply to the next search too: checking or
-  unchecking one leaves the results and the selection as they are. The results shown, their highlight
-  and the replacement keep the options of the search that found them.
+  unchecking one leaves the results and the selection as they are. The results shown, their highlight,
+  their edit links and the replacement keep the language and the options of the search that found them.
   - Content type: one or more of the editorial types of the site and of the types of the results, with
     a search above a long list.
   - Created and modified dates: a first day, a last day, or both.
@@ -191,7 +192,9 @@ It provides:
   such as "3 occurrences in 2 properties", and gives its path at the right, cut on the left past 80
   characters (whole on hover). A click unfolds it: each property that changes, named
   by its label and its technical name, such as "Title (jcr:title)", with its current value on the
-  left and its new value on the right.
+  left and its new value on the right. A property that is not translated shows "All languages" beside
+  its label, since the replacement changes it in every language of the site, and its item shows the
+  mark in its header too. A site with one language shows no mark.
   The preview shows 20 items per page, or 10 or 50, with the Moonstone pagination under the list. The
   server builds the preview of the page shown only, and counts the summary of the whole selection
   without building its new values; the replacement applies to every selected item, on every page.
@@ -253,7 +256,8 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
   `language`, such as "Title", or its name when the definition has none. The `occurrences` of a
   property preview count the occurrences of the term that the replacement changes in it, the way it
   matches: in its case with `EXACT_MATCH`, and in the text of rich text only, never in its markup. An
-  occurrence that its replacement leaves as it is does not count. The
+  occurrence that its replacement leaves as it is does not count. `sharedByAllLanguages` is true when
+  the property is not translated: the replacement changes it in every language of the item. The
   replace dialog shows this preview, one page of items at a time: it sends the properties of the items
   of the page shown only.
 - `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wholeWord)`:

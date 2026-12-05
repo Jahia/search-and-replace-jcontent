@@ -73,6 +73,11 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   different spelling that cannot be selected, as for accents: `Durin's` lists "Durin’s Bane" too. The
   reason now says "only inside markup, with other accents or apostrophes, or split by formatting"
   (Jahia/search-and-replace-jcontent#86).
+- The content language applies at the next search too: a change in the language list, or in jContent's
+  language switcher, which the list follows, no longer runs the search again. The results shown, their
+  edit links and the replacement keep the language of the search that found them: with English rows
+  selected and French picked in the list, a replacement changes the English values
+  (Jahia/search-and-replace-jcontent#80).
 - The language list sits at the left of the search field; it was at its right.
 - The Search button sits at the right end of the last line of the search card, the line of the filter
   bar; it was beside the search field. Enter in the field still searches, and the button stays greyed
@@ -127,6 +132,10 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
 - A failure no longer passes in silence. The replace dialog names how many selected items could not be
   previewed, as the replacement may fail on them. The side panel says when it cannot open an item. The
   Content type filter says when the content types of the site could not be loaded.
+- The preview marks a field that is not translated with "All languages" ("Toutes les langues") beside
+  its label, since the replacement changes it in every language of the site. An item that holds such a
+  field shows the mark in its header too, so the mark shows while the item is folded. A site with one
+  language shows no mark (Jahia/search-and-replace-jcontent#81).
 
 ### API
 
@@ -175,6 +184,9 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   query field `previewReplaceSummary`, with the arguments of `previewReplace`, sums up the occurrences,
   properties and items that the replacement changes, without building the new values
   (Jahia/search-and-replace-jcontent#63).
+- A property preview of `previewReplace` has `sharedByAllLanguages`: true when the property is not
+  translated, so the replacement changes it in every language of the item
+  (Jahia/search-and-replace-jcontent#81).
 - A replacement may at most double the text of a property, or add 10,000 characters to a shorter text.
   Past that, `previewReplace` gives the item an error and `replaceInNodes` lists it in `failedNodes`;
   its text stays as it is.

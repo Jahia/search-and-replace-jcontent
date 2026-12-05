@@ -174,10 +174,11 @@ export function addNodeTree(parentPath: string, node: Record<string, unknown>): 
  * Creates a site with the module enabled, after removing what a killed run may have left.
  *
  * @param {string} siteKey the site key.
+ * @param {string} languages the languages of the site, separated by commas; English is the default one.
  */
-export function createTestSite(siteKey: string): void {
+export function createTestSite(siteKey: string, languages = 'en,fr'): void {
     deleteTestSite(siteKey);
-    createSite(siteKey, {templateSet: TEMPLATE_SET, serverName: 'localhost', locale: 'en', languages: 'en,fr'});
+    createSite(siteKey, {templateSet: TEMPLATE_SET, serverName: 'localhost', locale: 'en', languages});
     enableModule(MODULE_NAME, siteKey);
     gqlOk(asRoot(), 'query S($path: String!) { jcr { nodeByPath(path: $path) { path } } }', {path: `/sites/${siteKey}/home`});
 }
