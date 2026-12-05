@@ -406,6 +406,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                             selectedRows={resultRows.filter(isReplaceableRow).filter(row => selectedRows.includes(row.id))}
                             searchTerm={currentSearchTerm}
                             matchCase={appliedOptions.matchCase}
+                            isSiteMultilingual={siteLanguages.length > 1}
                             onClose={() => setReplaceModalOpen(false)}
                             onReplaceComplete={handleReplaceComplete}
                         />

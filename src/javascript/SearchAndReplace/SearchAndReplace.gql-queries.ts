@@ -153,6 +153,7 @@ export const PREVIEW_REPLACE_QUERY = gql`
                     newValue
                     label
                     occurrences
+                    sharedByAllLanguages
                 }
             }
         }
