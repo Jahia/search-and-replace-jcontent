@@ -15,10 +15,17 @@ Enable the module on a site (Site Settings or `j:installedModules`) to see the j
 
 `.github/workflows/build.yml`: on every pull request (any base branch) and push to `main`, `jdx/mise-action`
 installs `mise.toml`, the job fails unless Maven is 3.8, runs `mvn -B clean install` (lint, type check,
-Vite, unit tests, bundle) and checks that the jar carries `remoteEntry.js`. Cypress is not run in CI: it needs a
-running Jahia and a licence. A second job, beside the build, runs `yarn typecheck` in `tests/`. The first
-run of a pull request has no Maven or Yarn cache and takes 15 to 20 minutes, a later run about one: the
-build job has 30.
+Vite, unit tests, bundle) and checks that the jar carries `remoteEntry.js`. A second job, beside the build,
+runs `yarn typecheck` in `tests/`. The first run of a pull request has no Maven or Yarn cache and takes 15
+to 20 minutes, a later run about one: the build job has 30.
+
+A third job, `e2e`, runs after the build. It starts the public image `jahia/jahia-ee:8.2.3.7`, on its free
+licence and with a root password generated for the run. `tests/ci/provision.sh` installs app-shell 4.0.0,
+jContent 3.8.2 and `dx-base-demo-templates` with its dependencies from Jahia's public repository, then the
+jar of the build, and checks that each bundle is active. The job then runs `yarn e2e:ci`. It uses no
+secret, so it also runs on a pull request from a fork. On a failure it keeps the Cypress results, the
+screenshots and the Jahia log as the `cypress-results` artifact. For example, to run the same provisioning
+on a local container: `JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> tests/ci/provision.sh target/search-and-replace-<version>.jar`.
 
 ## Cypress (`tests/`)
 
