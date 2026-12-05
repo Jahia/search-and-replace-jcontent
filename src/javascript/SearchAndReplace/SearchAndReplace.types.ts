@@ -7,6 +7,7 @@ export interface MatchingProperty {
     replaceable: boolean;
     notReplaceableReason?: NotReplaceableReason | null;
     insideWord?: boolean | null;
+    sharedByAllLanguages?: boolean | null;
 }
 
 export interface SearchNode {
@@ -20,6 +21,9 @@ export interface SearchNode {
     parentContainerPath?: string | null;
     matchingProperties?: Array<MatchingProperty | null> | null;
 }
+
+/** Whether a property has one value per language, or one value that every language shares. */
+export type Internationalized = 'i18n' | 'shared';
 
 export interface ResultRow {
     id: string;
@@ -36,6 +40,7 @@ export interface ResultRow {
     replaceable: boolean;
     notReplaceableReason?: NotReplaceableReason | null;
     insideWord: boolean;
+    internationalized: Internationalized;
 }
 
 export interface SearchOptions {

@@ -16,6 +16,7 @@ public class GqlPropertyMatch {
     private boolean replaceable;
     private GqlNotReplaceableReason notReplaceableReason;
     private boolean insideWord;
+    private boolean sharedByAllLanguages;
 
     public GqlPropertyMatch() {
     }
@@ -95,5 +96,16 @@ public class GqlPropertyMatch {
 
     public void setInsideWord(boolean insideWord) {
         this.insideWord = insideWord;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("True when the property is not translated: it holds one value for every language of the item, "
+            + "so a replacement changes it in every language. True for the system name")
+    public boolean isSharedByAllLanguages() {
+        return sharedByAllLanguages;
+    }
+
+    public void setSharedByAllLanguages(boolean sharedByAllLanguages) {
+        this.sharedByAllLanguages = sharedByAllLanguages;
     }
 }

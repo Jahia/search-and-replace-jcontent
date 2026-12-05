@@ -355,6 +355,20 @@ public class SearchAndReplaceQueries {
         return definition != null && !definition.isInternationalized();
     }
 
+    /**
+     * {@link #isSharedByAllLanguages(JCRNodeWrapper, String)} for a search row; with no readable definition, whether the
+     * property is stored on the item rather than on a translation node.
+     */
+    private static boolean isSharedByAllLanguages(JCRNodeWrapper node, String name, boolean storedOnItem) {
+        try {
+            ExtendedPropertyDefinition definition = node.getApplicablePropertyDefinition(name);
+            return definition != null ? !definition.isInternationalized() : storedOnItem;
+        } catch (RepositoryException e) {
+            logger.debug("No definition for property {} of {}", name, node.getPath(), e);
+            return storedOnItem;
+        }
+    }
+
     /** One search: its arguments, the rows found so far, and the hits whose system name or title holds the term. */
     private static final class SearchRun {
         private final JCRSessionWrapper session;
@@ -639,8 +653,10 @@ public class SearchAndReplaceQueries {
             }
             collectMatchingProperties(run, node, node, matches);
             if (isListed(run, SYSTEM_NAME_PROPERTY) && contains(run, node.getName())) {
-                matches.put(SYSTEM_NAME_PROPERTY, new GqlPropertyMatch(SYSTEM_NAME_PROPERTY, node.getName(),
-                        propertyLabel(node, SYSTEM_NAME_PROPERTY), GqlNotReplaceableReason.SYSTEM_NAME));
+                GqlPropertyMatch systemName = new GqlPropertyMatch(SYSTEM_NAME_PROPERTY, node.getName(),
+                        propertyLabel(node, SYSTEM_NAME_PROPERTY), GqlNotReplaceableReason.SYSTEM_NAME);
+                systemName.setSharedByAllLanguages(true);
+                matches.put(SYSTEM_NAME_PROPERTY, systemName);
             }
             List<GqlPropertyMatch> matchingProperties = new ArrayList<>(matches.values());
             if (matchingProperties.isEmpty()) {
@@ -695,13 +711,15 @@ public class SearchAndReplaceQueries {
                 }
                 String raw = String.join("\n", matchingValues);
                 String label = propertyLabel(ownerNode, propName);
+                GqlPropertyMatch match;
                 if (reference) {
-                    matches.put(propName, new GqlPropertyMatch(propName, raw, label, GqlNotReplaceableReason.REFERENCE));
-                    continue;
+                    match = new GqlPropertyMatch(propName, raw, label, GqlNotReplaceableReason.REFERENCE);
+                } else {
+                    TextFields.Kind kind = TextFields.kindOf(ownerNode, propName);
+                    match = new GqlPropertyMatch(propName, raw, label, notReplaceableReason(ownerNode, propName, raw, run, kind));
+                    match.setInsideWord(match.isReplaceable() && !run.wholeWord && insideWord(raw, run.term, run.mode, kind));
                 }
-                TextFields.Kind kind = TextFields.kindOf(ownerNode, propName);
-                GqlPropertyMatch match = new GqlPropertyMatch(propName, raw, label, notReplaceableReason(ownerNode, propName, raw, run, kind));
-                match.setInsideWord(match.isReplaceable() && !run.wholeWord && insideWord(raw, run.term, run.mode, kind));
+                match.setSharedByAllLanguages(isSharedByAllLanguages(ownerNode, propName, sourceNode == ownerNode));
                 matches.put(propName, match);
             }
         } catch (RepositoryException e) {
