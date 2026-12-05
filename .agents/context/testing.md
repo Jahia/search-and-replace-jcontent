@@ -42,10 +42,11 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
 - `replace-selected-only.spec.ts`: a replacement changes the pairs it names, in the language of the
   request, and nothing else: another property, item, area content, sub-page, language or the live
   workspace.
-- Both read every value of their part of the site before and after, in both workspaces and languages,
-  with `support/snapshot.ts`, and compare. Their types come from a test module that
-  `support/testDefinitions.ts` builds in the browser and installs, `search-and-replace-test-definitions`
-  (group `org.jahia.pm.modules`): each suite installs it and removes it.
+- These two and `ui-replace-safety.spec.ts` read every value of their part of the site before and after,
+  in both workspaces and languages, with `support/snapshot.ts`, and compare. Their types come from a test
+  module that `support/testDefinitions.ts` builds in the browser and installs,
+  `search-and-replace-test-definitions` (group `org.jahia.pm.modules`): each suite installs it and
+  removes it.
 - `publishAll` waits until no publication job is queued or running. `publishAndWaitJobEnding` of
   `@jahia/cypress` waits for a running job only: after a deploy the job waits its turn, then stamps
   `jcr:baseVersion` and `j:fullpath` while the first cases run.
@@ -59,13 +60,10 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
 
 ## Performance test (`tests/performance/`)
 
-```bash
-JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> node tests/performance/run.mjs
-```
+The [Tests section of the README](../../README.md#tests) gives the command and when to run it.
 
-- Node 22, nothing to install. The Jahia needs the module, the news module and the template set
-  `dx-base-demo-templates` (an instance provisioned with Digitall has both), and the Groovy console of
-  the tools area for root.
+- The Jahia needs the module, the news module and the template set `dx-base-demo-templates` (an
+  instance provisioned with Digitall has both), and the Groovy console of the tools area for root.
 - The first run creates the site `snr-perf` with 10,000 news in English and French, in folders of 100;
   later runs reuse it, and a run cut short resumes it. The steps run as `snr-perf-editor`, site
   administrator of the site, whose password changes at each run.
@@ -75,8 +73,7 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> node tests/perfor
   probes' own cost, which the report subtracts.
 - The report goes to `tests/performance/results/` (ignored by git), in Markdown and JSON. `--strict`
   exits 2 when a case is over its budget; `--help` lists the options.
-- Run it before a release, on a local instance only: it loads the server and writes 10,000 news. The
-  replacement case changes 200 news, then puts them back.
+- The replacement case changes 200 news, then puts them back.
 - `tests/performance/REPORT.md` holds the reference run and the verdict on the limits.
 - Traps: Jackrabbit resets its counters every second, so `probe.groovy` adds them up in a thread. A
   user that Groovy creates cannot log in until a later session sets its password again, so

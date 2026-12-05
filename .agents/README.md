@@ -16,6 +16,6 @@ Generic Jahia knowledge is not repeated here: read the AIStartupKit harness firs
 | [context/architecture.md](context/architecture.md) | Where each piece lives, the rules of a replacement, and the decisions behind them |
 | [context/testing.md](context/testing.md) | How to build, deploy and test locally, the mutation check, and the known traps of the local instance |
 
-Before changing a rule of the replacement (scope, text fields, permission), update
+Before changing a rule of the replacement (selected properties, text fields, permission), update
 `context/architecture.md`, the README, the CHANGELOG and the Cypress spec that covers it, and add the
 guard to `scripts/mutation/run-mutants.sh`.

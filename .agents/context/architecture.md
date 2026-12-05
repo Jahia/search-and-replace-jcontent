@@ -9,8 +9,9 @@
 - `graphql/SiteAccess`: the caller's session (`default` workspace, the selected language) and the
   `searchAndReplace` permission check on the site node. Refusals are `BaseGqlClientException` with
   no error type (no graphql-java import; a message GraphQL does not hide).
-- `graphql/InputValidation`: allow-lists for every argument, limits (200 items by default, 1000 max,
-  200 items and 2000 properties per replacement).
+- `graphql/InputValidation`: allow-lists for the site key, language, property names and content types;
+  the path filter must start with the site path and holds no empty, `.` or `..` segment; limits (200
+  items by default, 1000 max, 200 items and 2000 properties per replacement).
 - `service/TextFields`, `TextReplacer`, `ReplaceEngine`: the rules below, shared by search (the
   `replaceable` flag), preview and replace.
 - `src/main/import/permissions.xml`: `searchAndReplace` under `site-admin`.
@@ -62,7 +63,7 @@
   maps it to `EXACT_MATCH` for the preview and the replacement, so a row shown is a row replaced.
 - 2026-12-03: the server applies every filter (Jahia/search-and-replace-jcontent#13); the UI no longer
   filters the rows it holds. The path filter bounds the query itself, so a narrow path also narrows the
-  200 rows.
+  200 items.
 - 2026-12-04: the filters apply at the next search (Jahia/search-and-replace-jcontent#59). The bar edits
   `filters`, and Search copies them to `appliedFilters`, the variables of the search query: a change of
   filter keeps the results and the selection. Language, match case and deep search still run the search

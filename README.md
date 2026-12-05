@@ -42,6 +42,7 @@ It provides:
 - Property types scanned:
   - `STRING`
   - Multi-valued `STRING[]`
+  - `REFERENCE` and `WEAKREFERENCE`, matched on the system name or the title of the item they point to
 - Filters:
   - `nodeType`, `nodeTypes`: a result of one of these types is kept. They apply to the result, so an
     i18n match counts for the type of its item. A type that no module registers is refused.
@@ -67,8 +68,9 @@ It provides:
   the references of at most 1,000 such items, and with a path filter at most 5,000 hits of the site to
   find them; past either bound, `truncated` is true.
 - **Deep search** (`deepSearch`, the "Also find parts of words" box): when the index finds nothing,
-  scan every node of the site. It finds parts of words; it is slow on large sites, so it runs only on
-  request.
+  scan every node of the site, or of the path of the filter when one is set. With a content type
+  filter, it reads the items of those types only. It finds parts of words; it is slow on large sites,
+  so it runs only on request.
 - A match is **replaceable** when it is a text field and the replacement would change it. Other matches
   carry `notReplaceableReason`: `NOT_A_TEXT_FIELD` (system property, link, list value),
   `DIFFERENT_SPELLING` (only inside markup, with other accents, "cafe" for "Café", or split by
@@ -225,8 +227,9 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
   of the page shown only.
 - `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`:
   the same arguments, rules and limits as `previewReplace`, summed up: `occurrences`, `properties` and
-  `items` that the replacement changes. An item that cannot be read counts nothing. The replace dialog
-  sends it the properties of the whole selection, once per preview.
+  `items` that the replacement changes. An item that cannot be previewed counts in `failedItems` only,
+  and the dialog then names how many items may fail. The replace dialog sends it the properties of the
+  whole selection, once per preview.
 
 ### Mutation operations
 - `replaceInNodes(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`
@@ -321,7 +324,7 @@ mutation ReplaceInNodesMutation(
 }
 ```
 
-With `properties` such as `[{"nodeUuid": "<uuid of a news>", "name": "body"}]`: the body of that news
+With `properties` such as `[{"nodeUuid": "<uuid of a news>", "name": "desc"}]`: the text of that news
 only.
 
 ## 5. Security Notes
@@ -345,8 +348,8 @@ only.
 
 ## 6. Performance Notes
 
-- Search runs the indexed full-text query; the traversal of every node of the site runs only with
-  `deepSearch` and only when the index found nothing.
+- Search runs the indexed full-text query; the traversal of every node of the search scope, the site or
+  the path of the filter, runs only with `deepSearch` and only when the index found nothing.
 - Each result reads its node and its translation node, never its children.
 - Result processing is deduplicated per resolved content node.
 - Guardrails:
@@ -390,7 +393,7 @@ This build:
 - Installs Node `v22.21.0` and Yarn `v1.22.22` via `frontend-maven-plugin`.
 - Runs `yarn build`: lint, type check (`tsc`), then `vite build` into `src/main/resources/javascript/apps`.
 - Packages OSGi bundle:
-  - `target/search-and-replace-1.1.0-SNAPSHOT.jar`
+  - `target/search-and-replace-<version>.jar`
 
 ### Frontend-only build (local)
 ```bash
@@ -399,7 +402,7 @@ yarn build
 
 ## 9. Deployment
 
-- Deploy `target/search-and-replace-1.1.0-SNAPSHOT.jar` using Jahia Module Manager or your deployment pipeline.
+- Deploy `target/search-and-replace-<version>.jar` using Jahia Module Manager or your deployment pipeline.
 - Ensure the module is installed on the target site (`requireModuleInstalledOnSite: "search-and-replace"` is enforced in UI registration).
 
 ## 10. Developer Commands
@@ -417,9 +420,10 @@ mvn -q -DskipTests compile
 
 `.github/workflows/build.yml` builds the module and runs the unit tests on every pull request (stacked
 ones included) and on every push to `main`, with the toolchain of `mise.toml`, and keeps the bundle as a
-build artifact for 14 days. A job after the build starts the public `jahia/jahia-ee:8.2.3.7` image,
-installs the jar and the modules the suite needs (`tests/ci/provision.sh`), and runs the Cypress suite.
-It needs no secret, so a pull request from a fork runs it too. The suite also runs locally (below).
+build artifact for 14 days. A second job, beside the build, runs `yarn typecheck` in `tests/`. A job
+after the build starts the public `jahia/jahia-ee:8.2.3.7` image, installs the jar and the modules the
+suite needs (`tests/ci/provision.sh`), and runs the Cypress suite. It needs no secret, so a pull request
+from a fork runs it too. The suite also runs locally (below).
 
 ### Tests
 
@@ -429,7 +433,7 @@ It needs no secret, so a pull request from a fork runs it too. The suite also ru
   (site administrator allowed; an editor without the permission, another site's administrator and a
   write sent as a query refused, each checked past the API filter), one match per property, the
   selected properties only, text fields, rich text, languages, and the primary flow in the jContent app.
-  Two suites read every value of the site before and after a replacement, in both workspaces and
+  Three suites read every value of the site before and after a replacement, in both workspaces and
   languages: no property other than a text field changes, and nothing but the selected pairs, whether
   they are sent to the API or selected in the jContent app across pages, sorts, filters and languages.
   They install a test module of their own, `search-and-replace-test-definitions`, and remove it.
@@ -467,9 +471,6 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=root1234 node tests/performa
 
 ### Replacement fails on protected/read-only properties
 - Protected properties are intentionally excluded from replacement.
-
-### Local `yarn build:production` fails with lockfile/workspace mismatch
-- Prefer Maven build (`mvn clean install`) which uses the module-pinned Yarn 1 toolchain.
 
 ## 12. Localization
 
