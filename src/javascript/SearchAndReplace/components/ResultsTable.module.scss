@@ -25,7 +25,7 @@
 }
 
 // The eye shows as jContent's row actions do, on the row under the pointer, and also on the row a keyboard
-// user is in and on the row whose item the side panel shows. Transparent, it keeps its place, so nothing
+// user is in and on the row that opened the side panel. Transparent, it keeps its place, so nothing
 // moves, and it stays focusable: hidden with `visibility`, it would hide again as Tab leaves the checkbox,
 // and the focus would fall to the page.
 .openInSidePanel {

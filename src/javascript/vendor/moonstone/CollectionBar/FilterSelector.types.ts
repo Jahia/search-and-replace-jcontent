@@ -22,11 +22,6 @@ export type FilterSelectorProps = {
     closeLabel: string;
 
     /**
-     * Label of the apply button. With no label, the selector has no apply button
-     */
-    applyLabel?: string;
-
-    /**
      * Function triggered by Escape, the Close button, a click outside, or the close of the function form, with the reason
      */
     onClose: (reason: CollectionBarCloseReason) => void;

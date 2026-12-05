@@ -8,7 +8,6 @@ export default function () {
     try {
         registerRoutes();
     } catch (error) {
-        // Keep callback failures from impacting other module registrations.
         console.error('Failed to register Search and Replace admin route', error);
     }
 

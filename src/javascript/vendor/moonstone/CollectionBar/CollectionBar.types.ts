@@ -16,12 +16,11 @@ export type CollectionBarSelectorContext = {
  * - `escape`: Escape in the selector
  * - `outsidePress`: a click outside the selector
  * - `closeButton`: its Close button
- * - `applyButton`: its apply button, shown when `i18n.applyButton` is set
  * - `chip`: its chip, pressed again
  * - `otherControl`: another control of the bar, which opens its own popup
  * - `close`: the close of the function form
  */
-export type CollectionBarCloseReason = 'escape' | 'outsidePress' | 'closeButton' | 'applyButton' | 'chip' | 'otherControl' | 'close';
+export type CollectionBarCloseReason = 'escape' | 'outsidePress' | 'closeButton' | 'chip' | 'otherControl' | 'close';
 
 /**
  * A filter of the bar
@@ -46,11 +45,6 @@ export type CollectionBarFilter = {
      * Icon of the filter in the Add filter menu
      */
     iconStart?: React.ReactElement;
-
-    /**
-     * Title of the group of the filter in the Add filter menu. A title starts each run of filters with the same group
-     */
-    group?: string;
 
     /**
      * Whether the chip is always in the bar. When false, the user adds the chip with Add filter,
@@ -134,10 +128,6 @@ export type CollectionBarI18n = {
      * @default 'Close'
      */
     closeButton?: string;
-    /**
-     * Label of the button that applies a selector. With no label, the selector has no such button
-     */
-    applyButton?: string;
     /**
      * Accessible name and tooltip of the column button
      * @default 'Choose the columns'

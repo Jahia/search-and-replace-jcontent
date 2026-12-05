@@ -1,5 +1,3 @@
-/** Shapes of the GraphQL results in SearchAndReplace.gql-queries.ts */
-
 export type NotReplaceableReason = 'DIFFERENT_SPELLING' | 'NOT_A_TEXT_FIELD' | 'SYSTEM_NAME' | 'REFERENCE';
 
 export interface MatchingProperty {
@@ -17,19 +15,12 @@ export interface SearchNode {
     displayName?: string | null;
     nodeType: string;
     nodeTypeLabel?: string | null;
-    created?: string | null;
     lastModified?: string | null;
-    parentPath?: string | null;
     parentContainerPath?: string | null;
     matchingProperties?: Array<MatchingProperty | null> | null;
 }
 
-/**
- * One row of the results table: one matching property of one content item. Selecting the row selects
- * that property of that item.
- */
 export interface ResultRow {
-    /** The item uuid and the property name, unique in a search */
     id: string;
     uuid: string;
     name: string;
@@ -39,14 +30,16 @@ export interface ResultRow {
     path: string;
     parentContainerPath?: string | null;
     lastModified?: string | null;
-    /** The property name, such as jcr:title */
     property: string;
     value?: string | null;
     replaceable: boolean;
     notReplaceableReason?: NotReplaceableReason | null;
 }
 
-/** A property of a content item, as previewReplace and replaceInNodes take it */
+export interface ReplaceableRow extends ResultRow {
+    replaceable: true;
+}
+
 export interface PropertyRef {
     nodeUuid: string;
     name: string;
@@ -55,7 +48,6 @@ export interface PropertyRef {
 export interface SearchNodesData {
     searchAndReplace?: {
         searchNodes?: {
-            totalCount: number;
             truncated: boolean;
             nodes?: Array<SearchNode | null> | null;
         } | null;
@@ -83,7 +75,6 @@ export interface PropertyPreview {
     currentValue?: string | null;
     newValue?: string | null;
     label?: string | null;
-    /** The occurrences of the term the replacement replaces in the property */
     occurrences: number;
 }
 
@@ -100,11 +91,11 @@ export interface PreviewReplaceData {
     } | null;
 }
 
-/** What a replacement changes over the whole selection */
 export interface ReplaceSummary {
     occurrences: number;
     properties: number;
     items: number;
+    failedItems: number;
 }
 
 export interface PreviewReplaceSummaryData {

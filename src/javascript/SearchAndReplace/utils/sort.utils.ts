@@ -1,30 +1,33 @@
 import type {SortDirection} from '@jahia/moonstone/DataTable';
 import type {ResultRow} from '../SearchAndReplace.types.ts';
 
-/** The columns of the results table that sort. */
-export type ResultSortKey = 'displayName' | 'property' | 'nodeTypeLabel' | 'path' | 'lastModified';
+const RESULT_SORT_KEYS = ['displayName', 'property', 'nodeTypeLabel', 'path', 'lastModified'] as const;
+
+export type ResultSortKey = typeof RESULT_SORT_KEYS[number];
+
+export const isResultSortKey = (key: string): key is ResultSortKey => (RESULT_SORT_KEYS as ReadonlyArray<string>).includes(key);
 
 const time = (value: string | null | undefined) => (value ? Date.parse(value) : Number.NaN);
 
-/**
- * Orders the rows on the client: the screen holds the matches of 200 items at most. A row with no value
- * goes last in both directions, and the path then the property break ties, so the order never depends
- * on the server's.
- */
+const text = (row: ResultRow, sortBy: Exclude<ResultSortKey, 'lastModified'>) => {
+    switch (sortBy) {
+        case 'displayName':
+            return row.displayName || row.name || '';
+        case 'property':
+            return row.property || '';
+        case 'nodeTypeLabel':
+            return row.nodeTypeLabel || row.nodeType || '';
+        case 'path':
+            return row.path || '';
+        default: {
+            const unknownKey: never = sortBy;
+            return unknownKey;
+        }
+    }
+};
+
 export const sortResults = (rows: ResultRow[], sortBy: ResultSortKey, direction: SortDirection, collator: Intl.Collator) => {
     const sign = direction === 'descending' ? -1 : 1;
-    const text = (row: ResultRow) => {
-        switch (sortBy) {
-            case 'displayName':
-                return row.displayName || row.name || '';
-            case 'property':
-                return row.property || '';
-            case 'nodeTypeLabel':
-                return row.nodeTypeLabel || row.nodeType || '';
-            default:
-                return row.path || '';
-        }
-    };
 
     const compare = (left: ResultRow, right: ResultRow) => {
         if (sortBy === 'lastModified') {
@@ -37,8 +40,8 @@ export const sortResults = (rows: ResultRow[], sortBy: ResultSortKey, direction:
             return sign * (a - b);
         }
 
-        const a = text(left);
-        const b = text(right);
+        const a = text(left, sortBy);
+        const b = text(right, sortBy);
         if (!a || !b) {
             return a === b ? 0 : (a ? -1 : 1);
         }

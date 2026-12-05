@@ -30,7 +30,6 @@ export const FilterSelector = ({
     getAnchor,
     getBar,
     closeLabel,
-    applyLabel,
     onClose,
 }: FilterSelectorProps) => {
     const titleId = useId();
@@ -139,7 +138,6 @@ export const FilterSelector = ({
                         )}
                     >
                         <Button label={closeLabel} variant="ghost" onClick={() => onClose('closeButton')}/>
-                        {applyLabel && <Button label={applyLabel} variant="default" color="accent" onClick={() => onClose('applyButton')}/>}
                     </div>
                 </div>
             </FloatingFocusManager>

@@ -30,11 +30,6 @@ interface SidePanelNodeData {
     jcr?: {nodeById?: ContentSidePanelNode | null};
 }
 
-/**
- * The side panel of jContent for a result: preview, details, history and usages of the item. jContent keeps
- * the open panel in its store as a path, `state.jcontent.sidePanelSelection`, and its close button
- * clears that path; the panel takes the node itself, which this hook reads by uuid.
- */
 export const useResultSidePanel = () => {
     const client = useApolloClient();
     // The store of jContent runs thunks, which the type of dispatch does not know
@@ -44,10 +39,9 @@ export const useResultSidePanel = () => {
         previewIsFullScreen: Boolean(state.jcontent?.previewIsFullScreen)
     }), shallowEqual);
     const [node, setNode] = useState<ContentSidePanelNode | null>(null);
-    // Two quick clicks: only the last item opens
+    const [failedUuid, setFailedUuid] = useState<string | null>(null);
     const requested = useRef<string | null>(null);
 
-    // Closed by its own button, or by anything else that writes the store
     useEffect(() => {
         if (!sidePanelSelection) {
             setNode(null);
@@ -56,6 +50,7 @@ export const useResultSidePanel = () => {
 
     // The store outlives this screen: close the panel when the screen goes, so no other screen opens on it
     useEffect(() => () => {
+        requested.current = null;
         if (HAS_SIDE_PANEL && cmSetSidePanelSelection) {
             dispatch(cmSetSidePanelSelection(null));
         }
@@ -67,35 +62,43 @@ export const useResultSidePanel = () => {
         }
 
         requested.current = uuid;
+        setFailedUuid(null);
         client.query<SidePanelNodeData>({query: SIDE_PANEL_NODE_QUERY, variables: {uuid}, fetchPolicy: 'network-only'})
             .then(({data}) => {
+                if (requested.current !== uuid || !cmSetSidePanelSelection) {
+                    return;
+                }
+
                 const found = data?.jcr?.nodeById;
-                if (found && requested.current === uuid && cmSetSidePanelSelection) {
+                if (found) {
                     setNode(found);
                     dispatch(cmSetSidePanelSelection(found.path));
+                } else {
+                    console.error(`Search and Replace: cannot open the side panel, no item has the uuid ${uuid}`);
+                    setFailedUuid(uuid);
                 }
             })
-            .catch(error => console.error('Search and Replace: cannot open the side panel', error));
+            .catch(error => {
+                console.error('Search and Replace: cannot open the side panel', error);
+                if (requested.current === uuid) {
+                    setFailedUuid(uuid);
+                }
+            });
     }, [client, dispatch]);
 
     const isOpen = HAS_SIDE_PANEL && Boolean(node) && sidePanelSelection === node?.path;
 
     return {
         node,
-        /** Undefined when jContent does not export its side panel */
         openSidePanel: HAS_SIDE_PANEL ? openSidePanel : undefined,
-        /** The uuid of the item the panel shows */
         previewedUuid: isOpen ? node?.uuid : undefined,
-        /** The panel takes the whole screen: the results hide, as jContent's list does */
+        failedUuid,
         isFullScreen: isOpen && previewIsFullScreen
     };
 };
-
-export type ResultSidePanelState = ReturnType<typeof useResultSidePanel>;
 
 interface ResultSidePanelProps {
     readonly node: ContentSidePanelNode | null;
 }
 
-/** The panel of jContent itself; it shows only while the store holds a path, and sets its own width */
 export const ResultSidePanel = ({node}: ResultSidePanelProps) => (HAS_SIDE_PANEL && ContentSidePanel ? <ContentSidePanel node={node}/> : null);

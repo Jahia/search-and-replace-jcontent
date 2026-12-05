@@ -6,6 +6,7 @@ import {Button, CheckboxGroup, CheckboxItem, DateTimeInput, FolderOpen, Input, S
 import {CollectionBar} from '../../vendor/moonstone/CollectionBar/index.ts';
 import type {CollectionBarFilter} from '../../vendor/moonstone/CollectionBar/index.ts';
 import type {SearchFiltersValue} from '../SearchAndReplace.types.ts';
+import {sameFilters} from '../utils/filters.utils.ts';
 import styles from './FilterBar.module.scss';
 
 export interface NodeTypeOption {
@@ -16,7 +17,6 @@ export interface NodeTypeOption {
 type FilterKey = 'contentType' | 'created' | 'modified' | 'path';
 type FilterField = keyof SearchFiltersValue;
 
-// The fields of the search filters that each filter of the bar edits
 const FIELDS: Record<FilterKey, FilterField[]> = {
     contentType: ['nodeTypes'],
     created: ['createdAfter', 'createdBefore'],
@@ -24,10 +24,8 @@ const FIELDS: Record<FilterKey, FilterField[]> = {
     path: ['path']
 };
 
-// The filters always in the bar, as empty chips until the editor picks a value; Add filter adds the others
 const DISPLAYED_BY_DEFAULT: ReadonlyArray<FilterKey> = ['contentType', 'path'];
 
-// From this many content types on, the selector has a search field above the list
 const SEARCH_FROM = 12;
 
 // The overlay that an open selector lays over the page, a class of the CollectionBar
@@ -40,11 +38,6 @@ const isOver = (element: Element, event: MouseEvent) => {
     return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
 };
 
-/**
- * An open selector lays an overlay over the page, so a click outside it only closes it. A press and a release
- * on the overlay, both over `control`, also click the control: an editor who picks a value and goes straight
- * to Search runs the search in one click. A disabled control takes no click.
- */
 export const useClickThroughSelectorOverlay = (control: RefObject<HTMLElement>) => {
     useEffect(() => {
         const isOverControl = (event: MouseEvent) => {
@@ -103,12 +96,12 @@ const dateRangeLabel = (t: TFunction, from: string | undefined, to: string | und
 
 interface ContentTypeSelectorProps {
     readonly options: ReadonlyArray<NodeTypeOption>;
+    readonly hasLoadError: boolean;
     readonly values: ReadonlyArray<string>;
     readonly onChange: (values: string[]) => void;
 }
 
-/** The content types as checkboxes, with a search above a long list, as the choice filters of browse-content-types. */
-const ContentTypeSelector = ({options, values, onChange}: ContentTypeSelectorProps) => {
+const ContentTypeSelector = ({options, hasLoadError, values, onChange}: ContentTypeSelectorProps) => {
     const {t} = useTranslation('search-and-replace');
     const [term, setTerm] = useState('');
     const needle = term.trim().toLowerCase();
@@ -128,9 +121,13 @@ const ContentTypeSelector = ({options, values, onChange}: ContentTypeSelectorPro
                     onClear={() => setTerm('')}
                 />
             )}
-            {shown.length === 0 ? (
+            {hasLoadError && (
+                <Typography variant="caption" color="danger" data-snr-role="content-types-error">{t('label.filterBar.contentTypesError')}</Typography>
+            )}
+            {shown.length === 0 && !hasLoadError && (
                 <Typography variant="caption">{t('label.filterBar.noContentType')}</Typography>
-            ) : (
+            )}
+            {shown.length > 0 && (
                 <div className={styles.choiceOptions} role="group" aria-label={t('label.filterBar.contentType')}>
                     <CheckboxGroup
                         name="snr-filter-content-type"
@@ -159,7 +156,6 @@ interface DateRangeSelectorProps {
     readonly onChange: (from: string | undefined, to: string | undefined) => void;
 }
 
-/** Two days, the first and the last of the range; either one may stay empty. */
 const DateRangeSelector = ({from, to, locale, onChange}: DateRangeSelectorProps) => {
     const {t} = useTranslation('search-and-replace');
     const calendarLabels = {
@@ -204,10 +200,8 @@ interface PathSelectorProps {
     readonly onPick?: () => void;
 }
 
-/** A typed path, which Enter closes, or a page or content item from the jContent picker. */
 const PathSelector = ({value, siteKey, onChange, onEnter, onPick}: PathSelectorProps) => {
     const {t} = useTranslation('search-and-replace');
-    // The field keeps the text as typed, spaces included; the bar gets it trimmed
     const [text, setText] = useState(value || '');
 
     return (
@@ -239,6 +233,7 @@ const PathSelector = ({value, siteKey, onChange, onEnter, onPick}: PathSelectorP
 interface FilterBarProps {
     readonly filters: SearchFiltersValue;
     readonly nodeTypes: ReadonlyArray<NodeTypeOption>;
+    readonly hasNodeTypesError: boolean;
     readonly siteKey: string;
     /** The content language, for the picker */
     readonly language: string;
@@ -247,12 +242,7 @@ interface FilterBarProps {
     readonly onChange: (filters: SearchFiltersValue) => void;
 }
 
-/**
- * The filters of the next search, on the CollectionBar copied from Moonstone: content type and path always
- * in the bar, created date and modified date in Add filter. A value picked in a selector goes to the bar
- * at once, so the selectors have no Apply button; the search applies the bar when the editor runs it.
- */
-export const FilterBar = ({filters, nodeTypes, siteKey, language, locale, onChange}: FilterBarProps) => {
+export const FilterBar = ({filters, nodeTypes, hasNodeTypesError, siteKey, language, locale, onChange}: FilterBarProps) => {
     const {t} = useTranslation('search-and-replace');
     // The picker sets its path after the bar has rendered again: it reads the filters from here
     const filtersRef = useRef(filters);
@@ -272,7 +262,7 @@ export const FilterBar = ({filters, nodeTypes, siteKey, language, locale, onChan
     };
 
     const commit = (next: SearchFiltersValue) => {
-        if (JSON.stringify(next) !== JSON.stringify(filtersRef.current)) {
+        if (!sameFilters(next, filtersRef.current)) {
             onChange(next);
         }
     };
@@ -309,7 +299,12 @@ export const FilterBar = ({filters, nodeTypes, siteKey, language, locale, onChan
     });
 
     const contentTypeSelector = (
-        <ContentTypeSelector options={nodeTypes} values={filters.nodeTypes || []} onChange={values => edit('contentType', {nodeTypes: values})}/>
+        <ContentTypeSelector
+            options={nodeTypes}
+            hasLoadError={hasNodeTypesError}
+            values={filters.nodeTypes || []}
+            onChange={values => edit('contentType', {nodeTypes: values})}
+        />
     );
     const createdSelector = (
         <DateRangeSelector
@@ -361,5 +356,3 @@ export const FilterBar = ({filters, nodeTypes, siteKey, language, locale, onChan
         />
     );
 };
-
-export default FilterBar;

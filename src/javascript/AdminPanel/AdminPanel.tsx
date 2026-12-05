@@ -11,11 +11,6 @@ interface AdminPanelProps {
     readonly match?: {params?: {siteKey?: string}};
 }
 
-/**
- * Renders the tool only for a user holding the searchAndReplace permission on a site where the
- * module is enabled. The server checks the same permission on every field; this gate only spares
- * the user a screen whose calls would be refused.
- */
 export const AdminPanel = ({match}: AdminPanelProps) => {
     const {t} = useTranslation('search-and-replace');
     const currentSite = useSelector((state: {site?: string}) => state.site);
@@ -43,5 +38,3 @@ export const AdminPanel = ({match}: AdminPanelProps) => {
 
     return <SearchAndReplace key={siteKey} siteKey={siteKey} editedLanguage={editedLanguage}/>;
 };
-
-export default AdminPanel;

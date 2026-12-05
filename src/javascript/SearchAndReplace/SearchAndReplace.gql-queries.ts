@@ -1,13 +1,9 @@
 import gql from 'graphql-tag';
 
-/**
- * Query to search for nodes containing a specific term
- */
 export const SEARCH_NODES_QUERY = gql`
     query SearchNodesQuery($termToSearch: String!, $siteKey: String!, $language: String!, $filters: InputSearchAndReplaceSearchFiltersInput, $limit: Int, $deepSearch: Boolean, $matchCase: Boolean) {
         searchAndReplace {
             searchNodes(termToSearch: $termToSearch, siteKey: $siteKey, language: $language, filters: $filters, limit: $limit, deepSearch: $deepSearch, matchCase: $matchCase) {
-                totalCount
                 truncated
                 nodes {
                     uuid
@@ -16,9 +12,7 @@ export const SEARCH_NODES_QUERY = gql`
                     displayName
                     nodeType
                     nodeTypeLabel
-                    created
                     lastModified
-                    parentPath
                     parentContainerPath
                     matchingProperties {
                         name
@@ -100,9 +94,6 @@ export const GET_SITE_LANGUAGES_QUERY = gql`
     }
 `;
 
-/**
- * Mutation to replace text in the selected properties, each named with its item
- */
 export const REPLACE_IN_NODES_MUTATION = gql`
     mutation ReplaceInNodesMutation(
         $siteKey: String!
@@ -135,9 +126,6 @@ export const REPLACE_IN_NODES_MUTATION = gql`
     }
 `;
 
-/**
- * Query to preview, without writing, what replaceInNodes would change in the selected properties
- */
 export const PREVIEW_REPLACE_QUERY = gql`
     query PreviewReplaceQuery(
         $siteKey: String!
@@ -171,9 +159,6 @@ export const PREVIEW_REPLACE_QUERY = gql`
     }
 `;
 
-/**
- * Query to sum up what replaceInNodes would change in all the selected properties, on every page of the preview
- */
 export const PREVIEW_REPLACE_SUMMARY_QUERY = gql`
     query PreviewReplaceSummaryQuery(
         $siteKey: String!
@@ -195,6 +180,7 @@ export const PREVIEW_REPLACE_SUMMARY_QUERY = gql`
                 occurrences
                 properties
                 items
+                failedItems
             }
         }
     }

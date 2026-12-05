@@ -1,7 +1,3 @@
-/**
- * Builds the URL of the jContent screen that shows the parent page, content folder or media folder of a
- * result, or an empty string when a part is missing or the parent is the site.
- */
 export const buildParentLink = (parentContainerPath: string | null | undefined, siteKey: string | undefined, language: string | undefined) => {
     if (!parentContainerPath || !siteKey || !language) {
         return '';
