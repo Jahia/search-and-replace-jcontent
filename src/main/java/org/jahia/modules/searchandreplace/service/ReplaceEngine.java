@@ -22,7 +22,9 @@ import java.util.Objects;
  * rights (read, write, per-language write). Nothing is saved here; the caller saves the session.
  * <p>
  * A change never touches the links of a rich text to items and media files ({@link RichTextLinks}): a value whose
- * link reads as missing is refused, and a write that would change the target of a link fails.
+ * link reads as missing is refused, and a write that would change the target of a link fails. An item locked against
+ * the user ({@link ItemLocks}) is refused before any value is read. Each refusal names its property
+ * ({@link PropertyRefusedException}) or its lock ({@link ItemLocks.ItemLockedException}).
  * Stateless; a call must stay on the thread that owns the session. The {@link Request} of a call carries the
  * time its regular expression may still run, so a call builds one request for all its items.
  */
@@ -110,6 +112,47 @@ public final class ReplaceEngine {
         }
     }
 
+    /** Thrown when one property keeps the replacement from changing the item; nothing of the item changes. */
+    public static final class PropertyRefusedException extends ConstraintViolationException {
+        private static final long serialVersionUID = 1L;
+
+        /** Why the property is refused. */
+        public enum Reason {
+            /** The new value would pass the most characters that {@link TextReplacer} allows. */
+            VALUE_TOO_LONG,
+            /** A link or an image of the rich text points to an item that no longer exists: a write would remove it. */
+            MISSING_LINK_TARGET,
+            /** The new value would change a link or an image of the rich text. */
+            LINK_CHANGED
+        }
+
+        private final transient Reason reason;
+        private final String propertyName;
+        private final long maxLength;
+
+        private PropertyRefusedException(Reason reason, String propertyName, long maxLength, String message) {
+            super(message);
+            this.reason = reason;
+            this.propertyName = propertyName;
+            this.maxLength = maxLength;
+        }
+
+        /** @return why the property is refused */
+        public Reason getReason() {
+            return reason;
+        }
+
+        /** @return the name of the property */
+        public String getPropertyName() {
+            return propertyName;
+        }
+
+        /** @return the most characters the value may hold, for {@link Reason#VALUE_TOO_LONG}; 0 otherwise */
+        public long getMaxLength() {
+            return maxLength;
+        }
+    }
+
     private ReplaceEngine() {
     }
 
@@ -122,12 +165,13 @@ public final class ReplaceEngine {
      * @param request       what to replace
      * @param write         {@code true} to set the new values on the session, {@code false} for a preview
      * @return the changes, in the order of the names; empty when nothing matches
-     * @throws RepositoryException when a value cannot be read or written (missing right, lock), or when the change
-     *                             would remove or change a link of a rich text; nothing is saved, and the caller
-     *                             discards the changes of the session
+     * @throws RepositoryException when the item is locked against the user, when a value cannot be read or written
+     *                             (missing right), would grow too long, or would remove or change a link of a rich
+     *                             text; nothing is saved, and the caller discards the changes of the session
      */
     public static List<Change> apply(JCRNodeWrapper node, Collection<String> propertyNames, Request request, boolean write)
             throws RepositoryException {
+        ItemLocks.requireUnlocked(node);
         List<Change> changes = new ArrayList<>();
         for (String name : propertyNames) {
             TextFields.Kind kind = TextFields.kindOf(node, name);
@@ -140,16 +184,18 @@ public final class ReplaceEngine {
 
     /**
      * Counts what {@link #apply} changes in the named properties of the node, without building the new values: a
-     * property counts when the replacement changes an occurrence in it. It fails where a preview fails: on a value it
-     * cannot read, a value that would grow too long, or a rich text whose link reads as missing.
+     * property counts when the replacement changes an occurrence in it. It fails where a preview fails: on a locked item,
+     * a value it cannot read, a value that would grow too long, or a rich text whose link reads as missing.
      *
      * @param node          the content item, read with the calling user's session in the target language
      * @param propertyNames the properties to count
      * @param request       what to replace
      * @return the properties and the occurrences the replacement changes
-     * @throws RepositoryException when a value cannot be read, or when a rich text that changes has a missing link
+     * @throws RepositoryException when the item is locked against the user, when a value cannot be read or would grow
+     *                             too long, or when a rich text that changes has a missing link
      */
     public static Count count(JCRNodeWrapper node, Collection<String> propertyNames, Request request) throws RepositoryException {
+        ItemLocks.requireUnlocked(node);
         int properties = 0;
         int occurrences = 0;
         for (String name : propertyNames) {
@@ -169,15 +215,34 @@ public final class ReplaceEngine {
     private static int countProperty(JCRPropertyWrapper property, TextFields.Kind kind, Request request) throws RepositoryException {
         Value[] values = property.isMultiple() ? property.getValues() : new Value[]{property.getValue()};
         int occurrences = 0;
-        for (Value value : values) {
-            occurrences += TextReplacer.count(value == null ? null : value.getString(), request.term, request.replacement, request.mode,
-                    kind, request.regexBudget);
+        try {
+            for (Value value : values) {
+                occurrences += TextReplacer.count(value == null ? null : value.getString(), request.term, request.replacement, request.mode,
+                        kind, request.regexBudget);
+            }
+        } catch (TextReplacer.ValueTooLongException e) {
+            throw tooLong(property.getName(), e);
         }
         return occurrences;
     }
 
+    private static PropertyRefusedException tooLong(String name, TextReplacer.ValueTooLongException e) {
+        return new PropertyRefusedException(PropertyRefusedException.Reason.VALUE_TOO_LONG, name, e.getMaxLength(),
+                "The replacement would make the property " + name + " longer than " + e.getMaxLength()
+                        + " characters: use a shorter replacement term");
+    }
+
     private static void replaceProperty(JCRNodeWrapper node, JCRPropertyWrapper property, TextFields.Kind kind,
                                         Request request, boolean write, List<Change> changes) throws RepositoryException {
+        try {
+            replaceValues(node, property, kind, request, write, changes);
+        } catch (TextReplacer.ValueTooLongException e) {
+            throw tooLong(property.getName(), e);
+        }
+    }
+
+    private static void replaceValues(JCRNodeWrapper node, JCRPropertyWrapper property, TextFields.Kind kind,
+                                      Request request, boolean write, List<Change> changes) throws RepositoryException {
         String name = property.getName();
         if (property.isMultiple()) {
             Value[] values = property.getValues();
@@ -227,16 +292,17 @@ public final class ReplaceEngine {
     /** Fails when a link of the property reads as missing: a write of the value read would remove it. */
     private static void requireNoMissingTarget(JCRNodeWrapper node, String name) throws RepositoryException {
         if (RichTextLinks.hasMissingTarget(node, name)) {
-            throw new ConstraintViolationException("The property " + name + " links to an item or an image that no longer exists,"
-                    + " and a replacement would remove the link: fix the link in the editor first");
+            throw new PropertyRefusedException(PropertyRefusedException.Reason.MISSING_LINK_TARGET, name, 0, "The property " + name
+                    + " links to an item or an image that no longer exists, and a replacement would remove the link: fix the link in"
+                    + " the editor first");
         }
     }
 
     /** Fails when the value set changed the links: Jahia stores them as the value is set, before the save. */
     private static void requireLinksKept(JCRNodeWrapper node, String name, List<String> links) throws RepositoryException {
         if (!links.equals(RichTextLinks.links(node, name))) {
-            throw new ConstraintViolationException("The replacement would change a link or an image of the property " + name
-                    + ": nothing is saved for this item");
+            throw new PropertyRefusedException(PropertyRefusedException.Reason.LINK_CHANGED, name, 0,
+                    "The replacement would change a link or an image of the property " + name + ": nothing is saved for this item");
         }
     }
 }

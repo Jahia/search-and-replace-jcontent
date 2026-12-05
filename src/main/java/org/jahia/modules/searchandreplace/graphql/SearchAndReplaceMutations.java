@@ -6,7 +6,6 @@ import graphql.annotations.annotationTypes.GraphQLName;
 import graphql.annotations.annotationTypes.GraphQLNonNull;
 import org.jahia.api.Constants;
 import org.jahia.modules.searchandreplace.graphql.model.GqlPropertyRefInput;
-import org.jahia.modules.searchandreplace.graphql.model.GqlReplaceError;
 import org.jahia.modules.searchandreplace.graphql.model.GqlReplaceResult;
 import org.jahia.modules.searchandreplace.graphql.model.GqlSearchMode;
 import org.jahia.modules.searchandreplace.service.ReplaceEngine;
@@ -27,7 +26,8 @@ import java.util.Set;
  * <p>
  * Runs with the calling user's session in the {@code default} workspace and the target language
  * ({@link SiteAccess}): the caller needs the {@code searchAndReplace} permission on the site, and the
- * repository refuses any node the user may not change. The caller names each property to change with
+ * repository refuses any node the user may not change. An item locked against the user is refused, as jContent shows it
+ * locked, even where Jahia would let a translated text through. The caller names each property to change with
  * its content item, as the search lists them; only those that are text fields change
  * ({@link ReplaceEngine}). Each item is saved on its own: an item that fails (missing right, lock,
  * regular expression timeout, value made too long) is reported and its partial changes discarded, and the
@@ -76,10 +76,9 @@ public class SearchAndReplaceMutations {
 
         for (Map.Entry<String, Set<String>> entry : propertiesByNode.entrySet()) {
             String uuid = entry.getKey();
-            String path = null;
+            JCRNodeWrapper node = null;
             try {
-                JCRNodeWrapper node = getNodeInSite(session, uuid, validatedSiteKey);
-                path = node.getPath();
+                node = getNodeInSite(session, uuid, validatedSiteKey);
                 int propsUpdated = ReplaceEngine.apply(node, entry.getValue(), request, true).size();
                 if (propsUpdated > 0) {
                     session.save();
@@ -91,7 +90,7 @@ public class SearchAndReplaceMutations {
             } catch (RepositoryException | RuntimeException e) {
                 discardChanges(session);
                 result.getFailedNodes().add(uuid);
-                result.getErrors().add(new GqlReplaceError(uuid, e.getMessage(), path));
+                result.getErrors().add(ReplaceFailures.of(uuid, node, e));
                 logger.warn("Search and replace refused or failed on node {}: {}", uuid, e.getMessage());
                 logger.debug("Search and replace failure on node {}", uuid, e);
             }
