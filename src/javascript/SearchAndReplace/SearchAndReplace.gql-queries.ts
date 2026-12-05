@@ -21,6 +21,7 @@ export const SEARCH_NODES_QUERY = gql`
                         replaceable
                         notReplaceableReason
                         insideWord
+                        sharedByAllLanguages
                     }
                 }
             }

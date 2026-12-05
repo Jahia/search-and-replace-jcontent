@@ -154,7 +154,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'displayName',
             label: t('label.name'),
-            width: width(0.18),
+            width: width(0.16),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="body" weight="bold" title={data.displayName || data.name}>
@@ -165,7 +165,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'property',
             label: t('label.property'),
-            width: width(0.12),
+            width: width(0.11),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="caption" weight="bold" title={data.property}>
@@ -174,9 +174,25 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
             )
         },
         {
+            key: 'internationalized',
+            label: t('label.internationalized'),
+            width: width(0.1),
+            isSortable: true,
+            render: ({data}) => (
+                <Typography
+                    isNowrap
+                    variant="caption"
+                    title={data.internationalized === 'shared' ? t('label.sharedFieldHint') : undefined}
+                    data-snr-role="internationalized"
+                >
+                    {t(data.internationalized === 'shared' ? 'label.shared' : 'label.i18n')}
+                </Typography>
+            )
+        },
+        {
             key: 'nodeTypeLabel',
             label: t('label.contentType'),
-            width: width(0.12),
+            width: width(0.11),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="caption" title={data.nodeType}>
@@ -187,7 +203,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'path',
             label: t('label.path'),
-            width: width(0.2),
+            width: width(0.17),
             isSortable: true,
             render: ({data}) => <Typography isNowrap variant="caption" title={data.path}>{data.path}</Typography>
         },
@@ -201,7 +217,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'value',
             label: t('label.match'),
-            width: width(0.28),
+            width: width(0.25),
             isScrollable: true,
             render: ({data}) => <MatchCell row={data} searchTerm={searchTerm} options={options}/>
         },

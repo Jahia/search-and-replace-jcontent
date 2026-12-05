@@ -3,7 +3,7 @@ import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, r
 import {ALL_KINDS_TYPE, installTestDefinitions, uninstallTestDefinitions} from '../support/testDefinitions';
 import {search} from '../support/ui';
 
-describe('Search and replace - the preview marks the fields that every language shares', () => {
+describe('Search and replace - the results and the preview say which fields every language shares', () => {
     const siteKey = 'snr-ui-shared';
     const oneLanguageSiteKey = 'snr-ui-shared-en';
     const kindsPath = (key: string) => `/sites/${key}/contents/wombat-kinds`;
@@ -55,6 +55,34 @@ describe('Search and replace - the preview marks the fields that every language 
     };
 
     const previewItem = (path: string) => cy.contains('[role=dialog] [data-snr-role="preview-item"]', path);
+
+    it('says in the Internationalized column of each result whether its property is translated or shared, and sorts by it', () => {
+        search(admin, siteKey, 'wombat');
+        cy.get('table tbody tr').should('have.length', 5);
+        cy.contains('table thead th', 'Internationalized').should('be.visible').click();
+        cy.contains('table thead th', 'Internationalized').should('have.attr', 'aria-sort', 'ascending');
+        // A translated property first, then the shared ones; within each, by path, then by property
+        cy.get('table tbody tr').should($rows => {
+            const rows = [...$rows].map(row => [
+                row.querySelector('[data-snr-role="internationalized"]')?.textContent,
+                row.querySelector('[title="smallText"], [title="areaText"], [title="text"], [title="j:nodename"]')?.getAttribute('title'),
+                row.textContent?.includes('wombat-text') ? 'wombat-text' : 'wombat-kinds'
+            ].join(' '));
+            expect(rows).to.deep.eq([
+                'i18n smallText wombat-kinds',
+                'i18n text wombat-text',
+                'shared areaText wombat-kinds',
+                'shared j:nodename wombat-kinds',
+                'shared j:nodename wombat-text'
+            ]);
+        });
+        cy.contains('table tbody tr', 'areaText').find('[data-snr-role="internationalized"]')
+            .should('have.attr', 'title', 'This field is not translated: the change shows in every language of the site.');
+        cy.contains('table tbody tr', 'smallText').find('[data-snr-role="internationalized"]').should('not.have.attr', 'title');
+        cy.contains('table thead th', 'Internationalized').click();
+        cy.contains('table thead th', 'Internationalized').should('have.attr', 'aria-sort', 'descending');
+        cy.get('table tbody tr').first().find('[data-snr-role="internationalized"]').should('have.text', 'shared');
+    });
 
     it('marks a field that every language shares on the field and on its folded item, and the replacement changes it in every language', () => {
         previewEveryRow(siteKey, 5);

@@ -1,7 +1,7 @@
 import type {SortDirection} from '@jahia/moonstone/DataTable';
 import type {ResultRow} from '../SearchAndReplace.types.ts';
 
-const RESULT_SORT_KEYS = ['displayName', 'property', 'nodeTypeLabel', 'path', 'lastModified'] as const;
+const RESULT_SORT_KEYS = ['displayName', 'property', 'internationalized', 'nodeTypeLabel', 'path', 'lastModified'] as const;
 
 export type ResultSortKey = typeof RESULT_SORT_KEYS[number];
 
@@ -15,6 +15,8 @@ const text = (row: ResultRow, sortBy: Exclude<ResultSortKey, 'lastModified'>) =>
             return row.displayName || row.name || '';
         case 'property':
             return row.property || '';
+        case 'internationalized':
+            return row.internationalized;
         case 'nodeTypeLabel':
             return row.nodeTypeLabel || row.nodeType || '';
         case 'path':

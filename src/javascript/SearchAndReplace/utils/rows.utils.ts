@@ -16,7 +16,8 @@ export const toResultRows = (nodes: SearchNode[]): ResultRow[] => nodes.flatMap(
         value: match.value,
         replaceable: match.replaceable && !match.notReplaceableReason,
         notReplaceableReason: match.notReplaceableReason,
-        insideWord: Boolean(match.insideWord)
+        insideWord: Boolean(match.insideWord),
+        internationalized: match.sharedByAllLanguages ? 'shared' : 'i18n'
     })));
 
 export const isReplaceableRow = (row: ResultRow): row is ReplaceableRow => row.replaceable;

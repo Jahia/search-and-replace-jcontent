@@ -51,7 +51,7 @@
   changes the placeholders of the stored value or their targets fails the item.
 - **Language:** i18n fields in the selected language only. A field that is not translated holds one
   value for every language, so the replacement changes it in all of them: the preview marks it "All
-  languages" (`sharedByAllLanguages`).
+  languages" (`sharedByAllLanguages`), and the Internationalized column of the results says "shared".
 - **Per item:** one save per item; a failure discards that item's changes and keeps the others.
 - **Regular expressions:** at most 2 s per value and 10 s per call: the `ReplaceEngine.Request` of a call
   carries one `TextReplacer.RegexBudget` for all its values.
@@ -177,7 +177,10 @@
   would start inside it is not looked for: no realistic term overlaps a reference that way.
 - 2026-12-05: the preview marks a field that is not translated, on the field and in the header of its
   item, so a folded item shows it (Jahia/search-and-replace-jcontent#81). The UI hides the mark on a site
-  with one language, where every field shows in that language only.
+  with one language, where every field shows in that language only. The results table says it for each
+  row in its Internationalized column, "i18n" or "shared", on every site: a column does not hide, and
+  the system name counts as shared. A property with no definition counts as shared when it is stored on
+  the item itself, and as translated when it is stored on a translation node.
 - 2026-12-05: the publication status filter (Jahia/search-and-replace-jcontent#93) reads the status jContent
   shows on a row of its lists: `jmix:markedForDeletion` first, since a never published item marked for
   deletion reads `NOT_PUBLISHED` and jContent shows it marked for deletion, then the aggregated
