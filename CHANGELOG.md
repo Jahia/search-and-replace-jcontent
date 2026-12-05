@@ -60,6 +60,11 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   shown, their highlight and the replacement keep the options of the search that found them. The line
   beside the Search button now says "Click Search to apply the changes" ("Cliquez sur Rechercher pour
   appliquer les modifications"), for the options and the filters (Jahia/search-and-replace-jcontent#75).
+- The content language applies at the next search too: a change in the language list, or in jContent's
+  language switcher, which the list follows, no longer runs the search again. The results shown, their
+  edit links and the replacement keep the language of the search that found them: with English rows
+  selected and French picked in the list, a replacement changes the English values
+  (Jahia/search-and-replace-jcontent#80).
 - The language list sits at the left of the search field; it was at its right.
 - The Search button sits at the right end of the last line of the search card, the line of the filter
   bar; it was beside the search field. Enter in the field still searches, and the button stays greyed
