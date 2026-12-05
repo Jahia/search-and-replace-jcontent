@@ -136,9 +136,9 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   its label, since the replacement changes it in every language of the site. An item that holds such a
   field shows the mark in its header too, so the mark shows while the item is folded. A site with one
   language shows no mark (Jahia/search-and-replace-jcontent#81).
-- The results table has an Internationalized column ("Internationalisé"): "i18n" for a translated
-  property, "shared" ("partagé") for a property that every language of the item shares, such as a field
-  that is not translated or the system name (Jahia/search-and-replace-jcontent#81).
+- The results table has an Internationalized column ("Internationalisé"): "yes (i18n)" ("oui (i18n)")
+  for a translated property, "no (shared)" ("non (partagé)") for a property that every language of the
+  item shares, such as a field that is not translated or the system name (Jahia/search-and-replace-jcontent#81).
 - The Modified column shows the last modification of the item, as jContent does: the later of a change of
   the item itself, such as a tag, and a change of its text in the language of the search. It showed the
   last change of the text. Its time is in the time zone of the browser; it was the time of the server

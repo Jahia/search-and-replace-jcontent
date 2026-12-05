@@ -184,10 +184,11 @@ It provides:
   - Each column but the matching text sorts from its header. The table starts sorted by name.
   - The matching text on one line, which scrolls on hover. A property the replacement never changes
     shows its reason before the text. The Property column names the system name "System name".
-  - The Internationalized column ("Internationalisé") says "i18n" for a translated property, and
-    "shared" ("partagé") for a property that every language of the item shares, such as a field that is
-    not translated or the system name. A replacement of a shared property changes it in every language;
-    the tooltip of "shared" says so. Sorted ascending, translated properties come first.
+  - The Internationalized column ("Internationalisé") says "yes (i18n)" ("oui (i18n)") for a translated
+    property, and "no (shared)" ("non (partagé)") for a property that every language of the item shares,
+    such as a field that is not translated or the system name. A replacement of a shared property changes
+    it in every language; the tooltip of "no (shared)" says so. Sorted ascending, translated properties
+    come first.
   - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
 - A Replace with… button ("Remplacer par…") above the results table, at its right edge, whenever
   results show. It is greyed out until a row is selected, and opens the replace dialog, where the editor

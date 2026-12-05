@@ -69,11 +69,11 @@ describe('Search and replace - the results and the preview say which fields ever
                 row.textContent?.includes('wombat-text') ? 'wombat-text' : 'wombat-kinds'
             ].join(' '));
             expect(rows).to.deep.eq([
-                'i18n smallText wombat-kinds',
-                'i18n text wombat-text',
-                'shared areaText wombat-kinds',
-                'shared j:nodename wombat-kinds',
-                'shared j:nodename wombat-text'
+                'yes (i18n) smallText wombat-kinds',
+                'yes (i18n) text wombat-text',
+                'no (shared) areaText wombat-kinds',
+                'no (shared) j:nodename wombat-kinds',
+                'no (shared) j:nodename wombat-text'
             ]);
         });
         cy.contains('table tbody tr', 'areaText').find('[data-snr-role="internationalized"]')
@@ -81,7 +81,7 @@ describe('Search and replace - the results and the preview say which fields ever
         cy.contains('table tbody tr', 'smallText').find('[data-snr-role="internationalized"]').should('not.have.attr', 'title');
         cy.contains('table thead th', 'Internationalized').click();
         cy.contains('table thead th', 'Internationalized').should('have.attr', 'aria-sort', 'descending');
-        cy.get('table tbody tr').first().find('[data-snr-role="internationalized"]').should('have.text', 'shared');
+        cy.get('table tbody tr').first().find('[data-snr-role="internationalized"]').should('have.text', 'no (shared)');
     });
 
     it('marks a field that every language shares on the field and on its folded item, and the replacement changes it in every language', () => {
