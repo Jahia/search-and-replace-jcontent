@@ -2,15 +2,16 @@
 # Installs on a jahia/jahia-ee:8.2.3.7 container what the Cypress suite needs, then the module jar:
 #   JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> tests/ci/provision.sh target/search-and-replace-<version>.jar
 # The image ships app-shell 3.3.0 and jContent 3.6.2; the module needs app-shell 4.0 and jContent 3.8.1.
-# The template set of the fixture sites, dx-base-demo-templates, and its dependencies come from Jahia's public repository.
+# The template set of the fixture sites, dx-base-demo-templates, and its dependencies come from Jahia's public repository;
+# bootstrap3-components provides node types it requires, outside its Jahia-Depends.
 set -euo pipefail
 
 JAHIA_URL=${JAHIA_URL:-http://localhost:8080}
 NEXUS=https://devtools.jahia.com/nexus/content/groups/public/org/jahia/modules
 MODULES=(
     app-shell/4.0.0 jcontent/3.8.2
-    grid/8.1.0 skins/8.2.0 default-skins/8.2.0 bootstrap3-core/4.3.0 news/3.4.0 bookmarks/3.1.0 topstories/3.0.0
-    calendar/3.2.0 rating/3.3.0 location/3.2.0 dx-base-demo-core/2.6.0 dx-base-demo-templates/4.0.0
+    grid/8.1.0 skins/8.2.0 default-skins/8.2.0 bootstrap3-core/4.3.0 bootstrap3-components/4.3.0 news/3.4.0 bookmarks/3.1.0
+    topstories/3.0.0 calendar/3.2.0 rating/3.3.0 location/3.2.0 dx-base-demo-core/2.6.0 dx-base-demo-templates/4.0.0
 )
 jar=${1:?usage: provision.sh <module jar>}
 work=$(mktemp -d)
