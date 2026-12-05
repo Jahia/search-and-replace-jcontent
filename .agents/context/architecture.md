@@ -45,7 +45,8 @@
 - **Rich text:** only the text between tags; the replacement is escaped as text.
 - **Language:** i18n fields in the selected language only.
 - **Per item:** one save per item; a failure discards that item's changes and keeps the others.
-- **Regular expressions:** at most 2 s per value.
+- **Regular expressions:** at most 2 s per value and 10 s per call: the `ReplaceEngine.Request` of a call
+  carries one `TextReplacer.RegexBudget` for all its values.
 - **Length:** a replacement may at most double a value, or add 10,000 characters to a shorter one;
   past that the item fails and keeps its text (`TextReplacer.MAX_ADDED_CHARACTERS`).
 - Nothing is published: the editor publishes as usual.

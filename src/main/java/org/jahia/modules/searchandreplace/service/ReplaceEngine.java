@@ -19,17 +19,20 @@ import java.util.Objects;
  * The node must come from a session opened for the calling user and the target language: i18n
  * properties are then read and written in that language, and the repository enforces the user's
  * rights (read, write, per-language write). Nothing is saved here; the caller saves the session.
- * Stateless; a call must stay on the thread that owns the session.
+ * Stateless; a call must stay on the thread that owns the session. The {@link Request} of a call carries the
+ * time its regular expression may still run, so a call builds one request for all its items.
  */
 public final class ReplaceEngine {
 
     /**
-     * What to replace.
+     * What to replace, and the time its regular expression may still run over the items of the call
+     * ({@link TextReplacer.RegexBudget}). One per call; not thread-safe.
      */
     public static final class Request {
         private final String term;
         private final String replacement;
         private final TextReplacer.Mode mode;
+        private final TextReplacer.RegexBudget regexBudget = new TextReplacer.RegexBudget();
 
         /**
          * @param term        the term to find, not empty
@@ -131,7 +134,8 @@ public final class ReplaceEngine {
             int occurrences = 0;
             for (int i = 0; i < values.length; i++) {
                 oldValues[i] = values[i] == null ? null : values[i].getString();
-                TextReplacer.Result result = TextReplacer.apply(oldValues[i], request.term, request.replacement, request.mode, kind);
+                TextReplacer.Result result = TextReplacer.apply(oldValues[i], request.term, request.replacement, request.mode, kind,
+                        request.regexBudget);
                 newValues[i] = result.getValue();
                 occurrences += result.getOccurrences();
             }
@@ -146,7 +150,8 @@ public final class ReplaceEngine {
         }
 
         String oldValue = property.getString();
-        TextReplacer.Result result = TextReplacer.apply(oldValue, request.term, request.replacement, request.mode, kind);
+        TextReplacer.Result result = TextReplacer.apply(oldValue, request.term, request.replacement, request.mode, kind,
+                request.regexBudget);
         String newValue = result.getValue();
         if (!Objects.equals(oldValue, newValue)) {
             if (write) {

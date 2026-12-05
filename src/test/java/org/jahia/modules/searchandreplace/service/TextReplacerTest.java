@@ -48,16 +48,47 @@ public class TextReplacerTest {
         assertEquals("cost $5", plain("cost X", "x", "$5", TextReplacer.Mode.CASE_INSENSITIVE));
     }
 
+    // A backreference disables the JDK's loop memoization: about 30 s on JDK 11 without the deadline
+    private static final String SLOW_TEXT = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!";
+    private static final String SLOW_REGEX = "(a+)+\\1b";
+
+    private static String regex(String value, String term, TextReplacer.RegexBudget budget) {
+        return TextReplacer.apply(value, term, "x", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN, budget).getValue();
+    }
+
     @Test(expected = TextReplacer.RegexTimeoutException.class, timeout = 5000)
     public void catastrophicRegexStopsAtTheDeadline() {
-        // A backreference disables the JDK's loop memoization: about 30 s on JDK 11 without the deadline
-        String value = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!";
-        TextReplacer.replace(value, "(a+)+\\1b", "x", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN, 100);
+        regex(SLOW_TEXT, SLOW_REGEX, new TextReplacer.RegexBudget(100, 1000));
     }
 
     @Test
     public void regexWithinTheDeadlineReplaces() {
-        assertEquals("x-x", TextReplacer.replace("a1-a2", "a\\d", "x", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN, 100));
+        assertEquals("x-x", regex("a1-a2", "a\\d", new TextReplacer.RegexBudget(100, 100)));
+    }
+
+    private static String timeoutMessage(String value, String term, TextReplacer.RegexBudget budget) {
+        try {
+            regex(value, term, budget);
+            return null;
+        } catch (TextReplacer.RegexTimeoutException e) {
+            return e.getMessage();
+        }
+    }
+
+    @Test(timeout = 5000)
+    public void theValuesOfACallShareTheirTime() {
+        TextReplacer.RegexBudget budget = new TextReplacer.RegexBudget(100, 250);
+        String perValue = "The regular expression took longer than 100 ms on one value";
+        String perCall = "The regular expression took longer than 250 ms on the values of this call";
+        assertEquals(perValue, timeoutMessage(SLOW_TEXT, SLOW_REGEX, budget));
+        // Each value spends at least 100 ms, so the third one at the latest stops at the end of the call's time
+        String second = timeoutMessage(SLOW_TEXT, SLOW_REGEX, budget);
+        if (perValue.equals(second)) {
+            assertEquals(perCall, timeoutMessage(SLOW_TEXT, SLOW_REGEX, budget));
+        } else {
+            assertEquals(perCall, second);
+        }
+        assertEquals("the call has no time left", perCall, timeoutMessage("a1-a2", "a\\d", budget));
     }
 
     @Test
