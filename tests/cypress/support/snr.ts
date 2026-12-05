@@ -120,7 +120,7 @@ export const REPLACE = `mutation Replace($siteKey: String!, $properties: [InputS
     searchAndReplace {
         replaceInNodes(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
                 language: $language, searchMode: $mode) {
-            successfulNodes unchangedNodes failedNodes totalPropertiesUpdated errors { nodeUuid nodePath message }
+            successfulNodes unchangedNodes failedNodes totalPropertiesUpdated errors { nodeUuid nodePath message reason property propertyLabel maxLength }
         }
     }
 }`;
@@ -130,7 +130,8 @@ export const PREVIEW = `query Preview($siteKey: String!, $properties: [InputSear
     searchAndReplace {
         previewReplace(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
                 language: $language, searchMode: $mode) {
-            nodeUuid nodePath error propertyPreviews { name label currentValue newValue }
+            nodeUuid nodePath error failure { message reason property propertyLabel maxLength }
+            propertyPreviews { name label currentValue newValue }
         }
     }
 }`;
@@ -194,9 +195,10 @@ export function deleteTestSite(siteKey: string): void {
 
 /**
  * Creates a user granted `roles` on `sitePath`, after deleting a leftover with the same name.
+ * `properties` sets properties of the user, such as `preferredLanguage` for the language of the UI.
  */
-export function createTestUser(user: TestUser, sitePath: string, roles: string[]): void {
+export function createTestUser(user: TestUser, sitePath: string, roles: string[], properties: Array<{name: string; value: string}> = []): void {
     deleteUser(user.username);
-    createUser(user.username, user.password);
+    createUser(user.username, user.password, properties);
     grantRoles(sitePath, roles, user.username, 'USER');
 }

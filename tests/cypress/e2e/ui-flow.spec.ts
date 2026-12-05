@@ -598,7 +598,7 @@ describe('Search and replace - jContent app', () => {
                 expect(labels).to.include('1 Successful');
                 expect(labels).to.include('1 Failed');
             });
-            cy.get('[role=dialog]').contains(`${uuid}: Node not found in site: ${uuid}`).should('be.visible');
+            cy.get('[role=dialog]').contains(`${uuid}: This item no longer exists, or you may no longer read it: search again.`).should('be.visible');
         });
         readProperty(lizardPath('1'), 'text', 'en').its('value').should('eq', 'Skink one');
         cy.get('[role=dialog]').contains('button', 'Close').click();

@@ -124,6 +124,10 @@ export const REPLACE_IN_NODES_MUTATION = gql`
                     nodeUuid
                     message
                     nodePath
+                    reason
+                    property
+                    propertyLabel
+                    maxLength
                 }
             }
         }
@@ -153,6 +157,13 @@ export const PREVIEW_REPLACE_QUERY = gql`
                 nodeUuid
                 nodePath
                 error
+                failure {
+                    message
+                    reason
+                    property
+                    propertyLabel
+                    maxLength
+                }
                 propertyPreviews {
                     name
                     currentValue

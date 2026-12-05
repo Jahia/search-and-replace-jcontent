@@ -144,6 +144,14 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   last change of the text. Its time is in the time zone of the browser; it was the time of the server
   (Jahia/search-and-replace-jcontent#85).
 
+- A row whose item is locked cannot be selected, and says why: the item waits for publication approval,
+  it is marked for deletion, or another user locked it (Jahia/search-and-replace-jcontent#83). An item
+  the editor locked stays selectable. A selected item that fails shows its message in the language of the
+  UI, in the preview and after the replacement, and the message names the property at fault and what to
+  do: "Le remplacement rendrait Text (text) plus long que 10 240 caractères : utilisez un terme de
+  remplacement plus court." (Jahia/search-and-replace-jcontent#84). The preview no longer says that
+  nothing will change when a selected item failed.
+
 ### API
 
 - The `label` of a property in `previewReplace` is the label of its definition in the language of the
@@ -230,6 +238,15 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
 - `created` and `lastModified` of `searchNodes` are ISO 8601 instants in UTC, such as
   `2026-12-05T13:52:18Z`; they had no time zone. `lastModified` and the modified date filters take the
   later of the item's own date and its translation's (Jahia/search-and-replace-jcontent#85).
+
+- `searchNodes` gives a match of a locked item the reason `PUBLICATION_WORKFLOW`, `MARKED_FOR_DELETION`
+  or `LOCKED`, and `previewReplace`, `previewReplaceSummary` and `replaceInNodes` refuse that item
+  (Jahia/search-and-replace-jcontent#83). An item locked by the caller stays replaceable. Before, a
+  replacement in a translated text changed an item that another user locked or that was marked for
+  deletion, because Jahia checks only the lock of the translation for such a write.
+- The errors of `replaceInNodes` and the new `failure` of a `previewReplace` item give a `reason`, and for
+  a property at fault its `property`, its `propertyLabel` and, for `VALUE_TOO_LONG`, the `maxLength` of
+  the value (Jahia/search-and-replace-jcontent#84). The message of a value too long names the property.
 
 ### Build
 

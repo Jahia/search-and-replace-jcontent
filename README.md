@@ -82,6 +82,10 @@ It provides:
   apostrophe, "Durin’s" for `Durin's`, or split by formatting), `SYSTEM_NAME`, `REFERENCE` or `MISSING_LINK_TARGET` (a rich text with a link or an image
   whose target no longer exists, which a replacement would remove). The UI shows such a row muted, with the reason, and its
   checkbox greyed out: it cannot be selected. Filters, sorting and paging treat it as any other row.
+- A match of a **locked item** is not replaceable either: `PUBLICATION_WORKFLOW` (the item waits for
+  publication approval), `MARKED_FOR_DELETION` or `LOCKED` (another user locked it). An item is locked
+  when Jahia refuses the caller on the item or on its translation in the language of the search, as
+  jContent shows it with a lock. An item that the caller locked stays replaceable.
 - A replaceable match carries `insideWord` true when the replacement changes a hit inside a longer word,
   such as "dwarve" in "Dwarves". The UI then says "part of a longer word" in the row, which stays
   selectable. It is always false with `wholeWord`.
@@ -104,7 +108,10 @@ It provides:
   its body gives two rows; selecting the body row only leaves the title as it is.
 - **One save per item:** an item that fails (missing right, lock, regular expression timeout, text
   made too long, a link of a rich text it would remove or change) is reported in `failedNodes` with its path, its partial changes are discarded, and the other items are
-  kept. Items with nothing to replace are listed in `unchangedNodes`. At most 200 items and 2000
+  kept. Each of its `errors` gives a `reason`, such as `VALUE_TOO_LONG`, and for a property at fault its
+  `property`, its `propertyLabel` and, for `VALUE_TOO_LONG`, the `maxLength` of the value. The UI writes
+  the message from them in its own language; `message` stays in English. A locked item is refused
+  before anything is read, even where Jahia would let a translated text through. Items with nothing to replace are listed in `unchangedNodes`. At most 200 items and 2000
   properties per call.
 - **Regular expressions** run for at most 2 seconds on one value, and 10 seconds on all the values of
   one call. Past that, each item whose value it still reads gets the error too. Example: a call whose
@@ -258,8 +265,9 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
 - `nodeTypeProperties(siteKey, nodeType)`
 - `previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wholeWord)`:
   one preview per item, in the order of `properties`, with each of its properties that
-  `replaceInNodes` would change, without writing; an item that cannot be read gets an `error` instead
-  of failing the call. The `label` of a property preview is the label of its definition in
+  `replaceInNodes` would change, without writing; an item that cannot be read or would fail gets an
+  `error` instead of failing the call, and a `failure` with the same fields as the errors of
+  `replaceInNodes`. The `label` of a property preview is the label of its definition in
   `language`, such as "Title", or its name when the definition has none. The `occurrences` of a
   property preview count the occurrences of the term that the replacement changes in it, the way it
   matches: in its case with `EXACT_MATCH`, and in the text of rich text only, never in its markup. An
@@ -269,7 +277,7 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
   of the page shown only.
 - `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wholeWord)`:
   the same arguments, rules and limits as `previewReplace`, summed up: `occurrences`, `properties` and
-  `items` that the replacement changes. An item that cannot be previewed counts in `failedItems` only,
+  `items` that the replacement changes. An item that cannot be previewed, a locked item included, counts in `failedItems` only,
   and the dialog then names how many items may fail. It counts without building the new values. The
   replace dialog sends it the properties of the whole selection, once per preview.
 
@@ -361,6 +369,10 @@ mutation ReplaceInNodesMutation(
         nodeUuid
         nodePath
         message
+        reason
+        property
+        propertyLabel
+        maxLength
       }
     }
   }

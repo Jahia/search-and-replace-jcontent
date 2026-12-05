@@ -16,6 +16,7 @@ public class GqlReplacePreview {
     private String nodePath;
     private final List<GqlPropertyPreview> propertyPreviews = new ArrayList<>();
     private String error;
+    private GqlReplaceError failure;
 
     public GqlReplacePreview() {
     }
@@ -52,5 +53,18 @@ public class GqlReplacePreview {
 
     public void setError(String error) {
         this.error = error;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("Why the item cannot be previewed, and the property at fault, or null: the same failure as the error "
+            + "of replaceInNodes")
+    public GqlReplaceError getFailure() {
+        return failure;
+    }
+
+    /** Sets the failure and its message as {@link #getError()}. */
+    public void setFailure(GqlReplaceError failure) {
+        this.failure = failure;
+        this.error = failure != null ? failure.getMessage() : null;
     }
 }
