@@ -18,7 +18,9 @@ const DEFAULT_ITEMS_PER_PAGE = 100;
 const ITEMS_PER_PAGE_OPTIONS = [25, 50, 100, 200];
 const DATATABLE_SELECTION_WIDTH = '48px';
 const ACTIONS_WIDTH = '92px';
-const DATA_WIDTH = `(100% - ${DATATABLE_SELECTION_WIDTH} - ${ACTIONS_WIDTH})`;
+// The header "Internationalized", with its padding and its sort arrow
+const INTERNATIONALIZED_WIDTH = '168px';
+const DATA_WIDTH = `(100% - ${DATATABLE_SELECTION_WIDTH} - ${ACTIONS_WIDTH} - ${INTERNATIONALIZED_WIDTH})`;
 const width = (share: number) => `calc(${DATA_WIDTH} * ${share})`;
 // A click in the actions cell, or in its menu, which React bubbles through the portal, does not select the row
 const stopRowClick = (event: MouseEvent) => event.stopPropagation();
@@ -154,7 +156,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'displayName',
             label: t('label.name'),
-            width: width(0.16),
+            width: width(0.18),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="body" weight="bold" title={data.displayName || data.name}>
@@ -165,7 +167,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'property',
             label: t('label.property'),
-            width: width(0.11),
+            width: width(0.12),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="caption" weight="bold" title={data.property}>
@@ -176,7 +178,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'internationalized',
             label: t('label.internationalized'),
-            width: width(0.1),
+            width: INTERNATIONALIZED_WIDTH,
             isSortable: true,
             render: ({data}) => (
                 <Typography
@@ -192,7 +194,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'nodeTypeLabel',
             label: t('label.contentType'),
-            width: width(0.11),
+            width: width(0.12),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="caption" title={data.nodeType}>
@@ -203,21 +205,21 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'path',
             label: t('label.path'),
-            width: width(0.17),
+            width: width(0.19),
             isSortable: true,
             render: ({data}) => <Typography isNowrap variant="caption" title={data.path}>{data.path}</Typography>
         },
         {
             key: 'lastModified',
             label: t('label.modified'),
-            width: width(0.1),
+            width: width(0.11),
             isSortable: true,
             render: ({data}) => <Typography variant="caption">{formatDate(data.lastModified)}</Typography>
         },
         {
             key: 'value',
             label: t('label.match'),
-            width: width(0.25),
+            width: width(0.28),
             isScrollable: true,
             render: ({data}) => <MatchCell row={data} searchTerm={searchTerm} options={options}/>
         },
