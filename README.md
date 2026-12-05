@@ -6,20 +6,22 @@ the repository has another name because `Jahia/search-and-replace` holds the leg
 `org.jahia.modules:search-and-replace`, which has the same module id: the two cannot be installed on
 the same Jahia.
 
-Search-and-replace module for Jahia Content Editor tools.
+Search-and-replace module for Jahia: a jContent app, listed in jContent's Additional accordion, and a
+GraphQL API.
 
 It provides:
 - A Moonstone-based admin UI integrated in JContent.
 - A DX GraphQL API extension for search, preview, and replacement operations.
 - Language-aware search/replacement through `j:translation_<lang>` content.
-- Recursive matching across string and multi-string properties, including rich text content.
+- Matching on the string and reference properties of each item, never on its children, including rich
+  text content.
 
 ## 1. Module Overview
 
 ### Main use cases
 - Find a term across a site subtree.
-- Filter results by content type and date range.
-- Preview and apply replacement on selected nodes/properties.
+- Filter results by content type, creation date, modification date and path.
+- Preview and apply replacement on the selected properties: one result row per matching property.
 - Work in multilingual sites by choosing the target language.
 
 ### Current workspace behavior
@@ -29,77 +31,179 @@ It provides:
 ## 2. Functional Capabilities
 
 ### Search
-- Scope: descendants of `/sites/{siteKey}`.
+- Scope: descendants of `/sites/{siteKey}`, or the item at the path of the `path` filter and its
+  descendants.
 - Language: selected in UI, mapped to translation node `j:translation_<language>`.
 - Matching:
-  - Case-insensitive matching.
+  - Case-insensitive matching, unless `matchCase` is set (the "Match case" box under the search
+    field, off by default): then "Acme" finds "Acme Corp" but not "ACME CORP".
   - Accent/diacritics tolerant matching.
   - HTML-aware text normalization (richtext content is searchable).
 - Property types scanned:
   - `STRING`
   - Multi-valued `STRING[]`
+  - `REFERENCE` and `WEAKREFERENCE`, matched on the system name or the title of the item they point to
 - Filters:
-  - `nodeType`
+  - `nodeType`, `nodeTypes`: a result of one of these types is kept. They apply to the result, so an
+    i18n match counts for the type of its item. A type that no module registers is refused.
   - `createdAfter`, `createdBefore`
   - `modifiedAfter`, `modifiedBefore`
+  - `path`: the item at this path and the items below it. The path must be the site or below it; a
+    path outside the site, with a `.` or `..` segment, or with no item the user can read is refused.
   - `properties` (optional property-name whitelist)
-- Results: through the full-text index, at most `limit` rows (default 200, maximum 1000) after
-  `offset` rows; `truncated` tells that more exist. The UI asks for 200 and says so when truncated.
+- Results: through the full-text index, at most `limit` items (default 200, maximum 1000) after
+  `offset` items (at most 10,000); `truncated` tells that more exist. Each item lists its own matching properties, one
+  match per property; the matching values of a multiple property make one match. The UI asks for 200
+  items and shows one row per matching property, so it can show more rows than items; it says so when
+  truncated.
+- A match on an item belongs to that item: the content of a page's areas is an item of its own, and so is
+  a sub-page. A hidden property, such as `j:fullpath`, is never listed, so the name of a parent adds no
+  match to its children.
+- The search also lists the places a replacement does not change: the system name of the item (a match
+  named `j:nodename`), and a reference or weak reference to an item whose system name or title holds the
+  term (a match named after the property, such as `j:node`, whose value is that item's title and path).
+  The index holds no text of a referenced item, so the search also returns the items of the scope that
+  refer to such an item of the site, after the items the index finds. Example: searching "agence" lists
+  `agence-paris` with its system name, and a content reference to it with its `j:node`. The search reads
+  the references of at most 1,000 such items, and with a path filter at most 5,000 hits of the site to
+  find them; past either bound, `truncated` is true.
 - **Deep search** (`deepSearch`, the "Also find parts of words" box): when the index finds nothing,
-  scan every node of the site. It finds parts of words; it is slow on large sites, so it runs only on
-  request.
+  scan every node of the site, or of the path of the filter when one is set. With a content type
+  filter, it reads the items of those types only. It finds parts of words; it is slow on large sites,
+  so it runs only on request.
 - A match is **replaceable** when it is a text field and the replacement would change it. Other matches
-  carry `notReplaceableReason`: `NOT_A_TEXT_FIELD` (system property, link, list value) or
+  carry `notReplaceableReason`: `NOT_A_TEXT_FIELD` (system property, link, list value),
   `DIFFERENT_SPELLING` (only inside markup, with other accents, "cafe" for "Café", or split by
-  formatting). The UI shows them apart and muted, with the reason, below the replaceable ones; an item
-  with nothing replaceable is greyed out and cannot be selected, and the replace dialog lists these
-  matches under "Not updated", without a checkbox.
+  formatting), `SYSTEM_NAME`, `REFERENCE` or `MISSING_LINK_TARGET` (a rich text with a link or an image
+  whose target no longer exists, which a replacement would remove). The UI shows such a row muted, with the reason, and its
+  checkbox greyed out: it cannot be selected. Filters, sorting and paging treat it as any other row.
 
 ### Replace
-- Supports `EXACT_MATCH`, `CASE_INSENSITIVE`, and `REGEX`.
-- **Scope:** each selected node and its content down to the next page, main resource
-  (`jmix:mainResource`) or folder. Selecting a page changes its title and the content of its areas,
-  never its sub-pages. A folder covers only its own properties: each item in it is its own result.
-  A search result row lists exactly what this scope covers.
-- **One save per node:** a node that fails (missing right, lock, regular expression timeout) is reported
-  in `failedNodes` with its path, its partial changes are discarded, and the other nodes are kept.
-  Nodes with nothing to replace are listed in `unchangedNodes`. At most 200 nodes per call.
-- **Regular expressions** run for at most 2 seconds per value.
+- Supports `EXACT_MATCH`, `CASE_INSENSITIVE`, and `REGEX`. The UI sends `EXACT_MATCH` when Match case
+  is checked and `CASE_INSENSITIVE` otherwise, so the preview and the replacement keep the case of the
+  search.
+- **Selected properties only:** the caller names each property with its item (`properties`, pairs of
+  `nodeUuid` and `name`), as the search lists them. Nothing else of the item changes, and nothing below
+  it: not the content of a page's areas, not a sub-page. Example: a news with "Jahia" in its title and
+  its body gives two rows; selecting the body row only leaves the title as it is.
+- **One save per item:** an item that fails (missing right, lock, regular expression timeout, text
+  made too long, a link of a rich text it would remove or change) is reported in `failedNodes` with its path, its partial changes are discarded, and the other items are
+  kept. Items with nothing to replace are listed in `unchangedNodes`. At most 200 items and 2000
+  properties per call.
+- **Regular expressions** run for at most 2 seconds on one value, and 10 seconds on all the values of
+  one call. Past that, each item whose value it still reads gets the error too. Example: a call whose
+  first five values each take 2 seconds has no time left for the sixth.
+- **Length:** a replacement may at most double a value, or add 10,000 characters to a shorter one. Past
+  that the item keeps its text: `previewReplace` gives it an `error`, and `replaceInNodes` lists it in
+  `failedNodes`. Example: a 40-character title may become 10,040 characters long at most.
 - Each replacement logs one audit line (user, site, language, counts) at INFO.
 - **Text fields only:** non-protected `string` properties edited as small text, text area or rich text,
   without a choicelist, outside the system namespaces (`jcr:title` and `jcr:description` excepted).
-  URLs (`j:url`), tags, segment definitions (`wem:*`), node names and choicelist keys are never changed;
-  search shows such matches as read-only.
-- **Rich text:** only the text between tags is replaced. Attributes (`href`, `src`, `title`), comments,
-  `script` and `style` are left as they are, and the replacement is written as text (`&`, `<`, `>`
-  escaped).
+  URLs (`j:url`), tags, segment definitions (`wem:*`), node names and choicelist keys are never changed,
+  even when named; search shows such matches as read-only.
+- **Rich text:** only the text between tags is replaced. Attributes (`href`, `src`, `title`, `alt`),
+  comments, `script` and `style` are left as they are, and the replacement is written as text (`&`, `<`,
+  `>` escaped). A `>` inside a quoted attribute value belongs to its tag.
+- **Character references:** in rich text, a match never starts or ends inside a character reference, such
+  as `&#39;` or `&nbsp;`. Example: in `L&#39;agence a 39 ans`, replacing `39` with `40` gives
+  `L&#39;agence a 40 ans`. A term that holds `&`, `<` or `>` still replaces that character, written
+  `&amp;`, `&lt;` or `&gt;`.
+- **Links and images of a rich text:** Jahia stores a link to a page or an image of the media library as a
+  placeholder, such as `##ref:link1##`, and a `j:referenceInField` child of the item that names the
+  target. A replacement keeps both as they are. A rich text with a link or an image whose target no longer
+  exists is not replaced, since its save would remove the link: `previewReplace` gives the item an `error`
+  and `replaceInNodes` lists it in `failedNodes`. A replacement that would change a link, such as a
+  regular expression that adds a link to a page, fails for its item. Example: "See our offices", where
+  "our offices" links to /sites/luxe/home/offices, with `offices` replaced by `agencies`, gives "See our
+  agencies", and the link still opens /sites/luxe/home/offices.
 - **Language:** i18n fields are read and written in the selected language only.
-- `propertiesToReplace` limits the change to these property names; the UI always sends the list the
-  user ticked. `null` means every text field.
 
 ### UI
-- Language dropdown based on site active languages.
-- Content-type dropdown based on editorial types and current result set.
-- Date filters (start/end for created and modified).
-- Result table with:
-  - Full path
-  - Parent container link (page/content-folder)
-  - Match counters (`replaceable / total`)
-  - Expandable row with matching properties preview
-- Replace modal with preview and property selection.
+- Listed in jContent's Additional accordion, with the other apps.
+- The search field is a Moonstone `SearchInput`: its cross empties the term, the results and the
+  selection, and keeps the filters in the bar for the next search.
+- Language dropdown at the left of the search field, based on site active languages. It starts on the
+  language of jContent's language switcher, and follows the switcher when it changes.
+- The Search button sits at the right end of the last line of the search card, the line of the filter
+  bar. Enter in the search field also starts the search.
+- A filter bar in the search card, below the option to find parts of words, a copy of the Moonstone
+  `CollectionBar` (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). It shows
+  before the first search, so a path or a content type can be set first. Content type and path are
+  always in the bar, as empty chips until the editor picks a value. Add filter offers created date and
+  modified date. A click on a chip changes its filter, its cross clears it, and Clear all clears every
+  filter. A value picked in a filter shows on its chip at once; the selectors have a Close button and
+  no Apply button. The filters apply to the next search, when the editor clicks Search or presses Enter:
+  a change of filter leaves the results and the selection as they are. With a selector open, one click
+  on Search closes it and runs the search. While Search can run and the bar differs from the filters of
+  the results shown, a line beside the Search button says "Click Search to apply the filters". With no
+  results, Clear filters empties the bar and runs the search again.
+  - Content type: one or more of the editorial types of the site and of the types of the results, with
+    a search above a long list.
+  - Created and modified dates: a first day, a last day, or both.
+  - Path: a typed path, which Enter closes, or a page or content item from the jContent picker, as the
+    Path filter of site-history.
+- Result table, the Moonstone DataTable as in jContent's tables, one row per matching property:
+  - Name of the item, property, content type, full path, modification date, and the matching text.
+  - Three dots at the end of the row, as in browse-content-types, open a menu of three actions: Edit
+    opens the item in Content Editor, in the language of the search; Open parent in jContent opens its
+    parent page, content folder or media folder in a new tab, and is absent on the home page; Open in side
+    panel shows the item in jContent's side panel (preview, details, history, usages). The panel opens
+    below the search card, at the right of the results, and stays in view while the page scrolls the
+    results. Its full-screen button hides the cards, and its own button closes it.
+  - An eye beside the three dots opens the side panel in one click. It shows on the row under the
+    pointer, on the row a keyboard user is in, and on the row that opened the side panel, which is
+    highlighted. The other rows of that item stay as they are.
+  - Selecting a row selects that property of that item.
+  - Each column but the matching text sorts from its header. The table starts sorted by name.
+  - The matching text on one line, which scrolls on hover. A property the replacement never changes
+    shows its reason before the text. The Property column names the system name "System name".
+  - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
+- A Replace with… button ("Remplacer par…") above the results table, at its right edge, whenever
+  results show. It is greyed out until a row is selected, and opens the replace dialog, where the editor
+  types the replacement; only the dialog's Replace button changes content. The chip beside the results heading counts the selected properties, such as "3
+  selected".
+- One replace dialog, the size of the screen but for a 32 px margin. A first card holds the search
+  term (read-only), the replacement field, both 360 px wide at most, and a Preview button, the accent
+  button of the card; Enter in the field also previews. A second card below shows the preview per item
+  of the selected properties. Under its heading, a summary counts what the replacement changes in the
+  whole selection, on every page: "5 occurrences in 3 properties in 2 content items". The footer holds Cancel and
+  Replace, a big accent button that stays greyed out until the preview shown matches the replacement
+  term in the field: a changed term marks the preview out of date, and a replacement always runs the
+  term the editor checked. The progress and the result show in the same dialog.
+  Each item of the preview is folded: its header names the item, shows its content type as a badge,
+  counts the occurrences of the term that the replacement changes and the properties that hold them,
+  such as "3 occurrences in 2 properties", and gives its path at the right, cut on the left past 80
+  characters (whole on hover). A click unfolds it: each property that changes, named
+  by its label and its technical name, such as "Title (jcr:title)", with its current value on the
+  left and its new value on the right.
+  The preview shows 20 items per page, or 10 or 50, with the Moonstone pagination under the list. The
+  server builds the preview of the page shown only, and counts the summary of the whole selection
+  without building its new values; the replacement applies to every selected item, on every page.
 
 ## 3. Architecture
 
-### Frontend (React + Moonstone)
+### Frontend (React + Moonstone, TypeScript)
+- A UI extension of the app shell 4, built with Vite and `@jahia/vite-federation-plugin`
+  (`vite.config.ts`). `package.json` is the federation manifest: `peerDependencies` are the libraries
+  the app shell provides, `dependencies` are bundled and shared.
 - Registration bootstrap:
-  - `src/javascript/init.js`
-  - `src/javascript/AdminPanel.register.js`
-- Route + app registration:
-  - `src/javascript/AdminPanel/AdminPanel.routes.jsx`
+  - `src/javascript/init.ts`
+  - `src/javascript/AdminPanel.register.ts`
+- Route + app registration (an admin route on `jcontent`, the apps target of jContent's Additional
+  accordion):
+  - `src/javascript/AdminPanel/AdminPanel.routes.tsx`
 - Main feature:
-  - `src/javascript/SearchAndReplace/SearchAndReplace.jsx`
+  - `src/javascript/SearchAndReplace/SearchAndReplace.tsx`
   - `src/javascript/SearchAndReplace/components/*`
-  - `src/javascript/SearchAndReplace/utils/highlight.utils.jsx`
+  - `src/javascript/SearchAndReplace/utils/highlight.utils.tsx`
+  - `src/javascript/SearchAndReplace/utils/rows.utils.ts` (one row per matching property)
+  - `src/javascript/SearchAndReplace/rowActions/RowActions.register.tsx` (the menu of a row and its
+    actions, in the `@jahia/ui-extender` registry; the menu and Edit are jContent's)
+  - `src/javascript/SearchAndReplace/components/ResultSidePanel.tsx` (jContent's side panel, from
+    `@jahia/jcontent`)
+- Styles: one CSS module per component (`*.module.scss`), with the spacing unit, the card and the
+  highlight in `src/javascript/SearchAndReplace/_shared.scss`. CSS modules hash the class names: a test
+  selects text, roles or `data-*` attributes, never a class of the module.
 
 ### Backend (GraphQL + OSGi + JCR)
 - GraphQL extensions:
@@ -112,8 +216,8 @@ It provides:
   - `src/main/java/org/jahia/modules/searchandreplace/graphql/SearchAndReplaceMutations.java` (writes)
   - `src/main/java/org/jahia/modules/searchandreplace/graphql/SiteAccess.java` (session and permission)
 - Replacement rules (`src/main/java/org/jahia/modules/searchandreplace/service/`):
-  - `ReplaceScope` (what belongs to a node), `TextFields` (which properties are text),
-    `TextReplacer` (plain and rich text), `ReplaceEngine` (preview and write)
+  - `TextFields` (which properties are text), `TextReplacer` (plain and rich text), `ReplaceEngine`
+    (preview and write of the named properties of one item)
 - Permission: `src/main/import/permissions.xml`
 
 ## 4. GraphQL Contract
@@ -123,24 +227,42 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
 `nodeTypeProperties`.
 
 ### Query operations
-- `searchNodes(termToSearch, siteKey, language, filters, limit, offset, deepSearch)`
+- `searchNodes(termToSearch, siteKey, language, filters, limit, offset, deepSearch, matchCase)`
 - `nodeTypes(siteKey)`
-- `nodeTypeProperties(nodeType)`
-- `previewReplace(siteKey, nodeUuids, termToReplace, replacementTerm, language, propertiesToReplace, searchMode)`:
-  for each node, every property `replaceInNodes` would change, without writing; a node that cannot be
-  read gets an `error` instead of failing the call. The replace dialog shows this preview.
+- `nodeTypeProperties(siteKey, nodeType)`
+- `previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`:
+  one preview per item, in the order of `properties`, with each of its properties that
+  `replaceInNodes` would change, without writing; an item that cannot be read gets an `error` instead
+  of failing the call. The `label` of a property preview is the label of its definition in
+  `language`, such as "Title", or its name when the definition has none. The `occurrences` of a
+  property preview count the occurrences of the term that the replacement changes in it, the way it
+  matches: in its case with `EXACT_MATCH`, and in the text of rich text only, never in its markup. An
+  occurrence that its replacement leaves as it is does not count. The
+  replace dialog shows this preview, one page of items at a time: it sends the properties of the items
+  of the page shown only.
+- `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`:
+  the same arguments, rules and limits as `previewReplace`, summed up: `occurrences`, `properties` and
+  `items` that the replacement changes. An item that cannot be previewed counts in `failedItems` only,
+  and the dialog then names how many items may fail. It counts without building the new values. The
+  replace dialog sends it the properties of the whole selection, once per preview.
 
 ### Mutation operations
-- `replaceInNodes(siteKey, nodeUuids, termToReplace, replacementTerm, language, propertiesToReplace, searchMode)`
+- `replaceInNodes(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`
 
 ### Input/Enums
 - `InputSearchAndReplaceSearchFiltersInput` (generated from `SearchAndReplaceSearchFiltersInput`)
   - `nodeType`
+  - `nodeTypes`
   - `createdBefore`
   - `createdAfter`
   - `modifiedBefore`
   - `modifiedAfter`
+  - `path`
   - `properties`
+- `InputSearchAndReplacePropertyRef` (generated from `SearchAndReplacePropertyRef`): one property of
+  one item, a row of the search
+  - `nodeUuid`
+  - `name`
 - `SearchAndReplaceSearchMode`
   - `EXACT_MATCH`
   - `CASE_INSENSITIVE`
@@ -176,6 +298,7 @@ query SearchNodesQuery(
           label
           value
           replaceable
+          notReplaceableReason
         }
       }
     }
@@ -187,24 +310,23 @@ query SearchNodesQuery(
 ```graphql
 mutation ReplaceInNodesMutation(
   $siteKey: String!
-  $nodeUuids: [String!]!
+  $properties: [InputSearchAndReplacePropertyRef!]!
   $termToReplace: String!
   $replacementTerm: String!
   $language: String!
-  $propertiesToReplace: [String!]
   $searchMode: SearchAndReplaceSearchMode
 ) {
   searchAndReplace {
     replaceInNodes(
       siteKey: $siteKey
-      nodeUuids: $nodeUuids
+      properties: $properties
       termToReplace: $termToReplace
       replacementTerm: $replacementTerm
       language: $language
-      propertiesToReplace: $propertiesToReplace
       searchMode: $searchMode
     ) {
       successfulNodes
+      unchangedNodes
       failedNodes
       totalPropertiesUpdated
       errors {
@@ -217,6 +339,9 @@ mutation ReplaceInNodesMutation(
 }
 ```
 
+With `properties` such as `[{"nodeUuid": "<uuid of a news>", "name": "desc"}]`: the text of that news
+only.
+
 ## 5. Security Notes
 
 - **Permission:** every field that takes a site key requires the `searchAndReplace` permission on the
@@ -227,30 +352,35 @@ mutation ReplaceInNodesMutation(
   the selected language. Search returns only nodes the user can read; a replacement fails on any node
   the user may not change (ACL, per-language write right, lock), reported per node in `failedNodes`.
 - **Reads and writes are separate:** `replaceInNodes` exists on `Mutation` only.
-- Replacement is bounded to the requested site path (`/sites/{siteKey}/`) and to the scope and text
-  fields described in section 2.
+- Replacement is bounded to the requested site path (`/sites/{siteKey}/`) and to the selected properties
+  that are text fields, as section 2 describes.
 - User inputs are validated (`siteKey`, `language`, `nodeType`, property names, regex pattern).
 - HTML shown in previews/results is sanitized (scriptable elements and unsafe attributes removed).
 - The jContent app is shown only to users holding the permission on a site where the module is enabled.
-- A `REGEX` replacement stops after 2 seconds on one value (the node is reported as failed).
-- Argument errors (invalid site key, too many nodes, invalid regular expression) are returned with their
-  message.
+- A `REGEX` replacement stops after 2 seconds on one value, and 10 seconds on all the values of one call
+  (the node is reported as failed).
+- Argument errors (invalid site key, too many items or properties, invalid property name, invalid regular
+  expression) are returned with their message.
 
 ## 6. Performance Notes
 
-- Search runs the indexed full-text query; the traversal of every node of the site runs only with
-  `deepSearch` and only when the index found nothing.
-- Each result reads its node, its translation node and its content down to the next page, main resource
-  or folder: sub-pages are not walked again under their parent.
+- Search runs the indexed full-text query; the traversal of every node of the search scope, the site or
+  the path of the filter, runs only with `deepSearch` and only when the index found nothing.
+- Each result reads its node and its translation node, never its children.
 - Result processing is deduplicated per resolved content node.
 - Guardrails:
-  - `limit`: default 200, maximum 1000 rows per search
-  - 200 nodes per replacement and per preview
-  - 2 seconds per value for a regular expression
+  - `limit`: default 200, maximum 1000 items per search
+  - 200 items and 2000 properties per replacement and per preview
+  - 2 seconds per value and 10 seconds per call for a regular expression
+  - `offset`: at most 10,000 items skipped
+  - a replacement at most doubles a value, or adds 10,000 characters to a shorter one
   - `MAX_SCAN_CANDIDATES = 250000`
   - `MAX_SEARCH_TERM_LENGTH = 512`
   - `MAX_FILTER_PROPERTIES = 500`
 - The replace dialog reuses the rows of the search instead of searching again.
+- A performance test measures the search, the preview and the replacement on a generated site of
+  10,000 news (see Tests). [`tests/performance/REPORT.md`](tests/performance/REPORT.md) gives the
+  times and the server load of a run, and says whether these limits hold.
 
 ## 7. Date Filter Behavior
 
@@ -266,6 +396,7 @@ mutation ReplaceInNodesMutation(
 ## 8. Build and Packaging
 
 ### Prerequisites
+- Jahia with jContent 3.8.1 or later and app-shell 4.0 or later (`jahia-depends` in `pom.xml`).
 - JDK 17 and Maven 3.8, pinned in `mise.toml` (`mise install`). frontend-maven-plugin 2.0.1 needs
   JDK 17 (the classes still target Java 11); Maven 3.9 writes a wrong `Import-Package` while the build
   stays green.
@@ -277,18 +408,18 @@ mvn clean install
 
 This build:
 - Installs Node `v22.21.0` and Yarn `v1.22.22` via `frontend-maven-plugin`.
-- Runs frontend build and produces module assets.
+- Runs `yarn build`: lint, type check (`tsc`), then `vite build` into `src/main/resources/javascript/apps`.
 - Packages OSGi bundle:
-  - `target/search-and-replace-1.1.0-SNAPSHOT.jar`
+  - `target/search-and-replace-<version>.jar`
 
 ### Frontend-only build (local)
 ```bash
-node --max_old_space_size=2048 ./node_modules/.bin/webpack --mode=production
+yarn build
 ```
 
 ## 9. Deployment
 
-- Deploy `target/search-and-replace-1.1.0-SNAPSHOT.jar` using Jahia Module Manager or your deployment pipeline.
+- Deploy `target/search-and-replace-<version>.jar` using Jahia Module Manager or your deployment pipeline.
 - Ensure the module is installed on the target site (`requireModuleInstalledOnSite: "search-and-replace"` is enforced in UI registration).
 
 ## 10. Developer Commands
@@ -296,7 +427,8 @@ node --max_old_space_size=2048 ./node_modules/.bin/webpack --mode=production
 ```bash
 yarn lint
 yarn lint:fix
-yarn dev
+yarn typecheck
+yarn watch
 yarn build
 mvn -q -DskipTests compile
 ```
@@ -305,15 +437,23 @@ mvn -q -DskipTests compile
 
 `.github/workflows/build.yml` builds the module and runs the unit tests on every pull request (stacked
 ones included) and on every push to `main`, with the toolchain of `mise.toml`, and keeps the bundle as a
-build artifact for 14 days. The Cypress suite needs a running Jahia and runs locally (below).
+build artifact for 14 days. A second job, beside the build, runs `yarn typecheck` in `tests/`. A job
+after the build starts the public `jahia/jahia-ee:8.2.3.7` image, installs the jar and the modules the
+suite needs (`tests/ci/provision.sh`), and runs the Cypress suite. It needs no secret, so a pull request
+from a fork runs it too. The suite also runs locally (below).
 
 ### Tests
 
-- Unit tests (`src/test/java`, run by `mvn install`): plain and rich text replacement, system names.
+- Unit tests (`src/test/java`, run by `mvn install`): plain and rich text replacement, system names,
+  which property definitions are text fields, the arguments of a search and of a replacement.
 - Cypress (`tests/`, against a running Jahia with the module deployed): who may search and replace
   (site administrator allowed; an editor without the permission, another site's administrator and a
-  write sent as a query refused, each checked past the API filter), the replacement scope, text fields,
-  rich text, languages, and the primary flow in the jContent app.
+  write sent as a query refused, each checked past the API filter), one match per property, the
+  selected properties only, text fields, rich text, languages, and the primary flow in the jContent app.
+  Three suites read every value of the site before and after a replacement, in both workspaces and
+  languages: no property other than a text field changes, and nothing but the selected pairs, whether
+  they are sent to the API or selected in the jContent app across pages, sorts, filters and languages.
+  They install a test module of their own, `search-and-replace-test-definitions`, and remove it.
 
 ```bash
 cd tests && yarn install
@@ -324,7 +464,14 @@ Fixture sites are built from `dx-base-demo-templates`; on an instance without it
 `CYPRESS_SNR_TEMPLATE_SET` to an installed template set (for example `classic-templates`).
 
 - Mutation check of the guards: `scripts/mutation/run-mutants.sh` (same environment variables) disables
-  each security or scope check in turn, redeploys, and expects its Cypress spec to fail.
+  each security or selection check in turn, redeploys, and expects its Cypress spec to fail.
+- Performance test (`tests/performance/`, Node 22, nothing to install): generates a site of 10,000 news
+  in English and French on its first run, then times each step and reads the load of the server (heap,
+  JCR queries and reads). Run it before a release, on a local Jahia only:
+
+```bash
+JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=root1234 node tests/performance/run.mjs
+```
 
 ## 11. Troubleshooting
 
@@ -342,9 +489,6 @@ Fixture sites are built from `dx-base-demo-templates`; on an instance without it
 ### Replacement fails on protected/read-only properties
 - Protected properties are intentionally excluded from replacement.
 
-### Local `yarn build:production` fails with lockfile/workspace mismatch
-- Prefer Maven build (`mvn clean install`) which uses the module-pinned Yarn 1 toolchain.
-
 ## 12. Localization
 
 - English: `src/main/resources/javascript/locales/en.json`
@@ -354,9 +498,10 @@ Fixture sites are built from `dx-base-demo-templates`; on an instance without it
 
 ```text
 src/main/java/org/jahia/modules/searchandreplace/graphql/   # GraphQL fields, session and permission
-src/main/java/org/jahia/modules/searchandreplace/service/   # replacement scope, text fields, replacer
+src/main/java/org/jahia/modules/searchandreplace/service/   # text fields, replacer, replace engine
 src/main/import/permissions.xml                             # searchAndReplace permission (under site-admin)
 tests/                                                      # Cypress suite
+tests/performance/                                          # performance test, its site generator and report
 scripts/mutation/                                           # mutation check of the guards
 src/main/resources/javascript/locales/                      # i18n labels
 src/javascript/AdminPanel/                                  # Jahia route registration

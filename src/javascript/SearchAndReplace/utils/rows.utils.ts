@@ -1,0 +1,25 @@
+import type {MatchingProperty, PropertyRef, ReplaceableRow, ResultRow, SearchNode} from '../SearchAndReplace.types.ts';
+
+export const toResultRows = (nodes: SearchNode[]): ResultRow[] => nodes.flatMap(node => (node.matchingProperties || [])
+    .filter((match): match is MatchingProperty => Boolean(match && match.name))
+    .map(match => ({
+        id: `${node.uuid}/${match.name}`,
+        uuid: node.uuid,
+        name: node.name,
+        displayName: node.displayName,
+        nodeType: node.nodeType,
+        nodeTypeLabel: node.nodeTypeLabel,
+        path: node.path,
+        parentContainerPath: node.parentContainerPath,
+        lastModified: node.lastModified,
+        property: match.name,
+        value: match.value,
+        replaceable: match.replaceable && !match.notReplaceableReason,
+        notReplaceableReason: match.notReplaceableReason
+    })));
+
+export const isReplaceableRow = (row: ResultRow): row is ReplaceableRow => row.replaceable;
+
+export const toPropertyRefs = (rows: ResultRow[]): PropertyRef[] => rows.map(row => ({nodeUuid: row.uuid, name: row.property}));
+
+export const groupByItem = (properties: PropertyRef[]): PropertyRef[][] => [...Map.groupBy(properties, property => property.nodeUuid).values()];
