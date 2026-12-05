@@ -18,10 +18,16 @@ const DEFAULT_ITEMS_PER_PAGE = 100;
 const ITEMS_PER_PAGE_OPTIONS = [25, 50, 100, 200];
 const DATATABLE_SELECTION_WIDTH = '48px';
 const ACTIONS_WIDTH = '92px';
-// The header "Internationalized", with its padding and its sort arrow
-const INTERNATIONALIZED_WIDTH = '168px';
-const DATA_WIDTH = `(100% - ${DATATABLE_SELECTION_WIDTH} - ${ACTIONS_WIDTH} - ${INTERNATIONALIZED_WIDTH})`;
-const width = (share: number) => `calc(${DATA_WIDTH} * ${share})`;
+const DATA_WIDTH = `(100% - ${DATATABLE_SELECTION_WIDTH} - ${ACTIONS_WIDTH})`;
+// A short column always shows its values, and its whole header from a 1600 px window on (1000 px of data)
+const fit = (min: number, share: number, max: number) => `clamp(${min}px, ${DATA_WIDTH} * ${share}, ${max}px)`;
+const PROPERTY_WIDTH = '120px';
+const INTERNATIONALIZED_WIDTH = fit(112, 0.168, 168);
+const CONTENT_TYPE_WIDTH = fit(132, 0.16, 160);
+const MODIFIED_WIDTH = '140px';
+// The long columns share what the short ones leave
+const LONG_WIDTH = `(${DATA_WIDTH} - ${PROPERTY_WIDTH} - ${INTERNATIONALIZED_WIDTH} - ${CONTENT_TYPE_WIDTH} - ${MODIFIED_WIDTH})`;
+const width = (share: number) => `calc(${LONG_WIDTH} * ${share})`;
 // A click in the actions cell, or in its menu, which React bubbles through the portal, does not select the row
 const stopRowClick = (event: MouseEvent) => event.stopPropagation();
 
@@ -156,7 +162,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'displayName',
             label: t('label.name'),
-            width: width(0.18),
+            width: width(0.32),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="body" weight="bold" title={data.displayName || data.name}>
@@ -167,7 +173,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'property',
             label: t('label.property'),
-            width: width(0.12),
+            width: PROPERTY_WIDTH,
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="caption" weight="bold" title={data.property}>
@@ -194,7 +200,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'nodeTypeLabel',
             label: t('label.contentType'),
-            width: width(0.12),
+            width: CONTENT_TYPE_WIDTH,
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="caption" title={data.nodeType}>
@@ -205,21 +211,21 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'path',
             label: t('label.path'),
-            width: width(0.19),
+            width: width(0.28),
             isSortable: true,
             render: ({data}) => <Typography isNowrap variant="caption" title={data.path}>{data.path}</Typography>
         },
         {
             key: 'lastModified',
             label: t('label.modified'),
-            width: width(0.11),
+            width: MODIFIED_WIDTH,
             isSortable: true,
             render: ({data}) => <Typography variant="caption">{formatDate(data.lastModified)}</Typography>
         },
         {
             key: 'value',
             label: t('label.match'),
-            width: width(0.28),
+            width: width(0.4),
             isScrollable: true,
             render: ({data}) => <MatchCell row={data} searchTerm={searchTerm} options={options}/>
         },

@@ -198,6 +198,9 @@ It provides:
     such as a field that is not translated or the system name. A replacement of a shared property changes
     it in every language; the tooltip of "no (shared)" says so. Sorted ascending, translated properties
     come first.
+  - Property, Internationalized, Content type and Modified are as wide as their values, such as
+    "replacement" or "2026-12-05 13:48", and as their headers from a 1600 px window on. Name, Path and
+    Match share the rest of the width.
   - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
 - A Replace with… button ("Remplacer par…") above the results table, at its right edge, whenever
   results show. It is greyed out until a row is selected, and opens the replace dialog, where the editor

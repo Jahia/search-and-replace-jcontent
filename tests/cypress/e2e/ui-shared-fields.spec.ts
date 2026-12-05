@@ -59,10 +59,7 @@ describe('Search and replace - the results and the preview say which fields ever
     it('says in the Internationalized column of each result whether its property is translated or shared, and sorts by it', () => {
         search(admin, siteKey, 'wombat');
         cy.get('table tbody tr').should('have.length', 5);
-        // The whole header shows, so its sort arrow shows too
-        cy.contains('table thead th', 'Internationalized').should('be.visible')
-            .and($header => expect($header[0].scrollWidth, 'the width of the header').to.be.at.most($header[0].clientWidth))
-            .click();
+        cy.contains('table thead th', 'Internationalized').should('be.visible').click();
         cy.contains('table thead th', 'Internationalized').should('have.attr', 'aria-sort', 'ascending');
         // A translated property first, then the shared ones; within each, by path, then by property
         cy.get('table tbody tr').should($rows => {
@@ -85,6 +82,35 @@ describe('Search and replace - the results and the preview say which fields ever
         cy.contains('table thead th', 'Internationalized').click();
         cy.contains('table thead th', 'Internationalized').should('have.attr', 'aria-sort', 'descending');
         cy.get('table tbody tr').first().find('[data-snr-role="internationalized"]').should('have.text', 'no (shared)');
+    });
+
+    it('shows the values of Property, Internationalized, Content type and Modified whole from a 1280 px window, and their headers from 1600 px', () => {
+        const shortColumns = ['Property', 'Internationalized', 'Content Type', 'Modified'];
+        // A part of a cell that ellipsis or overflow cuts is narrower than its content
+        const isCut = (cell: Element) => [cell, ...cell.querySelectorAll('*')].some(part => part.clientWidth > 0 && part.scrollWidth > part.clientWidth);
+        search(admin, siteKey, 'wombat');
+        cy.get('table tbody tr').should('have.length', 5);
+        [1600, 1440, 1280].forEach(windowWidth => {
+            cy.viewport(windowWidth, 900);
+            cy.get('table').should($table => {
+                const headers = [...$table.find('thead th')];
+                const indexOf = (name: string) => headers.findIndex(header => header.textContent?.trim() === name);
+                shortColumns.forEach(name => {
+                    const index = indexOf(name);
+                    expect(index, name).to.be.greaterThan(-1);
+                    $table.find('tbody tr').each((row, element) => {
+                        expect(isCut(element.children[index]), `${name} of row ${row + 1} at ${windowWidth} px`).to.eq(false);
+                    });
+                    if (windowWidth >= 1600) {
+                        // The whole header shows, so its sort arrow shows too
+                        expect(isCut(headers[index]), `the header ${name} at ${windowWidth} px`).to.eq(false);
+                    }
+                });
+                ['Name', 'Path', 'Match'].forEach(name => {
+                    expect(headers[indexOf(name)].getBoundingClientRect().width, `${name} at ${windowWidth} px`).to.be.at.least(40);
+                });
+            });
+        });
     });
 
     it('marks a field that every language shares on the field and on its folded item, and the replacement changes it in every language', () => {
