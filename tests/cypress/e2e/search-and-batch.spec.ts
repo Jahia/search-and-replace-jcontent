@@ -122,6 +122,15 @@ describe('Search and replace - search bounds and batches', () => {
         countOf({modifiedBefore: '2000-01-01'}).should('eq', 0);
     });
 
+    it('refuses a content type filter that names no registered type, before it reads any hit', () => {
+        ['foo:bar', 'jnt:noSuchType'].forEach(nodeType => {
+            gql(admin, SEARCH, {siteKey, term: 'widget', language: 'en', filters: {nodeTypes: ['jnt:text', nodeType]}}).then(body => {
+                expect(body.errors, `${nodeType} is refused`).to.have.length.greaterThan(0);
+                expect(body.errors![0].message).to.contain(`Unknown content type: ${nodeType}`);
+            });
+        });
+    });
+
     it('keeps the results at the path of the path filter or below it, and refuses a path outside the site', () => {
         const pathsOf = (path: string) => gqlOk(admin, SEARCH, {siteKey, term: 'widget', language: 'en', filters: {path}})
             .its('searchAndReplace.searchNodes.nodes')

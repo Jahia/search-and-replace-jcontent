@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import javax.jcr.*;
 import javax.jcr.nodetype.NoSuchNodeTypeException;
 import javax.jcr.nodetype.NodeType;
+import javax.jcr.nodetype.NodeTypeManager;
 import javax.jcr.nodetype.PropertyDefinition;
 import javax.jcr.query.Query;
 import javax.jcr.query.QueryManager;
@@ -46,6 +47,9 @@ public class SearchAndReplaceQueries {
     private static final SimpleDateFormat ISO_DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
     private static final SimpleDateFormat DATE_FILTER_FORMAT = new SimpleDateFormat("yyyy-MM-dd");
     private static final int MAX_SCAN_CANDIDATES = 250000;
+    // Each target costs two reference lookups, outside the scan budget of the hits
+    private static final int MAX_REFERENCE_TARGETS = 1000;
+    private static final int MAX_TARGET_HITS = 5000;
     // Jahia keeps the system name in this hidden property too: the row names it, and replaceInNodes never changes it
     private static final String SYSTEM_NAME_PROPERTY = "j:nodename";
     private static final Pattern DIACRITICS_PATTERN = Pattern.compile("\\p{M}+");
@@ -83,6 +87,7 @@ public class SearchAndReplaceQueries {
         if (StringUtils.isBlank(normalizedSearchTerm)) {
             return new GqlSearchNodesResult(new ArrayList<>(), 0, false);
         }
+        requireRegisteredTypes(session, safeFilters);
 
         String scopePath = InputValidation.resolveSearchScope(safeFilters, validatedSiteKey);
         if (!nodeExists(session, scopePath)) {
@@ -125,7 +130,7 @@ public class SearchAndReplaceQueries {
                 Query siteQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, "/sites/" + validatedSiteKey, null, true);
                 collectReferenceTargets(run, siteQuery.execute().getNodes());
             }
-            truncated = collectReferrers(run);
+            truncated = collectReferrers(run) || run.targetsLeftOver;
         }
 
         GqlSearchNodesResult result = new GqlSearchNodesResult();
@@ -290,6 +295,8 @@ public class SearchAndReplaceQueries {
         private final Set<String> processedNodeIds = new HashSet<>();
         /** The items that a reference row may point to: the query never finds the items that refer to them. */
         private final Set<String> referenceTargets = new LinkedHashSet<>();
+        /** Whether targets were left out at {@link #MAX_REFERENCE_TARGETS}, or hits of the site at {@link #MAX_TARGET_HITS}. */
+        private boolean targetsLeftOver;
         private int scanned;
         private int toSkip;
 
@@ -327,17 +334,30 @@ public class SearchAndReplaceQueries {
         return nodes.hasNext() || run.scanned >= MAX_SCAN_CANDIDATES;
     }
 
-    /** Keeps, of the hits, the items whose system name or title holds the term, without adding their rows. */
+    /**
+     * Keeps, of the first {@link #MAX_TARGET_HITS} hits, the items whose system name or title holds the term, without
+     * adding their rows and outside the scan budget of the search.
+     */
     private void collectReferenceTargets(SearchRun run, NodeIterator nodes) throws RepositoryException {
-        while (nodes.hasNext() && run.scanned < MAX_SCAN_CANDIDATES) {
+        int read = 0;
+        while (nodes.hasNext() && !run.targetsLeftOver) {
+            if (read == MAX_TARGET_HITS) {
+                run.targetsLeftOver = true;
+                return;
+            }
             Node node = nodes.nextNode();
-            run.scanned++;
+            read++;
             addReferenceTarget(run, resolveSearchableNode(run.session.getNodeByIdentifier(node.getIdentifier())));
         }
     }
 
     private void addReferenceTarget(SearchRun run, JCRNodeWrapper item) throws RepositoryException {
-        if (item != null && !run.referenceTargets.contains(item.getIdentifier()) && nameOrTitleHolds(run, item)) {
+        if (item == null || run.targetsLeftOver || run.referenceTargets.contains(item.getIdentifier()) || !nameOrTitleHolds(run, item)) {
+            return;
+        }
+        if (run.referenceTargets.size() == MAX_REFERENCE_TARGETS) {
+            run.targetsLeftOver = true;
+        } else {
             run.referenceTargets.add(item.getIdentifier());
         }
     }
@@ -346,10 +366,14 @@ public class SearchAndReplaceQueries {
      * Adds the items of the scope that refer, by a reference or a weak reference, to a hit whose system name or
      * title holds the term: the index holds no text of a referenced item, so the query never finds them. The
      * targets are hits of the site, so a reference to an item of another site gives a row only when its item is a
-     * hit. Returns whether references were left over at the limit.
+     * hit. Each target counts in the scan budget. Returns whether targets or references were left over at the limit.
      */
     private boolean collectReferrers(SearchRun run) {
         for (String targetId : run.referenceTargets) {
+            if (!run.hasRoom()) {
+                return true;
+            }
+            run.scanned++;
             try {
                 JCRNodeWrapper target = run.session.getNodeByIdentifier(targetId);
                 for (PropertyIterator references : Arrays.asList(target.getWeakReferences(), target.getReferences())) {
@@ -399,6 +423,19 @@ public class SearchAndReplaceQueries {
             }
         }
         return false;
+    }
+
+    // isNodeType throws on an unregistered namespace prefix, once per hit
+    private static void requireRegisteredTypes(JCRSessionWrapper session, GqlSearchFiltersInput filters) throws RepositoryException {
+        if (filters == null || filters.getNodeTypes() == null) {
+            return;
+        }
+        NodeTypeManager nodeTypeManager = session.getWorkspace().getNodeTypeManager();
+        for (String nodeType : filters.getNodeTypes()) {
+            if (!nodeTypeManager.hasNodeType(nodeType)) {
+                throw InputValidation.invalid("Unknown content type: " + nodeType);
+            }
+        }
     }
 
     /** Whether the session reads a node at this path; a malformed path reads none. */
