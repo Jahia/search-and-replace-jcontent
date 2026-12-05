@@ -8,6 +8,7 @@ import org.apache.commons.lang.StringEscapeUtils;
 import org.apache.commons.lang.StringUtils;
 import org.jahia.modules.searchandreplace.graphql.model.*;
 import org.jahia.modules.searchandreplace.service.ReplaceEngine;
+import org.jahia.modules.searchandreplace.service.RichTextLinks;
 import org.jahia.modules.searchandreplace.service.TextFields;
 import org.jahia.modules.searchandreplace.service.TextReplacer;
 import org.jahia.services.content.*;
@@ -59,7 +60,7 @@ public class SearchAndReplaceQueries {
 
     @GraphQLField
     @GraphQLDescription("Search for nodes containing a specific term, through the full-text index. "
-            + "Returns at most `limit` rows (default 200, maximum 1000) after skipping `offset` rows; `truncated` "
+            + "Returns at most `limit` rows (default 200, maximum 1000) after skipping `offset` rows (maximum 10000); `truncated` "
             + "tells that more rows exist. `deepSearch` also scans every node of the site when the index finds "
             + "nothing (finds parts of words, slow on large sites). `matchCase` keeps only the matches in the case of the term "
             + "(default false: any case). Requires the searchAndReplace permission on the site.")
@@ -78,7 +79,7 @@ public class SearchAndReplaceQueries {
         String normalizedLanguage = InputValidation.normalizeLanguage(language);
         GqlSearchFiltersInput safeFilters = InputValidation.sanitizeFilters(filters);
         int maxResults = InputValidation.resolveLimit(limit);
-        int skip = offset != null && offset > 0 ? offset : 0;
+        int skip = InputValidation.resolveOffset(offset);
         TextReplacer.Mode mode = Boolean.TRUE.equals(matchCase) ? TextReplacer.Mode.EXACT_MATCH : TextReplacer.Mode.CASE_INSENSITIVE;
 
         JCRSessionWrapper session = SiteAccess.openEditSession(normalizedLanguage);
@@ -164,14 +165,17 @@ public class SearchAndReplaceQueries {
     }
 
     @GraphQLField
-    @GraphQLDescription("Get properties for a specific node type")
-    public List<GqlPropertyInfo> getNodeTypeProperties(@GraphQLName("nodeType") @GraphQLNonNull String nodeType) throws RepositoryException {
+    @GraphQLDescription("Get properties for a specific node type. Requires the searchAndReplace permission on the site.")
+    public List<GqlPropertyInfo> getNodeTypeProperties(@GraphQLName("siteKey") @GraphQLNonNull String siteKey,
+                                                       @GraphQLName("nodeType") @GraphQLNonNull String nodeType) throws RepositoryException {
+        String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
         String safeNodeType = StringUtils.trimToNull(nodeType);
         if (safeNodeType == null || !InputValidation.NODE_TYPE_PATTERN.matcher(safeNodeType).matches()) {
             throw InputValidation.invalid("Invalid node type");
         }
 
         JCRSessionWrapper session = SiteAccess.openEditSession("en");
+        SiteAccess.requirePermission(session, validatedSiteKey);
         List<GqlPropertyInfo> properties = new ArrayList<>();
         try {
             NodeType nt = session.getWorkspace().getNodeTypeManager().getNodeType(safeNodeType);
@@ -577,7 +581,7 @@ public class SearchAndReplaceQueries {
                 }
                 String raw = String.join("\n", matchingValues);
                 GqlNotReplaceableReason reason = reference ? GqlNotReplaceableReason.REFERENCE
-                        : notReplaceableReason(raw, run.term, run.mode, TextFields.kindOf(ownerNode, propName));
+                        : notReplaceableReason(ownerNode, propName, raw, run.term, run.mode);
                 matches.put(propName, new GqlPropertyMatch(propName, raw, propName, reason));
             }
         } catch (RepositoryException e) {
@@ -641,17 +645,25 @@ public class SearchAndReplaceQueries {
 
     /**
      * Tells why the replacement the UI runs (in the case mode of the search, text only) would not change
-     * the value, or {@code null} when it would. Search also finds a term written with other accents or split by
-     * markup ("Caf&eacute;", "Ac&lt;em&gt;me"); such a match is shown but is not replaceable.
+     * the property of the item, or {@code null} when it would. Search also finds a term written with other accents or
+     * split by markup ("Caf&eacute;", "Ac&lt;em&gt;me"); such a match is shown but is not replaceable. Neither is a
+     * rich text with a link whose target no longer exists, which a replacement would remove.
      */
-    private GqlNotReplaceableReason notReplaceableReason(String value, String searchTerm, TextReplacer.Mode mode, TextFields.Kind kind) {
+    private GqlNotReplaceableReason notReplaceableReason(JCRNodeWrapper item, String propertyName, String value, String searchTerm,
+                                                         TextReplacer.Mode mode) {
+        TextFields.Kind kind = TextFields.kindOf(item, propertyName);
         if (kind == null) {
             return GqlNotReplaceableReason.NOT_A_TEXT_FIELD;
         }
         if (value == null || value.equals(TextReplacer.replace(value, searchTerm, "\u0000", mode, kind))) {
             return GqlNotReplaceableReason.DIFFERENT_SPELLING;
         }
-        return null;
+        try {
+            return RichTextLinks.hasMissingTarget(item, propertyName) ? GqlNotReplaceableReason.MISSING_LINK_TARGET : null;
+        } catch (RepositoryException e) {
+            logger.warn("Cannot read the links of {} on {}: {}", propertyName, item.getPath(), e.getMessage());
+            return GqlNotReplaceableReason.MISSING_LINK_TARGET;
+        }
     }
 
     /** Whether the value contains the term, with other accents or markup too; in any case unless {@code EXACT_MATCH}. */

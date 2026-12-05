@@ -49,6 +49,7 @@ final class InputValidation {
 
     static final int DEFAULT_LIMIT = 200;
     static final int MAX_LIMIT = 1000;
+    static final int MAX_OFFSET = 10_000;
     static final int MAX_NODES_PER_REPLACE = 200;
     static final int MAX_PROPERTIES_PER_REPLACE = 2000;
 
@@ -57,6 +58,17 @@ final class InputValidation {
             return DEFAULT_LIMIT;
         }
         return Math.min(limit, MAX_LIMIT);
+    }
+
+    /** The rows a search skips: 0 when the offset is missing or not positive, at most {@value #MAX_OFFSET}. */
+    static int resolveOffset(Integer offset) {
+        if (offset == null || offset <= 0) {
+            return 0;
+        }
+        if (offset > MAX_OFFSET) {
+            throw invalid("The offset is at most " + MAX_OFFSET);
+        }
+        return offset;
     }
 
     static String normalizeSearchTerm(String rawTerm) {

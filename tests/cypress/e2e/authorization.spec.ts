@@ -1,5 +1,6 @@
 import {deleteUser} from '@jahia/cypress';
 import {
+    NODE_TYPE_PROPERTIES,
     PREVIEW_SUMMARY,
     REPLACE,
     SEARCH,
@@ -67,6 +68,10 @@ describe('Search and replace - authorization', () => {
             const paths = data.searchAndReplace.searchNodes.nodes.map((n: {path: string}) => n.path);
             expect(paths).to.include(textPath);
         });
+        gqlOk(admin, NODE_TYPE_PROPERTIES, {siteKey, nodeType: 'jnt:text'})
+            .its('searchAndReplace.nodeTypeProperties').should(properties => {
+                expect(properties.map((p: {name: string}) => p.name)).to.include('text');
+            });
         uuidOf(textPath).then(uuid => {
             gqlOk(admin, PREVIEW_SUMMARY, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .its('searchAndReplace.previewReplaceSummary').should('deep.eq', {occurrences: 1, properties: 1, items: 1});
@@ -87,6 +92,7 @@ describe('Search and replace - authorization', () => {
             .its('jcr.nodeByPath.hasPermission').should('eq', true);
 
         gql(editor, SEARCH, {siteKey, term: 'acme', language: 'en'}).then(body => assertRefusedByField(body, 'searchNodes'));
+        gql(editor, NODE_TYPE_PROPERTIES, {siteKey, nodeType: 'jnt:text'}).then(body => assertRefusedByField(body, 'nodeTypeProperties'));
         uuidOf(textPath).then(uuid => {
             gql(editor, PREVIEW_SUMMARY, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .then(body => assertRefusedByField(body, 'previewReplaceSummary'));
@@ -100,8 +106,10 @@ describe('Search and replace - authorization', () => {
         assertEffectiveUser(otherAdmin);
         // control: the same user searches its own site
         gqlOk(otherAdmin, SEARCH, {siteKey: otherSiteKey, term: 'acme', language: 'en'});
+        gqlOk(otherAdmin, NODE_TYPE_PROPERTIES, {siteKey: otherSiteKey, nodeType: 'jnt:text'});
 
         gql(otherAdmin, SEARCH, {siteKey, term: 'acme', language: 'en'}).then(body => assertRefusedByField(body, 'searchNodes'));
+        gql(otherAdmin, NODE_TYPE_PROPERTIES, {siteKey, nodeType: 'jnt:text'}).then(body => assertRefusedByField(body, 'nodeTypeProperties'));
         uuidOf(textPath).then(uuid => {
             gql(otherAdmin, PREVIEW_SUMMARY, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .then(body => assertRefusedByField(body, 'previewReplaceSummary'));
@@ -134,6 +142,8 @@ describe('Search and replace - authorization', () => {
     it('refuses a site key that does not exist like a missing permission', () => {
         gql(asRoot(), SEARCH, {siteKey: 'snr-no-such-site', term: 'acme', language: 'en'})
             .then(body => assertRefusedByField(body, 'searchNodes'));
+        gql(asRoot(), NODE_TYPE_PROPERTIES, {siteKey: 'snr-no-such-site', nodeType: 'jnt:text'})
+            .then(body => assertRefusedByField(body, 'nodeTypeProperties'));
     });
 
     it('does not accept a write sent as a query', () => {

@@ -36,6 +36,77 @@ public class TextReplacerTest {
     }
 
     @Test
+    public void aMatchNeverStartsOrEndsInsideACharacterReference() {
+        TextReplacer.Result result = TextReplacer.apply("<p>L&#39;agence a 39 ans.</p>", "39", "40", TextReplacer.Mode.CASE_INSENSITIVE,
+                TextFields.Kind.HTML);
+        assertEquals("<p>L&#39;agence a 40 ans.</p>", result.getValue());
+        assertEquals(1, result.getOccurrences());
+        assertEquals("<p>a&nbsp;b &#x27;27 c</p>", html("<p>a&nbsp;b &#x27;27 c</p>", "nbsp", "x"));
+        assertEquals("<p>a&nbsp;b &#x27;x c</p>", html("<p>a&nbsp;b &#x27;27 c</p>", "27", "x"));
+        assertEquals(0, occurrences("<p>L&#39;agence</p>", "#39", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.HTML));
+        // A regular expression neither
+        assertEquals("<p>L&#39;agence a NN ans</p>",
+                TextReplacer.replace("<p>L&#39;agence a 39 ans</p>", "\\d+", "NN", TextReplacer.Mode.REGEX, TextFields.Kind.HTML));
+        assertEquals("<p>a&amp;b</p>", TextReplacer.replace("<p>a&amp;b</p>", "&|;", "_", TextReplacer.Mode.REGEX, TextFields.Kind.HTML));
+    }
+
+    @Test
+    public void aMatchMayHoldAWholeCharacterReference() {
+        // "&" is written "&amp;": the term matches the whole reference
+        assertEquals("<p>Tom and Jerry</p>", html("<p>Tom &amp; Jerry</p>", "&", "and"));
+        assertEquals("<p>L'agence</p>", TextReplacer.replace("<p>L&#39;agence</p>", "&#39;", "'", TextReplacer.Mode.REGEX, TextFields.Kind.HTML));
+        assertEquals("<p>Lxagence</p>", TextReplacer.replace("<p>L&#39;agence</p>", "L&#39;", "Lx", TextReplacer.Mode.REGEX, TextFields.Kind.HTML));
+    }
+
+    @Test
+    public void plainTextHasNoCharacterReference() {
+        assertEquals("L&#40;agence", plain("L&#39;agence", "39", "40", TextReplacer.Mode.CASE_INSENSITIVE));
+    }
+
+    @Test
+    public void aGreaterThanSignInAQuotedAttributeValueBelongsToTheTag() {
+        String link = "<a title=\"a > b\" href=\"/sites/digitall/home/about/history.html\">";
+        assertEquals("<p>Our " + link + "leadership</a> agency.</p>", html("<p>Our " + link + "history</a> agency.</p>", "history", "leadership"));
+        String image = "<img alt = 'a > history' src='/files/{workspace}/sites/digitall/files/history.png'>";
+        assertEquals(image + "<p>leadership</p>", html(image + "<p>history</p>", "history", "leadership"));
+    }
+
+    @Test
+    public void aTagWithoutQuotesEndsAtItsFirstGreaterThanSign() {
+        assertEquals("<a href=/history>leadership</a> x > leadership",
+                html("<a href=/history>history</a> x > history", "history", "leadership"));
+        // A quote that follows no '=' opens no value
+        assertEquals("<p data-note=it's>leadership's</p>", html("<p data-note=it's>history's</p>", "history", "leadership"));
+    }
+
+    @Test
+    public void anAttributeValueWithoutItsClosingQuoteRunsToTheEnd() {
+        assertEquals("<p>leadership</p><a title=\"history>history", html("<p>history</p><a title=\"history>history", "history", "leadership"));
+    }
+
+    @Test
+    public void aLessThanSignThatNothingClosesIsText() {
+        assertEquals("leadership < 5", html("history < 5", "history", "leadership"));
+    }
+
+    @Test
+    public void scriptAndStyleEndAtTheirEndTagOnly() {
+        String script = "<script>var s = \"a<b\"; if (x > 1) { s = \"c>d history\"; }</script>";
+        assertEquals(script + "<p>leadership</p>", html(script + "<p>history</p>", "history", "leadership"));
+        String style = "<STYLE>p[title=\"a>b\"] { content: 'history' }</style>";
+        assertEquals(style + "<p>leadership</p>", html(style + "<p>history</p>", "history", "leadership"));
+    }
+
+    @Test
+    public void theLinksAndImagesJahiaStoresStayAsTheyAre() {
+        String stored = "<p>Read our <a href=\"##cms-context##/{mode}/{lang}/##ref:link1##.html\" title=\"ref page\">ref</a>.</p>"
+                + "<p><img alt=\"ref\" src=\"##doc-context##/{workspace}/##ref:link2##\" /></p>";
+        assertEquals(stored.replace(">ref<", ">link<"), html(stored, "ref", "link"));
+        assertEquals(stored, html(stored, "link1", "link2"));
+        assertEquals(stored, html(stored, "context", "x"));
+    }
+
+    @Test
     public void richTextWithoutMarkupIsText() {
         assertEquals("Globex", html("acme", "acme", "Globex"));
     }
@@ -48,16 +119,47 @@ public class TextReplacerTest {
         assertEquals("cost $5", plain("cost X", "x", "$5", TextReplacer.Mode.CASE_INSENSITIVE));
     }
 
+    // A backreference disables the JDK's loop memoization: about 30 s on JDK 11 without the deadline
+    private static final String SLOW_TEXT = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!";
+    private static final String SLOW_REGEX = "(a+)+\\1b";
+
+    private static String regex(String value, String term, TextReplacer.RegexBudget budget) {
+        return TextReplacer.apply(value, term, "x", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN, budget).getValue();
+    }
+
     @Test(expected = TextReplacer.RegexTimeoutException.class, timeout = 5000)
     public void catastrophicRegexStopsAtTheDeadline() {
-        // A backreference disables the JDK's loop memoization: about 30 s on JDK 11 without the deadline
-        String value = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!";
-        TextReplacer.replace(value, "(a+)+\\1b", "x", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN, 100);
+        regex(SLOW_TEXT, SLOW_REGEX, new TextReplacer.RegexBudget(100, 1000));
     }
 
     @Test
     public void regexWithinTheDeadlineReplaces() {
-        assertEquals("x-x", TextReplacer.replace("a1-a2", "a\\d", "x", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN, 100));
+        assertEquals("x-x", regex("a1-a2", "a\\d", new TextReplacer.RegexBudget(100, 100)));
+    }
+
+    private static String timeoutMessage(String value, String term, TextReplacer.RegexBudget budget) {
+        try {
+            regex(value, term, budget);
+            return null;
+        } catch (TextReplacer.RegexTimeoutException e) {
+            return e.getMessage();
+        }
+    }
+
+    @Test(timeout = 5000)
+    public void theValuesOfACallShareTheirTime() {
+        TextReplacer.RegexBudget budget = new TextReplacer.RegexBudget(100, 250);
+        String perValue = "The regular expression took longer than 100 ms on one value";
+        String perCall = "The regular expression took longer than 250 ms on the values of this call";
+        assertEquals(perValue, timeoutMessage(SLOW_TEXT, SLOW_REGEX, budget));
+        // Each value spends at least 100 ms, so the third one at the latest stops at the end of the call's time
+        String second = timeoutMessage(SLOW_TEXT, SLOW_REGEX, budget);
+        if (perValue.equals(second)) {
+            assertEquals(perCall, timeoutMessage(SLOW_TEXT, SLOW_REGEX, budget));
+        } else {
+            assertEquals(perCall, second);
+        }
+        assertEquals("the call has no time left", perCall, timeoutMessage("a1-a2", "a\\d", budget));
     }
 
     @Test

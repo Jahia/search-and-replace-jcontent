@@ -95,6 +95,7 @@
     "reasonDifferentSpelling": "seulement dans le balisage, avec d'autres accents ou coupé par la mise en forme",
     "reasonSystemName": "nom système, qu'un remplacement ne change pas",
     "reasonReference": "référence à un élément dont le nom système ou le titre contient le terme",
+    "reasonMissingLinkTarget": "un lien ou une image de ce texte pointe vers un élément qui n'existe plus, et un remplacement le supprimerait",
     "notReplaceableRow": "Cette propriété ne peut pas être remplacée ({{reason}}) : elle ne peut pas être sélectionnée",
     "systemName": "Nom système",
     "rowActions": {
