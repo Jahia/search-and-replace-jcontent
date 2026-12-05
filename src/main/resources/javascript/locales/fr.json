@@ -59,6 +59,7 @@
     "previewOutdated": "Le terme de remplacement a changé : cliquez sur Aperçu pour voir ses modifications avant de remplacer.",
     "previewItemCounts": "{{occurrences}} dans {{properties}}",
     "previewSummary": "{{occurrences}} dans {{properties}} de {{items}}",
+    "previewSummaryError": "Toute la sélection n'a pas pu être prévisualisée, Remplacer reste donc désactivé : {{message}}",
     "countOneOccurrence": "1 occurrence",
     "countOccurrences": "{{count}} occurrences",
     "countOneProperty": "1 propriété",

@@ -24,6 +24,8 @@ const width = (share: number) => `calc(${DATA_WIDTH} * ${share})`;
 // A click in the actions cell, or in its menu, which React bubbles through the portal, does not select the row
 const stopRowClick = (event: MouseEvent) => event.stopPropagation();
 
+const canSelectRow = (row: {original: ResultRow}) => row.original.replaceable;
+
 interface MatchValueProps {
     readonly value?: string | null;
     readonly searchTerm: string;
@@ -148,7 +150,7 @@ export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, sit
         setCurrentPage(1);
     }, []);
 
-    // DataTable cannot disable one checkbox: a row the replacement never changes is greyed out and dropped here
+    // A row the replacement never changes is greyed out, cannot be selected, and is dropped here too
     const handleSelectionChange = useCallback(
         (selection: string[]) => onSelectionChange(selection.filter(id => replaceableIds.has(id))),
         [onSelectionChange, replaceableIds]
@@ -239,8 +241,9 @@ export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, sit
     return (
         <>
             <DataTable
-                enableSelection
                 enableSorting
+                // DataTable hands enableSelection to TanStack's enableRowSelection, which also takes a test per row
+                enableSelection={canSelectRow as unknown as true}
                 enablePagination={false}
                 className={styles.resultsTable}
                 aria-label={t('label.resultsTable')}

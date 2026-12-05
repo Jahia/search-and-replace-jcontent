@@ -69,11 +69,10 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
     const [previewPage, setPreviewPage] = useState(1);
     const [previewItemsPerPage, setPreviewItemsPerPage] = useState(DEFAULT_PREVIEW_ITEMS_PER_PAGE);
 
-    // The server computes the preview with the same rules as the replacement
+    // No cache for the preview and the summary: searchAndReplace has no id, so their answers would replace the search in the cache
     const [loadPreview, {data: previewResult, loading: previewLoading, error: previewError}] = useLazyQuery<PreviewReplaceData>(PREVIEW_REPLACE_QUERY, {
-        fetchPolicy: 'network-only'
+        fetchPolicy: 'no-cache'
     });
-    // The counts of the whole selection, every page included. No cache: searchAndReplace has no id, so this answer would replace the preview's
     const [loadSummary, {data: summaryResult, loading: summaryLoading, error: summaryError}] = useLazyQuery<PreviewReplaceSummaryData>(PREVIEW_REPLACE_SUMMARY_QUERY, {
         fetchPolicy: 'no-cache'
     });
@@ -108,7 +107,7 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
     const canPreview = replacementTerm.trim() !== '' && properties.length > 0;
     // Replace runs the term of the preview shown, never another one. A page with no change says nothing
     // of the other pages: the replacement stays possible.
-    const canReplace = isPreviewShown && !isPreviewOutdated && !previewLoading && !previewError && (hasChanges || !isOnePage);
+    const canReplace = isPreviewShown && !isPreviewOutdated && !previewLoading && !previewError && !summaryError && (hasChanges || !isOnePage);
 
     const baseVariables = useMemo(() => ({
         siteKey,
@@ -299,6 +298,11 @@ export const ReplaceModal = ({isOpen, onClose, siteKey, selectedLanguage, select
                                 properties: propertiesOf(summary.properties),
                                 items: countOf(summary.items, 'label.countOneItem', 'label.countItems')
                             })}
+                        </Typography>
+                    )}
+                    {isPreviewShown && summaryError && (
+                        <Typography variant="body" color="danger" data-snr-role="preview-summary-error">
+                            {t('label.previewSummaryError', {message: summaryError.message})}
                         </Typography>
                     )}
                     {!isPreviewShown && (

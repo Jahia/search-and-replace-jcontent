@@ -258,7 +258,7 @@ const SearchAndReplaceScreen = ({siteKey, editedLanguage, sidePanel}: SearchAndR
                         {t('label.heroTitle')}
                     </Typography>
                     <Typography variant="body">{t('label.heroDescription')}</Typography>
-                    <div className={styles.searchBar}>
+                    <div className={styles.searchBar} data-snr-role="search-row">
                         <Dropdown
                             className={styles.searchLanguageDropdown}
                             aria-label={t('label.language')}

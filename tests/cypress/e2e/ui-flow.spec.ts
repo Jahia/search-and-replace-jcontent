@@ -1,5 +1,5 @@
 import {Dropdown, deleteUser, getComponentByAttr} from '@jahia/cypress';
-import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, readProperty, uuidOf} from '../support/snr';
+import {TestUser, addNodeTree, asRoot, createTestSite, createTestUser, deleteTestSite, gqlOk, readProperty, uuidOf} from '../support/snr';
 import {clickWithPointer, movePointerAway, movePointerOver} from '../support/pointer';
 
 /**
@@ -81,7 +81,7 @@ describe('Search and replace - jContent app', () => {
                 {name: 'hostile', primaryNodeType: 'jnt:bigText', properties: [{name: 'text', language: 'en', value: HOSTILE_HTML}]},
                 {name: 'sort-zebra', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Zebra wombat'}]},
                 {name: 'sort-aardvark', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Aardvark wombat'}]},
-                {name: 'case-title', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Quasar lights'}]},
+                {name: 'case-title', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Quasar lights, quasar dust'}]},
                 {name: 'case-lower', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a quasar far away'}]},
                 {name: 'howl', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Dingo howls at night'}]},
                 {name: 'rich-marsupial', primaryNodeType: 'jnt:bigText', properties: [{name: 'text', language: 'en', value: RICH_BETTONG}]},
@@ -109,6 +109,13 @@ describe('Search and replace - jContent app', () => {
         uuidOf(`/sites/${siteKey}/contents/offices/agence-paris`).then(uuid => addNodeTree(`/sites/${siteKey}/contents/offices`, {
             name: 'office-link', type: 'jnt:contentReference', props: [{name: 'j:node', value: uuid, type: 'WEAKREFERENCE'}]
         }));
+        // A home page, whose parent is the site, and a media folder, found by their title and system name
+        gqlOk(asRoot(), `mutation HomeTitle($path: String!) { jcr { mutateNode(pathOrId: $path) {
+            mutateProperty(name: "jcr:title") { setValue(language: "en", value: "Echidna home") } } } }`, {path: `/sites/${siteKey}/home`});
+        addNodeTree(`/sites/${siteKey}/files`, {
+            name: 'snr-media', type: 'jnt:folder',
+            children: [{name: 'emu-photos', primaryNodeType: 'jnt:folder'}]
+        });
         createTestUser(admin, `/sites/${siteKey}`, ['site-administrator']);
     });
 
@@ -181,7 +188,7 @@ describe('Search and replace - jContent app', () => {
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         const checkPlace = () => cy.get('section[aria-labelledby="snr-search-heading"]').should($card => {
             const button = $card.find('[data-snr-role="search"]')[0].getBoundingClientRect();
-            const searchRow = $card.find('[class*="searchBar"]')[0].getBoundingClientRect();
+            const searchRow = $card.find('[data-snr-role="search-row"]')[0].getBoundingClientRect();
             const bar = $card.find('[data-snr-role="filter-bar"]')[0];
             const filterBar = bar.getBoundingClientRect();
             expect(($card[0].lastElementChild as HTMLElement).contains(bar), 'the filter bar on the last line of the card').to.equal(true);
@@ -205,7 +212,7 @@ describe('Search and replace - jContent app', () => {
         cy.login(admin.username, admin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         // The search row holds the language list, then the field, which takes the free width
-        cy.get('input[placeholder="Enter text to search for..."]').closest('[class*="searchBar"]').should($row => {
+        cy.get('input[placeholder="Enter text to search for..."]').closest('[data-snr-role="search-row"]').should($row => {
             const row = $row[0].getBoundingClientRect();
             const items = [...$row[0].children].map(child => child.getBoundingClientRect());
             const gap = parseFloat(getComputedStyle($row[0]).columnGap);
@@ -222,20 +229,20 @@ describe('Search and replace - jContent app', () => {
         // Clicks as an editor does: no force, so a control that cannot be clicked fails the test
         cy.contains('label', 'Match case').find('input[type=checkbox]').should('not.be.checked').click();
         cy.contains('label', 'Match case').find('input[type=checkbox]').should('be.checked');
-        cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Quasar lights');
+        cy.get('table tbody tr').should('have.length', 1).and('contain.text', 'Quasar lights, quasar dust');
         cy.get('table tbody tr').first().find('input[type=checkbox]').click();
         cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
         cy.get('[data-snr-role="replace"]').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('Pulsar');
         cy.get('[data-snr-role="preview"]').click();
-        // One occurrence in its case, in singular forms; "a quasar far away" counts nothing
+        // One occurrence in its case, in singular forms: "quasar dust" and "a quasar far away" count nothing
         cy.get('[data-snr-role="preview-summary"]').should('have.text', '1 occurrence in 1 property in 1 content item');
-        cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Quasar lights').should('have.text', 'Quasar lights Simple text 1 occurrence in 1 property');
+        cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Quasar lights').should('have.text', 'Quasar lights, quasar dust Simple text 1 occurrence in 1 property');
         cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Quasar lights').click();
-        cy.get('[role=dialog]').contains('Pulsar lights').should('be.visible');
+        cy.get('[role=dialog]').contains('Pulsar lights, quasar dust').should('be.visible');
         cy.get('[data-snr-role="run-replace"]').click();
         cy.contains('Replace completed successfully!').should('be.visible');
-        readProperty(`/sites/${siteKey}/contents/snr/case-title`, 'text', 'en').its('value').should('eq', 'Pulsar lights');
+        readProperty(`/sites/${siteKey}/contents/snr/case-title`, 'text', 'en').its('value').should('eq', 'Pulsar lights, quasar dust');
         readProperty(`/sites/${siteKey}/contents/snr/case-lower`, 'text', 'en').its('value').should('eq', 'a quasar far away');
     });
 
@@ -455,10 +462,46 @@ describe('Search and replace - jContent app', () => {
         readProperty(richPath, 'text', 'en').its('value').should('eq', RICH_BETTONG);
     });
 
+    it('says why the summary of the whole selection failed, and keeps Replace disabled', () => {
+        // The answer the server gives a selection of more than 2000 properties; jContent batches the summary with the preview
+        cy.intercept('POST', '**/modules/graphql', req => {
+            const index = ([] as GraphqlOperation[]).concat(req.body).findIndex(op => op?.operationName === 'PreviewReplaceSummaryQuery');
+            if (index >= 0) {
+                req.continue(res => {
+                    const refusal = {data: null, errors: [{message: 'At most 2000 properties per call'}]};
+                    res.body = Array.isArray(res.body) ? res.body.map((answer: unknown, answerIndex: number) => (answerIndex === index ? refusal : answer)) : refusal;
+                });
+            }
+        });
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('wombat{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.get('table thead input[type=checkbox]').click();
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '2 selected');
+        cy.get('[data-snr-role="replace"]').click();
+        cy.get('input[placeholder="Enter replacement text..."]').type('numbat');
+        cy.get('[data-snr-role="preview"]').click();
+        cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 2);
+        cy.get('[data-snr-role="preview-summary-error"]')
+            .should('have.text', 'The whole selection could not be previewed, so Replace stays disabled: At most 2000 properties per call');
+        cy.get('[data-snr-role="preview-summary"]').should('not.exist');
+        cy.get('[data-snr-role="run-replace"]').should('be.disabled');
+        cy.get('[data-snr-role="cancel-replace"]').click();
+        cy.get('[role=dialog]').should('not.exist');
+    });
+
     it('previews one page of items at a time, and replaces the items of every page', () => {
+        // A page of the preview leaves the search in Apollo's cache: the search is never sent again
+        let previewed = false;
+        let searchesAfterPreview = 0;
         cy.intercept('POST', '**/modules/graphql', req => {
             if (previewedItems(req.body).length > 0) {
                 req.alias = 'preview';
+                previewed = true;
+            }
+            if (previewed && operationOf(req.body, 'SearchNodesQuery')) {
+                searchesAfterPreview += 1;
             }
         });
         cy.login(admin.username, admin.password);
@@ -482,7 +525,8 @@ describe('Search and replace - jContent app', () => {
         cy.wait('@preview').its('request.body').then(body => expect(previewedItems(body)).to.have.length(5));
         cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 5);
         cy.get('[role=dialog]').contains(`21-25 of ${PAGER_ITEMS.length}`).should('be.visible');
-        cy.get('[data-snr-role="preview-summary"]').should('have.text', `${PAGER_ITEMS.length} occurrences in ${PAGER_ITEMS.length} properties in ${PAGER_ITEMS.length} content items`);
+        cy.get('[data-snr-role="preview-summary"]').should('have.text', `${PAGER_ITEMS.length} occurrences in ${PAGER_ITEMS.length} properties in ${PAGER_ITEMS.length} content items`)
+            .then(() => expect(searchesAfterPreview, 'searches sent again after a page of the preview').to.eq(0));
         cy.get('[data-snr-role="run-replace"]').click();
         cy.contains('Replace completed successfully!').should('be.visible');
         // Every selected item changed, those of the first page as those of the second
@@ -772,6 +816,23 @@ describe('Search and replace - jContent app', () => {
         cy.get('input[placeholder="Enter text to search for..."]').type('globex{enter}');
         openMenu('Child about Globex', 'searchAndReplaceEditPage');
         cy.get('#menuHolder [data-sel-role="searchAndReplaceEditPage"]').should('have.text', 'Edit');
+    });
+
+    it('opens the parent of a media folder in the media of jContent, and offers no parent for the home page', () => {
+        cy.login(admin.username, admin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`, {
+            onBeforeLoad: win => cy.stub(win, 'open').as('windowOpen')
+        });
+        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('emu{enter}');
+        cy.contains('tr', 'emu-photos').find('[data-snr-role="row-actions"]').click();
+        cy.get('#menuHolder [data-sel-role="searchAndReplaceOpenParent"]').click();
+        cy.get('@windowOpen').should('have.been.calledOnceWith', Cypress.sinon.match(new RegExp(`/jahia/jcontent/${siteKey}/en/media/files/snr-media$`)), '_blank', 'noopener');
+        cy.get('[role=search] button[aria-label="Reset"]').click();
+        cy.get('input[placeholder="Enter text to search for..."]').type('echidna{enter}');
+        cy.contains('tr', 'Echidna home').find('[data-snr-role="row-actions"]').click();
+        cy.get('#menuHolder .moonstone-menuItem').should($items => {
+            expect([...$items].map(item => item.dataset.selRole)).to.deep.equal(['searchAndReplaceEditPage', 'searchAndReplaceOpenInSidePanel']);
+        });
     });
 
     it('shows an eye on the row under the pointer, which opens the side panel in one click and leaves the selection as it was', () => {

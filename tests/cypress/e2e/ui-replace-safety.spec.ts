@@ -230,6 +230,12 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
             cy.get('table thead input[type=checkbox]').click();
             cy.get('[data-snr-role="selected-count"]').should('have.text', `${firstPage.length + 2} selected`);
             cy.get('table tbody tr[data-snr-replaceable="false"] input[type=checkbox]:checked').should('not.exist');
+            // The header is checked once every row that can be replaced is: a second click clears the page
+            cy.get('table thead input[type=checkbox]').should('be.checked').click();
+            cy.get('[data-snr-role="selected-count"]').should('not.exist');
+            cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
+            cy.get('table thead input[type=checkbox]').should('not.be.checked').click();
+            cy.get('[data-snr-role="selected-count"]').should('have.text', `${firstPage.length + 2} selected`);
             // The rows of the next page stay unselected
             cy.get('table').next().find('[data-testid="pagination-button-next-page"]').click();
             cy.get('table tbody tr').should('have.length', 9);
