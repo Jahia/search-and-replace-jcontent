@@ -164,7 +164,7 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
         });
     });
 
-    it('drops the selection when the language changes, and replaces in the language searched only', () => {
+    it('replaces in the language of the rows shown while another language waits for Search, then searches and replaces in that language', () => {
         snapshot(tree).then((before: Snapshot) => {
             search(admin, siteKey, 'bilby');
             cy.get('table tbody tr').should('have.length', 3);
@@ -174,15 +174,24 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
             cy.get('[aria-label="Content language"]').click();
             cy.contains('.moonstone-menuItem', 'French (fr)').click();
             cy.get('[aria-label="Content language"]').should('contain.text', '(fr)');
+            cy.get('[data-snr-role="search-pending"]').should('be.visible');
+            cy.contains('table tbody tr', 'Bilby en 3').should('be.visible');
+            replaceWith('2 selected', 'Numbat');
+            expectSentPairs('en', [[bilby('1'), 'text'], [bilby('2'), 'text']]);
+            cy.get('[role=dialog]').contains('button', 'Close').click();
+            cy.get('[role=dialog]').should('not.exist');
+            cy.get('[data-snr-role="search"]').click();
             cy.contains('table tbody tr', 'Bilby fr 1').should('be.visible');
-            cy.get('[data-snr-role="replace"]').should('be.disabled');
+            cy.get('table tbody tr').should('have.length', 3);
             cy.get('[data-snr-role="selected-count"]').should('not.exist');
             tick('Bilby fr 3');
             replaceWith('1 selected', 'Numbat');
             expectSentPairs('fr', [[bilby('3'), 'text']]);
             snapshot(tree).then(after => expectChanges(before, after, {
+                [edited('en', bilby('1'), 'text')]: 'Numbat en 1',
+                [edited('en', bilby('2'), 'text')]: 'Numbat en 2',
                 [edited('fr', bilby('3'), 'text')]: 'Numbat fr 3'
-            }, [bilby('3')]));
+            }, [bilby('1'), bilby('2'), bilby('3')]));
         });
     });
 
