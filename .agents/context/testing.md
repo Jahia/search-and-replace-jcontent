@@ -42,11 +42,15 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
 - `replace-selected-only.spec.ts`: a replacement changes the pairs it names, in the language of the
   request, and nothing else: another property, item, area content, sub-page, language or the live
   workspace.
-- These two and `ui-replace-safety.spec.ts` read every value of their part of the site before and after,
-  in both workspaces and languages, with `support/snapshot.ts`, and compare. Their types come from a test
-  module that `support/testDefinitions.ts` builds in the browser and installs,
-  `search-and-replace-test-definitions` (group `org.jahia.pm.modules`): each suite installs it and
-  removes it.
+- `replace-rich-text-links.spec.ts`: a rich text with a link to a page and an image of the media library,
+  with a `>` in an attribute, keeps both after a replacement, and they open once published; a link to a
+  page the editor may not read is kept too; a rich text whose link and image no longer exist is refused,
+  as is a replacement that adds a link. Its image is the fixture `cypress/fixtures/snr-image.png`.
+- These three specs and `ui-replace-safety.spec.ts` read every value of their part of the site before and
+  after, in both workspaces and languages, with `support/snapshot.ts`, and compare. All but
+  `replace-rich-text-links.spec.ts` take their types from a test module that `support/testDefinitions.ts`
+  builds in the browser and installs, `search-and-replace-test-definitions` (group `org.jahia.pm.modules`):
+  each suite installs it and removes it.
 - `publishAll` waits until no publication job is queued or running. `publishAndWaitJobEnding` of
   `@jahia/cypress` waits for a running job only: after a deploy the job waits its turn, then stamps
   `jcr:baseVersion` and `j:fullpath` while the first cases run.

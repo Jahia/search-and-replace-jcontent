@@ -1,5 +1,6 @@
 package org.jahia.modules.searchandreplace.service;
 
+import java.util.BitSet;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -7,8 +8,11 @@ import java.util.regex.Pattern;
 /**
  * Replaces a term in a text value. Plain text is replaced as a whole; rich text is split into markup
  * and text, and only the text between tags is replaced, so attributes (links, image sources, classes),
- * comments and the content of {@code script} and {@code style} elements are never changed.
- * A regular expression runs for at most {@link #REGEX_TIMEOUT_MILLIS} per value, so a pattern with
+ * comments and the content of {@code script} and {@code style} elements are never changed. A {@code >}
+ * inside a quoted attribute value belongs to its tag. In rich text, a match never starts or ends inside a
+ * character reference such as {@code &#39;}.
+ * A regular expression runs for at most {@link #REGEX_TIMEOUT_MILLIS} on one value, and for at most
+ * {@link #REGEX_CALL_TIMEOUT_MILLIS} over all the values that share a {@link RegexBudget}, so a pattern with
  * catastrophic backtracking fails with {@link RegexTimeoutException} instead of holding the thread.
  * A replacement may at most double a value, or add {@link #MAX_ADDED_CHARACTERS} characters to a
  * shorter one; past that it fails with {@link ValueTooLongException}.
@@ -31,14 +35,71 @@ public final class TextReplacer {
     /** Time a regular expression may run on one value. */
     public static final long REGEX_TIMEOUT_MILLIS = 2000;
 
+    /** Time a regular expression may run over all the values of one call. */
+    public static final long REGEX_CALL_TIMEOUT_MILLIS = 10_000;
+
     /**
-     * Thrown when a regular expression runs longer than {@link #REGEX_TIMEOUT_MILLIS} on one value.
+     * Thrown when a regular expression runs longer than its {@link RegexBudget} allows, on one value or over
+     * the values of a call.
      */
     public static final class RegexTimeoutException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
-        RegexTimeoutException() {
-            super("The regular expression took longer than " + REGEX_TIMEOUT_MILLIS + " ms on one value");
+        RegexTimeoutException(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * The time a regular expression may still run in one call: at most {@link #REGEX_TIMEOUT_MILLIS} on one
+     * value, and {@link #REGEX_CALL_TIMEOUT_MILLIS} over all the values replaced with this budget. Create one
+     * per call; not thread-safe.
+     */
+    public static final class RegexBudget {
+        private final long valueMillis;
+        private final long callMillis;
+        private long remainingNanos;
+
+        /** A budget of {@link #REGEX_TIMEOUT_MILLIS} per value and {@link #REGEX_CALL_TIMEOUT_MILLIS} in all. */
+        public RegexBudget() {
+            this(REGEX_TIMEOUT_MILLIS, REGEX_CALL_TIMEOUT_MILLIS);
+        }
+
+        RegexBudget(long valueMillis, long callMillis) {
+            this.valueMillis = valueMillis;
+            this.callMillis = callMillis;
+            this.remainingNanos = callMillis * 1_000_000L;
+        }
+
+        /** The deadline of a value whose replacement starts at {@code start}, a {@link System#nanoTime()}. */
+        private Deadline deadlineFrom(long start) {
+            long valueNanos = valueMillis * 1_000_000L;
+            if (remainingNanos < valueNanos) {
+                return new Deadline(start + remainingNanos,
+                        "The regular expression took longer than " + callMillis + " ms on the values of this call");
+            }
+            return new Deadline(start + valueNanos, "The regular expression took longer than " + valueMillis + " ms on one value");
+        }
+
+        private void spend(long nanos) {
+            remainingNanos -= nanos;
+        }
+    }
+
+    /** The {@link System#nanoTime()} past which a regular expression fails, with the message of that failure. */
+    private static final class Deadline {
+        private final long nanoTime;
+        private final String message;
+
+        private Deadline(long nanoTime, String message) {
+            this.nanoTime = nanoTime;
+            this.message = message;
+        }
+
+        private void check() {
+            if (System.nanoTime() > nanoTime) {
+                throw new RegexTimeoutException(message);
+            }
         }
     }
 
@@ -56,7 +117,9 @@ public final class TextReplacer {
         }
     }
 
-    private static final Pattern MARKUP = Pattern.compile("<!--.*?-->|<[^>]*>", Pattern.DOTALL);
+    private static final String COMMENT_START = "<!--";
+    private static final String COMMENT_END = "-->";
+    private static final Pattern CHARACTER_REFERENCE = Pattern.compile("&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);");
     private static final Pattern RAW_TEXT_OPENING = Pattern.compile("^<(script|style)\\b", Pattern.CASE_INSENSITIVE);
 
     /**
@@ -102,12 +165,9 @@ public final class TextReplacer {
         return apply(value, term, replacement, mode, kind).getValue();
     }
 
-    static String replace(String value, String term, String replacement, Mode mode, TextFields.Kind kind, long regexTimeoutMillis) {
-        return apply(value, term, replacement, mode, kind, regexTimeoutMillis).getValue();
-    }
-
     /**
-     * Replaces every occurrence of the term in the value, and counts the occurrences it changed.
+     * Replaces every occurrence of the term in the value, and counts the occurrences it changed, with a
+     * {@link RegexBudget} of its own.
      *
      * @param value       the current value, may be {@code null}
      * @param term        the term to find; an empty term changes nothing
@@ -117,19 +177,35 @@ public final class TextReplacer {
      * @return the new value and the number of occurrences changed, 0 when nothing changed
      */
     public static Result apply(String value, String term, String replacement, Mode mode, TextFields.Kind kind) {
-        return apply(value, term, replacement, mode, kind, REGEX_TIMEOUT_MILLIS);
+        return apply(value, term, replacement, mode, kind, new RegexBudget());
     }
 
-    static Result apply(String value, String term, String replacement, Mode mode, TextFields.Kind kind, long regexTimeoutMillis) {
-        long deadline = System.nanoTime() + regexTimeoutMillis * 1_000_000L;
+    /**
+     * Replaces every occurrence of the term in the value, and counts the occurrences it changed. The time the
+     * replacement takes is spent from {@code budget}, which the other values of the call share.
+     *
+     * @param budget the time a regular expression may still run in this call
+     * @return the new value and the number of occurrences changed, 0 when nothing changed
+     * @see #apply(String, String, String, Mode, TextFields.Kind)
+     */
+    public static Result apply(String value, String term, String replacement, Mode mode, TextFields.Kind kind, RegexBudget budget) {
         if (value == null || term == null || term.isEmpty()) {
             return new Result(value, 0);
         }
+        long start = System.nanoTime();
+        try {
+            return replaceValue(value, term, replacement, mode, kind, budget.deadlineFrom(start));
+        } finally {
+            budget.spend(System.nanoTime() - start);
+        }
+    }
+
+    private static Result replaceValue(String value, String term, String replacement, Mode mode, TextFields.Kind kind, Deadline deadline) {
         String safeReplacement = replacement == null ? "" : replacement;
         long maxLength = maxLength(value);
         StringBuilder result = new StringBuilder(value.length());
         if (kind != TextFields.Kind.HTML) {
-            int occurrences = replaceText(value, term, safeReplacement, mode, deadline, maxLength, result);
+            int occurrences = replaceText(value, term, safeReplacement, mode, deadline, maxLength, null, result);
             return new Result(checkLength(result, maxLength).toString(), occurrences);
         }
 
@@ -138,19 +214,77 @@ public final class TextReplacer {
         String htmlReplacement = mode == Mode.REGEX ? safeReplacement : escapeText(safeReplacement);
 
         int occurrences = 0;
-        Matcher markup = MARKUP.matcher(value);
         int cursor = 0;
         String rawTextElement = null;
-        while (markup.find()) {
-            occurrences += replaceOutsideRawText(value.substring(cursor, markup.start()), rawTextElement, htmlTerm, htmlReplacement, mode, deadline,
+        while (true) {
+            // In a script or style element, only its end tag is markup
+            int start = rawTextElement == null ? value.indexOf('<', cursor) : indexOfEndTag(value, rawTextElement, cursor);
+            int end = start < 0 ? -1 : markupEnd(value, start);
+            if (end < 0) {
+                break;
+            }
+            occurrences += replaceOutsideRawText(value.substring(cursor, start), rawTextElement, htmlTerm, htmlReplacement, mode, deadline,
                     maxLength, result);
-            String tag = markup.group();
+            String tag = value.substring(start, end);
             result.append(tag);
             rawTextElement = nextRawTextElement(rawTextElement, tag);
-            cursor = markup.end();
+            cursor = end;
         }
         occurrences += replaceOutsideRawText(value.substring(cursor), rawTextElement, htmlTerm, htmlReplacement, mode, deadline, maxLength, result);
         return new Result(checkLength(result, maxLength).toString(), occurrences);
+    }
+
+    /**
+     * The end of the comment or tag that opens at {@code start}, past its {@code >}; the end of the value when an
+     * attribute value of the tag has no closing quote; -1 when nothing closes it, so the {@code <} is text.
+     */
+    private static int markupEnd(String html, int start) {
+        if (html.startsWith(COMMENT_START, start)) {
+            int end = html.indexOf(COMMENT_END, start + COMMENT_START.length());
+            if (end >= 0) {
+                return end + COMMENT_END.length();
+            }
+        }
+        int i = start + 1;
+        while (i < html.length()) {
+            char c = html.charAt(i);
+            if (c == '>') {
+                return i + 1;
+            }
+            i = c == '=' ? afterAttributeValue(html, i + 1) : i + 1;
+            if (i < 0) {
+                return html.length();
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Where the tag goes on after the value of an attribute, whose {@code =} ends just before {@code from}: past
+     * the closing quote of a quoted value, at {@code from} for a value without quotes; -1 when the closing quote is
+     * missing.
+     */
+    private static int afterAttributeValue(String html, int from) {
+        int i = from;
+        while (i < html.length() && Character.isWhitespace(html.charAt(i))) {
+            i++;
+        }
+        if (i == html.length() || (html.charAt(i) != '"' && html.charAt(i) != '\'')) {
+            return from;
+        }
+        int close = html.indexOf(html.charAt(i), i + 1);
+        return close < 0 ? -1 : close + 1;
+    }
+
+    /** The index of the end tag of the element, {@code </script} for {@code script}, at or after {@code from}; -1 if none. */
+    private static int indexOfEndTag(String html, String element, int from) {
+        String endTag = "</" + element;
+        for (int i = html.indexOf('<', from); i >= 0; i = html.indexOf('<', i + 1)) {
+            if (html.regionMatches(true, i, endTag, 0, endTag.length())) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /**
@@ -169,13 +303,23 @@ public final class TextReplacer {
     }
 
     // The content of a script or style element is copied as it is
-    private static int replaceOutsideRawText(String text, String rawTextElement, String term, String replacement, Mode mode, long deadline,
+    private static int replaceOutsideRawText(String text, String rawTextElement, String term, String replacement, Mode mode, Deadline deadline,
                                              long maxLength, StringBuilder result) {
         if (rawTextElement != null) {
             result.append(text);
             return 0;
         }
-        return replaceText(text, term, replacement, mode, deadline, maxLength, result);
+        return replaceText(text, term, replacement, mode, deadline, maxLength, insideCharacterReferences(text), result);
+    }
+
+    /** The positions strictly inside the character references of HTML text, such as those of "#39" in "&#39;". */
+    private static BitSet insideCharacterReferences(String text) {
+        BitSet inside = new BitSet(text.length());
+        Matcher reference = CHARACTER_REFERENCE.matcher(text);
+        while (reference.find()) {
+            inside.set(reference.start() + 1, reference.end());
+        }
+        return inside;
     }
 
     private static String nextRawTextElement(String current, String tag) {
@@ -188,11 +332,12 @@ public final class TextReplacer {
 
     /**
      * Appends the text, with each occurrence of the term replaced, to the result, as {@link Matcher#replaceAll(String)}
-     * does, and returns the number of occurrences whose replacement differs from them. Fails as soon as the result
-     * is longer than {@code maxLength}.
+     * does, and returns the number of occurrences whose replacement differs from them. An occurrence that starts or
+     * ends at a position of {@code protectedPositions}, when given, is left as it is. Fails as soon as the result is
+     * longer than {@code maxLength}.
      */
-    private static int replaceText(String text, String term, String replacement, Mode mode, long deadline, long maxLength,
-                                   StringBuilder result) {
+    private static int replaceText(String text, String term, String replacement, Mode mode, Deadline deadline, long maxLength,
+                                   BitSet protectedPositions, StringBuilder result) {
         if (text.isEmpty()) {
             return 0;
         }
@@ -216,6 +361,9 @@ public final class TextReplacer {
         int occurrences = 0;
         int copied = 0;
         while (matcher.find()) {
+            if (protectedPositions != null && (protectedPositions.get(matcher.start()) || protectedPositions.get(matcher.end()))) {
+                continue;
+            }
             int replacementStart = result.length() + matcher.start() - copied;
             matcher.appendReplacement(result, matcherReplacement);
             checkLength(result, maxLength);
@@ -239,18 +387,16 @@ public final class TextReplacer {
      */
     private static final class DeadlineCharSequence implements CharSequence {
         private final CharSequence inner;
-        private final long deadline;
+        private final Deadline deadline;
 
-        DeadlineCharSequence(CharSequence inner, long deadline) {
+        DeadlineCharSequence(CharSequence inner, Deadline deadline) {
             this.inner = inner;
             this.deadline = deadline;
         }
 
         @Override
         public char charAt(int index) {
-            if (System.nanoTime() > deadline) {
-                throw new RegexTimeoutException();
-            }
+            deadline.check();
             return inner.charAt(index);
         }
 

@@ -40,6 +40,8 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   a row is selected. "Replace" alone now labels only the dialog's button that changes content. The chip
   beside the results heading counts the selected properties; for one row it says "1 selected" ("1
   sélectionné"), where the French chip said "1 sélectionnés".
+- A row whose rich text links to an item or an image that no longer exists cannot be selected, and says
+  why: a replacement would remove the link (Jahia/search-and-replace-jcontent#69).
 - The search field is a Moonstone `SearchInput`, as the search fields of jContent. Its cross empties the
   term, the results and the selection; the filters stay in the bar for the next search. The Clear Search button of
   the header is gone.
@@ -149,10 +151,29 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
 - A replacement may at most double the text of a property, or add 10,000 characters to a shorter text.
   Past that, `previewReplace` gives the item an error and `replaceInNodes` lists it in `failedNodes`;
   its text stays as it is.
+- A regular expression runs for at most 2 seconds on one value and 10 seconds on all the values of one
+  call. Past that, each item whose value it still reads gets the error: `previewReplace` gives it an
+  error, and `replaceInNodes` lists it in `failedNodes`.
+- `searchNodes` skips at most 10,000 items: a larger `offset` is refused with its message.
 - `previewReplace` and `replaceInNodes` refuse a translation node named as an item, as they refuse an item
   outside the site: "Node not found in site", and nothing is written. Before, a request in one language
   that named the translation node of another language wrote that language's text, replaced, into its own
   language (Jahia/search-and-replace-jcontent#50).
+- A replacement in a rich text keeps its links to pages and its images of the media library as Jahia
+  stores them: their placeholders and their `j:referenceInField` children stay as they are
+  (Jahia/search-and-replace-jcontent#69). A `>` inside a quoted attribute value, such as
+  `title="a > b"`, no longer ends the tag: the address of a link after it was replaced as text, which
+  pointed the link to another page. A rich text with a link or an image whose target no longer exists is
+  not replaced: `searchNodes` gives its match the reason `MISSING_LINK_TARGET`, `previewReplace` gives
+  the item an error, and `replaceInNodes` lists it in `failedNodes`. Before, the replacement saved the
+  link as `#` and the image as `/missing-image.png`, and removed their references. A replacement that
+  would change the links of a rich text, such as a regular expression that adds a link to a page, fails
+  for that item.
+- In rich text, a match no longer starts or ends inside a character reference
+  (Jahia/search-and-replace-jcontent#70). Replacing `39` with `40` in `L&#39;agence a 39 ans` changed
+  `&#39;`, an apostrophe, into `&#40;`, an opening parenthesis, and counted 2 occurrences; it now gives
+  `L&#39;agence a 40 ans` and counts 1. A match inside a character reference only, such as `nbsp`, is
+  listed as not replaceable.
 - `previewReplaceSummary` has `failedItems`: the selected items whose preview carries an error. They
   count nothing else.
 - The `label` of a match of `searchNodes` is the label of its definition, as in `previewReplace`.
@@ -189,6 +210,11 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   jContent app and its rules; 1.1.0 still described a Content Editor tool and recursive matching.
 - `package.json` follows the pom version (2.0.0-SNAPSHOT): `release:prepare` bumps the pom only, so the
   1.1.0 jar carried `"version": "1.1.0-SNAPSHOT"` in `javascript/apps/package.json`.
+
+### Breaking
+
+- `nodeTypeProperties` takes a `siteKey`, as `nodeTypes` does, and requires the searchAndReplace
+  permission on that site, as the other fields do. A call without `siteKey` fails validation.
 
 ## 1.1.0 (2026-10-25)
 

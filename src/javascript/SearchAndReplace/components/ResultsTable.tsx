@@ -47,7 +47,8 @@ const REASON_KEYS: Record<NotReplaceableReason, string> = {
     NOT_A_TEXT_FIELD: 'label.reasonNotATextField',
     DIFFERENT_SPELLING: 'label.reasonDifferentSpelling',
     SYSTEM_NAME: 'label.reasonSystemName',
-    REFERENCE: 'label.reasonReference'
+    REFERENCE: 'label.reasonReference',
+    MISSING_LINK_TARGET: 'label.reasonMissingLinkTarget'
 };
 
 const reasonKey = (row: ResultRow) => REASON_KEYS[row.notReplaceableReason || 'NOT_A_TEXT_FIELD'];

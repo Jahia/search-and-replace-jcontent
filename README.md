@@ -52,7 +52,7 @@ It provides:
     path outside the site, with a `.` or `..` segment, or with no item the user can read is refused.
   - `properties` (optional property-name whitelist)
 - Results: through the full-text index, at most `limit` items (default 200, maximum 1000) after
-  `offset` items; `truncated` tells that more exist. Each item lists its own matching properties, one
+  `offset` items (at most 10,000); `truncated` tells that more exist. Each item lists its own matching properties, one
   match per property; the matching values of a multiple property make one match. The UI asks for 200
   items and shows one row per matching property, so it can show more rows than items; it says so when
   truncated.
@@ -74,7 +74,8 @@ It provides:
 - A match is **replaceable** when it is a text field and the replacement would change it. Other matches
   carry `notReplaceableReason`: `NOT_A_TEXT_FIELD` (system property, link, list value),
   `DIFFERENT_SPELLING` (only inside markup, with other accents, "cafe" for "Café", or split by
-  formatting), `SYSTEM_NAME` or `REFERENCE`. The UI shows such a row muted, with the reason, and its
+  formatting), `SYSTEM_NAME`, `REFERENCE` or `MISSING_LINK_TARGET` (a rich text with a link or an image
+  whose target no longer exists, which a replacement would remove). The UI shows such a row muted, with the reason, and its
   checkbox greyed out: it cannot be selected. Filters, sorting and paging treat it as any other row.
 
 ### Replace
@@ -86,10 +87,12 @@ It provides:
   it: not the content of a page's areas, not a sub-page. Example: a news with "Jahia" in its title and
   its body gives two rows; selecting the body row only leaves the title as it is.
 - **One save per item:** an item that fails (missing right, lock, regular expression timeout, text
-  made too long) is reported in `failedNodes` with its path, its partial changes are discarded, and the other items are
+  made too long, a link of a rich text it would remove or change) is reported in `failedNodes` with its path, its partial changes are discarded, and the other items are
   kept. Items with nothing to replace are listed in `unchangedNodes`. At most 200 items and 2000
   properties per call.
-- **Regular expressions** run for at most 2 seconds per value.
+- **Regular expressions** run for at most 2 seconds on one value, and 10 seconds on all the values of
+  one call. Past that, each item whose value it still reads gets the error too. Example: a call whose
+  first five values each take 2 seconds has no time left for the sixth.
 - **Length:** a replacement may at most double a value, or add 10,000 characters to a shorter one. Past
   that the item keeps its text: `previewReplace` gives it an `error`, and `replaceInNodes` lists it in
   `failedNodes`. Example: a 40-character title may become 10,040 characters long at most.
@@ -98,9 +101,21 @@ It provides:
   without a choicelist, outside the system namespaces (`jcr:title` and `jcr:description` excepted).
   URLs (`j:url`), tags, segment definitions (`wem:*`), node names and choicelist keys are never changed,
   even when named; search shows such matches as read-only.
-- **Rich text:** only the text between tags is replaced. Attributes (`href`, `src`, `title`), comments,
-  `script` and `style` are left as they are, and the replacement is written as text (`&`, `<`, `>`
-  escaped).
+- **Rich text:** only the text between tags is replaced. Attributes (`href`, `src`, `title`, `alt`),
+  comments, `script` and `style` are left as they are, and the replacement is written as text (`&`, `<`,
+  `>` escaped). A `>` inside a quoted attribute value belongs to its tag.
+- **Character references:** in rich text, a match never starts or ends inside a character reference, such
+  as `&#39;` or `&nbsp;`. Example: in `L&#39;agence a 39 ans`, replacing `39` with `40` gives
+  `L&#39;agence a 40 ans`. A term that holds `&`, `<` or `>` still replaces that character, written
+  `&amp;`, `&lt;` or `&gt;`.
+- **Links and images of a rich text:** Jahia stores a link to a page or an image of the media library as a
+  placeholder, such as `##ref:link1##`, and a `j:referenceInField` child of the item that names the
+  target. A replacement keeps both as they are. A rich text with a link or an image whose target no longer
+  exists is not replaced, since its save would remove the link: `previewReplace` gives the item an `error`
+  and `replaceInNodes` lists it in `failedNodes`. A replacement that would change a link, such as a
+  regular expression that adds a link to a page, fails for its item. Example: "See our offices", where
+  "our offices" links to /sites/luxe/home/offices, with `offices` replaced by `agencies`, gives "See our
+  agencies", and the link still opens /sites/luxe/home/offices.
 - **Language:** i18n fields are read and written in the selected language only.
 
 ### UI
@@ -214,7 +229,7 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
 ### Query operations
 - `searchNodes(termToSearch, siteKey, language, filters, limit, offset, deepSearch, matchCase)`
 - `nodeTypes(siteKey)`
-- `nodeTypeProperties(nodeType)`
+- `nodeTypeProperties(siteKey, nodeType)`
 - `previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`:
   one preview per item, in the order of `properties`, with each of its properties that
   `replaceInNodes` would change, without writing; an item that cannot be read gets an `error` instead
@@ -342,7 +357,8 @@ only.
 - User inputs are validated (`siteKey`, `language`, `nodeType`, property names, regex pattern).
 - HTML shown in previews/results is sanitized (scriptable elements and unsafe attributes removed).
 - The jContent app is shown only to users holding the permission on a site where the module is enabled.
-- A `REGEX` replacement stops after 2 seconds on one value (the node is reported as failed).
+- A `REGEX` replacement stops after 2 seconds on one value, and 10 seconds on all the values of one call
+  (the node is reported as failed).
 - Argument errors (invalid site key, too many items or properties, invalid property name, invalid regular
   expression) are returned with their message.
 
@@ -355,7 +371,8 @@ only.
 - Guardrails:
   - `limit`: default 200, maximum 1000 items per search
   - 200 items and 2000 properties per replacement and per preview
-  - 2 seconds per value for a regular expression
+  - 2 seconds per value and 10 seconds per call for a regular expression
+  - `offset`: at most 10,000 items skipped
   - a replacement at most doubles a value, or adds 10,000 characters to a shorter one
   - `MAX_SCAN_CANDIDATES = 250000`
   - `MAX_SEARCH_TERM_LENGTH = 512`

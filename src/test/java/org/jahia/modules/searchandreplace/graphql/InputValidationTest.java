@@ -93,4 +93,13 @@ public class InputValidationTest {
         assertEquals(InputValidation.MAX_PROPERTIES_PER_REPLACE,
                 InputValidation.groupProperties(properties.subList(1, properties.size())).get("node").size());
     }
+
+    @Test
+    public void aSearchSkipsAtMostTenThousandRows() {
+        assertEquals(0, InputValidation.resolveOffset(null));
+        assertEquals(0, InputValidation.resolveOffset(-5));
+        assertEquals(400, InputValidation.resolveOffset(400));
+        assertEquals(InputValidation.MAX_OFFSET, InputValidation.resolveOffset(10_000));
+        assertThrows(BaseGqlClientException.class, () -> InputValidation.resolveOffset(10_001));
+    }
 }

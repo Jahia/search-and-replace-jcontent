@@ -105,6 +105,10 @@ export function matchesOf(nodes: SearchNode[], path: string): PropertyMatch[] {
     return node!.matchingProperties;
 }
 
+export const NODE_TYPE_PROPERTIES = `query NodeTypeProperties($siteKey: String!, $nodeType: String!) {
+    searchAndReplace { nodeTypeProperties(siteKey: $siteKey, nodeType: $nodeType) { name } }
+}`;
+
 export type PropertyRef = {nodeUuid: string; name: string};
 
 export function props(nodeUuid: string, ...names: string[]): PropertyRef[] {

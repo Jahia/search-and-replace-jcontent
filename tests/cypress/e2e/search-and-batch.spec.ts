@@ -45,7 +45,9 @@ describe('Search and replace - search bounds and batches', () => {
                 text('gizmo-once', 'Gizmo one'),
                 text('gizmo-twice', 'Gizmo and gizmo'),
                 text('nomatch', 'nothing here'),
-                text('sprocket', 'Named after the term')
+                text('sprocket', 'Named after the term'),
+                ...[1, 2, 3, 4, 5].map(i => text(`slow${i}`, slowText)),
+                text('quick-late', 'xaab')
             ]
         });
         addNodeTree(`/sites/${siteKey}/home`, {
@@ -76,6 +78,15 @@ describe('Search and replace - search bounds and batches', () => {
                 const paths = [...page1.nodes, ...page2.nodes].map((n: {path: string}) => n.path);
                 expect(new Set(paths)).to.have.property('size', 3);
             });
+        });
+    });
+
+    it('skips at most 10,000 rows', () => {
+        gqlOk(admin, SEARCH, {siteKey, term: 'widget', language: 'en', offset: 10000})
+            .its('searchAndReplace.searchNodes.nodes').should('have.length', 0);
+        gql(admin, SEARCH, {siteKey, term: 'widget', language: 'en', offset: 10001}).then(body => {
+            expect(body.errors, 'the offset is refused').to.have.length.greaterThan(0);
+            expect(body.errors![0].message).to.contain('The offset is at most 10000');
         });
     });
 
@@ -195,6 +206,30 @@ describe('Search and replace - search bounds and batches', () => {
         });
         readProperty(pagePath, 'jcr:title', 'en').its('value').should('eq', 'aab page');
         readProperty(`${folder}/quick`, 'text', 'en').its('value').should('eq', 'xz');
+    });
+
+    it('gives a regular expression 2 seconds on one value and 10 seconds on the values of one call', () => {
+        const uuids: string[] = [];
+        [1, 2, 3, 4, 5].forEach(i => uuidOf(`${folder}/slow${i}`).then(uuid => uuids.push(uuid)));
+        uuidOf(`${folder}/quick-late`).then(uuid => uuids.push(uuid));
+        cy.then(() => {
+            const properties = uuids.flatMap(uuid => props(uuid, 'text'));
+            const started = Date.now();
+            gqlOk(admin, PREVIEW, {siteKey, properties, term: slowRegex, replacement: 'z', language: 'en', mode: 'REGEX'})
+                .its('searchAndReplace.previewReplace').should(previews => {
+                    expect(previews).to.have.length(6);
+                    expect(previews[0].error).to.contain('2000 ms on one value');
+                    // Five values of 2 seconds spend the time of the call: the last item, quick on its own, gets none
+                    expect(previews[5].error).to.contain('10000 ms on the values of this call');
+                    expect(previews[5].propertyPreviews).to.be.empty;
+                    expect(Date.now() - started, 'the call stopped at its time limit').to.be.lessThan(20000);
+                });
+        });
+        // A call of its own has its own time
+        uuidOf(`${folder}/quick-late`).then(uuid => {
+            gqlOk(admin, PREVIEW, {siteKey, properties: props(uuid, 'text'), term: slowRegex, replacement: 'z', language: 'en', mode: 'REGEX'})
+                .its('searchAndReplace.previewReplace.0.propertyPreviews.0.newValue').should('eq', 'xz');
+        });
     });
 
     it('leaves an item unchanged when the replacement would make its text too long, and replaces the others', () => {

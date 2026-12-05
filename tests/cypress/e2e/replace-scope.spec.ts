@@ -1,6 +1,7 @@
 import {deleteUser} from '@jahia/cypress';
 import {
     PREVIEW,
+    PREVIEW_SUMMARY,
     REPLACE,
     SEARCH,
     SearchNode,
@@ -25,6 +26,9 @@ describe('Search and replace - selected properties and text fields', () => {
     const richPath = `/sites/${siteKey}/contents/snr/acme-rich`;
     const richEn = '<p>Acme sells <a href="https://acme.example/acme" title="acme">Acme tools</a></p><!-- acme -->';
     const richFr = '<p>Le café Acme</p>';
+    // An editor reads "L'agence a 39 ans : 39 agences."
+    const agesPath = `/sites/${siteKey}/contents/snr/ages`;
+    const agesEn = '<p>L&#39;agence a 39 ans&nbsp;: 39 agences.</p>';
     const officesPath = `/sites/${siteKey}/contents/offices`;
     const agencyPath = `${officesPath}/agence-paris`;
     const agencyFolderPath = `${officesPath}/agence-docs`;
@@ -62,6 +66,8 @@ describe('Search and replace - selected properties and text fields', () => {
                     {name: 'text', language: 'fr', value: richFr},
                     {name: 'j:tagList', values: ['acme']}
                 ]
+            }, {
+                name: 'ages', primaryNodeType: 'jnt:bigText', properties: [{name: 'text', language: 'en', value: agesEn}]
             }]
         });
         addNodeTree(`/sites/${siteKey}/contents`, {
@@ -216,6 +222,21 @@ describe('Search and replace - selected properties and text fields', () => {
             .should('eq', '<p>Globex sells <a href="https://acme.example/acme" title="acme">Globex tools</a></p><!-- acme -->');
         readProperty(richPath, 'text', 'fr').its('value').should('eq', richFr);
         readProperty(richPath, 'j:tagList').its('values').should('deep.eq', ['acme']);
+    });
+
+    it('never replaces a part of a character reference of rich text', () => {
+        readProperty(agesPath, 'text', 'en').its('value').should('eq', agesEn);
+        // A match inside "&nbsp;" only is listed, but not replaceable
+        gqlOk(admin, SEARCH, {siteKey, term: 'nbsp', language: 'en', deepSearch: true}).then(data => {
+            const ages = data.searchAndReplace.searchNodes.nodes.find((n: {path: string}) => n.path === agesPath);
+            expect(ages.matchingProperties[0].notReplaceableReason).to.eq('DIFFERENT_SPELLING');
+        });
+        uuidOf(agesPath).then(uuid => {
+            const variables = {siteKey, properties: props(uuid, 'text'), term: '39', replacement: '40', language: 'en'};
+            gqlOk(admin, PREVIEW_SUMMARY, variables).its('searchAndReplace.previewReplaceSummary.occurrences').should('eq', 2);
+            gqlOk(admin, REPLACE, variables).its('searchAndReplace.replaceInNodes.totalPropertiesUpdated').should('eq', 1);
+        });
+        readProperty(agesPath, 'text', 'en').its('value').should('eq', '<p>L&#39;agence a 40 ans&nbsp;: 40 agences.</p>');
     });
 
     it('refuses a translation node named as an item, so a request writes in its own language only', () => {
