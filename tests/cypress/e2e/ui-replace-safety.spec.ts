@@ -2,22 +2,7 @@ import {deleteUser} from '@jahia/cypress';
 import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, uuidOf} from '../support/snr';
 import {ALL_KINDS_TYPE, installTestDefinitions, uninstallTestDefinitions} from '../support/testDefinitions';
 import {Snapshot, edited, expectChanges, publishAll, snapshot} from '../support/snapshot';
-
-/**
- * The editor's flow in jContent, with real clicks: search, select some rows, replace, then read every
- * stored value of the site in both workspaces and both languages. Only the selected pairs of item and
- * property change: not a row left unselected, not a row selected before a new search or a change of language,
- * not a row that cannot be replaced, not the other language, not the live workspace. Each test uses its
- * own term, so the tests do not depend on each other. Kept apart from the API specs, as ui-flow.spec.ts:
- * a back-office login takes a licence seat.
- */
-
-type GraphqlOperation = {operationName?: string; variables?: {properties?: Array<{nodeUuid: string; name: string}>; language?: string}};
-
-const replaceOperation = (body: GraphqlOperation | GraphqlOperation[]): GraphqlOperation | undefined =>
-    ([] as GraphqlOperation[]).concat(body).find(op => op?.operationName === 'ReplaceInNodesMutation');
-
-const numbers = (count: number) => Array.from({length: count}, (_, index) => String(index + 1).padStart(2, '0'));
+import {numbers, operationOf, search} from '../support/ui';
 
 describe('Search and replace - jContent replaces the selected rows only', () => {
     const siteKey = 'snr-ui-safety';
@@ -38,7 +23,6 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
     before(() => {
         installTestDefinitions();
         createTestSite(siteKey);
-        // No system name holds a term, so each item gives one row per text field
         addNodeTree(contents, {
             name: 'family-a', type: 'jnt:contentFolder',
             children: numbers(30).map(number => text(`w-${number}`, `Wombat ${number}`, `Wombat fr ${number}`))
@@ -56,7 +40,6 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
             name: 'family-c', type: 'jnt:contentFolder',
             children: ['1', '2', '3'].map(number => text(`b-${number}`, `Bilby en ${number}`, `Bilby fr ${number}`))
         });
-        // The names that start with "a-" sort first: their rows, that cannot be replaced, are on the first page
         addNodeTree(contents, {
             name: 'family-d', type: 'jnt:contentFolder',
             children: [
@@ -83,7 +66,7 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
 
     beforeEach(() => {
         cy.intercept('POST', '**/modules/graphql', req => {
-            if (replaceOperation(req.body)) {
+            if (operationOf(req.body, 'ReplaceInNodesMutation')) {
                 req.alias = 'replace';
             }
         });
@@ -98,13 +81,6 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
         uninstallTestDefinitions();
     });
 
-    const search = (term: string) => {
-        cy.login(admin.username, admin.password);
-        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
-        cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type(`${term}{enter}`);
-    };
-
-    // Clicks as an editor does: no force, so a control that cannot be clicked fails the test
     const tick = (rowText: string) => cy.contains('table tbody tr', rowText).find('input[type=checkbox]').click();
 
     const showRowsPerPage = (count: number) => {
@@ -122,21 +98,20 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
         cy.contains('Replace completed successfully!').should('be.visible');
     };
 
-    /** The request the app sent names exactly these pairs, in this language. */
     const expectSentPairs = (language: string, pairs: Array<[string, string]>) => {
         const expected: string[] = [];
         pairs.forEach(([path, name]) => uuidOf(path).then(uuid => expected.push(`${uuid} ${name}`)));
         cy.wait('@replace').its('request.body').then(body => {
-            const operation = replaceOperation(body)!;
+            const operation = operationOf(body, 'ReplaceInNodesMutation')!;
             expect(operation.variables?.language, 'language').to.eq(language);
             const sent = (operation.variables?.properties || []).map(property => `${property.nodeUuid} ${property.name}`);
             expect(sent.sort(), 'the pairs the app sent').to.deep.eq(expected.sort());
         });
     };
 
-    it('replaces the rows selected on two pages and after a change of sort, and no other row', () => {
+    it('replaces the rows selected on two pages and after a sort, which keeps the selection and shows the first page, and no other row', () => {
         snapshot(tree).then((before: Snapshot) => {
-            search('wombat');
+            search(admin, siteKey, 'wombat');
             cy.get('table tbody tr').should('have.length', 30);
             showRowsPerPage(25);
             cy.get('table tbody tr').should('have.length', 25);
@@ -146,7 +121,6 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
             cy.get('table tbody tr').should('have.length', 5);
             tick('Wombat 28');
             cy.get('[data-snr-role="selected-count"]').should('have.text', '3 selected');
-            // A sort keeps the selection and goes back to the first page
             cy.contains('table thead th', 'Name').click();
             cy.contains('table thead th', 'Name').should('have.attr', 'aria-sort', 'descending');
             cy.get('table tbody tr').first().should('contain.text', 'Wombat 30');
@@ -166,7 +140,7 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
 
     it('keeps the selection when a filter changes, drops it at the next search, and replaces only the row selected after it', () => {
         snapshot(tree).then((before: Snapshot) => {
-            search('quokka');
+            search(admin, siteKey, 'quokka');
             cy.get('table tbody tr').should('have.length', 4);
             tick('Quokka text 1');
             cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
@@ -175,7 +149,6 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
                 cy.get('input[value="jnt:bigText"]').check();
                 cy.contains('button', 'Close').click();
             });
-            // The filter waits for the next search: the rows and the selection stay
             cy.get('table tbody tr').should('have.length', 4);
             cy.get('table tbody input[type=checkbox]:checked').should('have.length', 1);
             cy.get('[data-snr-role="search"]').click();
@@ -193,7 +166,7 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
 
     it('drops the selection when the language changes, and replaces in the language searched only', () => {
         snapshot(tree).then((before: Snapshot) => {
-            search('bilby');
+            search(admin, siteKey, 'bilby');
             cy.get('table tbody tr').should('have.length', 3);
             tick('Bilby en 1');
             tick('Bilby en 2');
@@ -213,18 +186,16 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
         });
     });
 
-    it('selects with the header the rows of the page that can be replaced only, and replaces those', () => {
+    it('selects with the header the rows of the page that can be replaced only, not those of the next page, and replaces those', () => {
         const firstPage = numbers(17);
         snapshot(tree).then((before: Snapshot) => {
-            search('potoroo');
-            // 26 texts, 2 text fields of a-kinds, 6 places a replacement never changes
+            search(admin, siteKey, 'potoroo');
             cy.get('table tbody tr').should('have.length', 34);
             showRowsPerPage(25);
             cy.get('table tbody tr[data-snr-replaceable="false"]').should('have.length', 6).each($row => {
                 cy.wrap($row).find('input[type=checkbox]').should('have.css', 'pointer-events', 'none');
             });
             cy.contains('table tbody tr', 'potoroo-named').should('have.attr', 'data-snr-replaceable', 'false');
-            // A click on a row that cannot be replaced selects nothing
             cy.contains('table tbody tr[data-snr-replaceable="false"]', 'code-potoroo').find('td').last().prev().click();
             cy.get('[data-snr-role="replace"]').should('be.disabled');
             cy.get('table thead input[type=checkbox]').click();
@@ -236,7 +207,6 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
             cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
             cy.get('table thead input[type=checkbox]').should('not.be.checked').click();
             cy.get('[data-snr-role="selected-count"]').should('have.text', `${firstPage.length + 2} selected`);
-            // The rows of the next page stay unselected
             cy.get('table').next().find('[data-testid="pagination-button-next-page"]').click();
             cy.get('table tbody tr').should('have.length', 9);
             cy.get('table tbody input[type=checkbox]:checked').should('not.exist');

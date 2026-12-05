@@ -1,24 +1,12 @@
-/**
- * A test module that declares one property of each kind, so the specs can check every kind on its own.
- * No content type of Jahia or Digitall has a Double, a Decimal or a Reference outside the system
- * namespaces. The suite builds the jar in the browser (a manifest and a CND, stored without compression)
- * and installs it with the provisioning API, so nothing binary is kept in the repository.
- */
-
 import {StringDictionary} from '@jahia/cypress';
 import {asRoot, gqlOk} from './snr';
 
-export const TEST_MODULE = 'search-and-replace-test-definitions';
+const TEST_MODULE = 'search-and-replace-test-definitions';
 const TEST_MODULE_VERSION = '1.0.0';
 
-/** The type of the test items: the name of each property says its kind. */
 export const ALL_KINDS_TYPE = 'snrtest:allKinds';
 
-/**
- * The properties smallText, richText, areaText and multiText are text fields: a replacement may change
- * them. Every other property holds the term too, but is not a text field. The protected one gets its
- * value at creation, since no session may set a protected property.
- */
+// No session may set a protected property: protectedText gets its value at creation
 const CND = `<jnt = 'http://www.jahia.org/jahia/nt/1.0'>
 <jmix = 'http://www.jahia.org/jahia/mix/1.0'>
 <snrtest = 'http://www.jahia.org/search-and-replace/test/nt/1.0'>
@@ -42,6 +30,7 @@ const CND = `<jnt = 'http://www.jahia.org/jahia/nt/1.0'>
  - weakReference (weakreference)
  - reference (reference)
  - multiLong (long) multiple
+ - snrtest:unlabelled (string)
 
 [snrtest:residual] > jnt:content, jmix:droppableContent, jmix:editorialContent
  - * (string)
@@ -93,7 +82,6 @@ const crc32 = (bytes: Uint8Array): number => {
 const u16 = (n: number): string => String.fromCharCode(n & 0xFF, (n >>> 8) & 0xFF);
 const u32 = (n: number): string => u16(n & 0xFFFF) + u16(n >>> 16);
 
-/** A zip archive with no compression, as a binary string (one character per byte). */
 const storedZip = (files: Array<{name: string; content: string}>): string => {
     let local = '';
     let central = '';
@@ -109,7 +97,6 @@ const storedZip = (files: Array<{name: string; content: string}>): string => {
         u32(central.length) + u32(local.length) + u16(0);
 };
 
-/** Installs and starts the test module, and checks that Jahia knows its types. */
 export function installTestDefinitions(): void {
     const jar = storedZip([
         {name: 'META-INF/MANIFEST.MF', content: manifest()},
@@ -125,7 +112,6 @@ export function installTestDefinitions(): void {
     gqlOk(asRoot(), `{ jcr { nodeTypes(filter: {includeTypes: ["${ALL_KINDS_TYPE}"]}) { nodes { name } } } }`).its('jcr.nodeTypes.nodes').should('deep.eq', [{name: ALL_KINDS_TYPE}]);
 }
 
-/** Uninstalls the test module; call it once its items are deleted. */
 export function uninstallTestDefinitions(): void {
     cy.runProvisioningScript({
         script: [{uninstallBundle: `org.jahia.pm.modules/${TEST_MODULE}/${TEST_MODULE_VERSION}`}]

@@ -3,13 +3,6 @@ import {REPLACE, TestUser, addNodeTree, createTestSite, createTestUser, deleteTe
 import {ALL_KINDS_TYPE, installTestDefinitions, uninstallTestDefinitions} from '../support/testDefinitions';
 import {edited, expectChanges, publishAll, snapshot} from '../support/snapshot';
 
-/**
- * A replacement changes the pairs of item and property it names, and nothing else. Every value of the
- * site is read before and after, in both workspaces and both languages: another property of the same
- * item, another item, the area content and the sub-page of a page, the other language and the live
- * workspace stay as they were, and only the items changed get a new save stamp. The jContent flow,
- * with its selection over pages, filters and languages, is ui-replace-safety.spec.ts.
- */
 describe('Search and replace - the named pairs only', () => {
     const siteKey = 'snr-selection';
     const tree = [`/sites/${siteKey}/home`, `/sites/${siteKey}/contents`];
@@ -107,9 +100,8 @@ describe('Search and replace - the named pairs only', () => {
         });
     });
 
-    it('replaces a pair named twice once', () => {
+    it('replaces a pair named twice once, so the term the replacement holds is not replaced again', () => {
         snapshot(tree).then(before => {
-            // A second pass would find the term again in the replacement
             replace([{path: itemPath('04'), names: ['text', 'text']}, {path: itemPath('04'), names: ['text']}], 'bilby', 'Big bilby', 'en')
                 .its('totalPropertiesUpdated').should('eq', 1);
             snapshot(tree).then(after => expectChanges(before, after, {

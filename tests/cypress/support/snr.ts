@@ -95,9 +95,18 @@ export const SEARCH = `query Search($siteKey: String!, $term: String!, $language
     }
 }`;
 
+export type PropertyMatch = {name: string; label: string; value: string; replaceable: boolean; notReplaceableReason: string | null};
+
+export type SearchNode = {uuid: string; path: string; matchingProperties: PropertyMatch[]};
+
+export function matchesOf(nodes: SearchNode[], path: string): PropertyMatch[] {
+    const node = nodes.find(candidate => candidate.path === path);
+    expect(node, `${path} is a result`).to.exist;
+    return node!.matchingProperties;
+}
+
 export type PropertyRef = {nodeUuid: string; name: string};
 
-/** The properties `names` of the item `nodeUuid`, as previewReplace and replaceInNodes take them. */
 export function props(nodeUuid: string, ...names: string[]): PropertyRef[] {
     return names.map(name => ({nodeUuid, name}));
 }
@@ -117,7 +126,7 @@ export const PREVIEW = `query Preview($siteKey: String!, $properties: [InputSear
     searchAndReplace {
         previewReplace(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
                 language: $language, searchMode: $mode) {
-            nodeUuid nodePath error propertyPreviews { name currentValue newValue }
+            nodeUuid nodePath error propertyPreviews { name label currentValue newValue }
         }
     }
 }`;

@@ -3,6 +3,7 @@ import {
     PREVIEW,
     REPLACE,
     SEARCH,
+    SearchNode,
     TestUser,
     addNodeTree,
     createTestSite,
@@ -10,18 +11,12 @@ import {
     deleteTestSite,
     gql,
     gqlOk,
+    matchesOf,
     props,
     readProperty,
     uuidOf
 } from '../support/snr';
 
-/**
- * What a search costs and what a batch replacement promises: bounded result pages, a deep scan only
- * on request, the case of the term kept on request, matches that replace would not change shown as
- * such, one save per item (a failing item leaves nothing behind and does not stop the others), a
- * regular expression time limit, a bound on the length a replacement gives a text, and a cap on the batch
- * size.
- */
 describe('Search and replace - search bounds and batches', () => {
     const siteKey = 'snr-batch';
     const folder = `/sites/${siteKey}/contents/snr`;
@@ -49,11 +44,10 @@ describe('Search and replace - search bounds and batches', () => {
                 text('case-both', 'Acme and ACME'),
                 text('gizmo-once', 'Gizmo one'),
                 text('gizmo-twice', 'Gizmo and gizmo'),
-                text('nomatch', 'nothing here')
+                text('nomatch', 'nothing here'),
+                text('sprocket', 'Named after the term')
             ]
         });
-        // The page title matches the pattern quickly, its description makes it time out: the title change
-        // is set on the session before the failure and must not be saved with the next item.
         addNodeTree(`/sites/${siteKey}/home`, {
             name: 'snr-batch-page', type: 'jnt:page',
             props: [
@@ -131,13 +125,16 @@ describe('Search and replace - search bounds and batches', () => {
         });
     });
 
-    it('keeps the results at the path of the path filter or below it, and refuses a path outside the site', () => {
+    it('keeps the results at the path of the path filter, the item at that path included, or below it, and refuses a path outside the site', () => {
         const pathsOf = (path: string) => gqlOk(admin, SEARCH, {siteKey, term: 'widget', language: 'en', filters: {path}})
             .its('searchAndReplace.searchNodes.nodes')
             .then((nodes: Array<{path: string}>) => nodes.map(node => node.path).sort());
         pathsOf(folder).should('deep.eq', [`${folder}/widget1`, `${folder}/widget2`, `${folder}/widget3`]);
-        // The item at the path itself is a result, and a trailing slash changes nothing
         pathsOf(`${folder}/widget2/`).should('deep.eq', [`${folder}/widget2`]);
+        gqlOk(admin, SEARCH, {siteKey, term: 'sprocket', language: 'en'}).its('searchAndReplace.searchNodes.nodes')
+            .should((nodes: SearchNode[]) => expect(matchesOf(nodes, `${folder}/sprocket`).map(match => match.name), 'a match on the item, none below it').to.deep.eq(['j:nodename']));
+        gqlOk(admin, SEARCH, {siteKey, term: 'sprocket', language: 'en', filters: {path: `${folder}/sprocket`}}).its('searchAndReplace.searchNodes.nodes')
+            .should((nodes: SearchNode[]) => expect(nodes.map(node => node.path)).to.deep.eq([`${folder}/sprocket`]));
         pathsOf(`/sites/${siteKey}/home`).should('deep.eq', []);
         const refusal = (path: string, message: string) => gql(admin, SEARCH, {siteKey, term: 'widget', language: 'en', filters: {path}})
             .then(body => {
@@ -152,10 +149,9 @@ describe('Search and replace - search bounds and batches', () => {
 
     it('shows a match written with other accents as found but not replaceable, and previews no change', () => {
         gqlOk(admin, SEARCH, {siteKey, term: 'cafe', language: 'en'}).then(data => {
-            const row = data.searchAndReplace.searchNodes.nodes.find((n: {path: string}) => n.path === `${folder}/accent`);
-            expect(row, 'search folds accents').to.exist;
-            expect(row.matchingProperties[0].replaceable, 'replace does not fold accents').to.eq(false);
-            expect(row.matchingProperties[0].notReplaceableReason).to.eq('DIFFERENT_SPELLING');
+            const [match] = matchesOf(data.searchAndReplace.searchNodes.nodes, `${folder}/accent`);
+            expect(match.replaceable, 'replace does not fold accents').to.eq(false);
+            expect(match.notReplaceableReason).to.eq('DIFFERENT_SPELLING');
         });
         uuidOf(`${folder}/accent`).then(uuid => {
             gqlOk(admin, PREVIEW, {siteKey, properties: props(uuid, 'text'), term: 'cafe', replacement: 'bar', language: 'en'})
@@ -178,7 +174,7 @@ describe('Search and replace - search bounds and batches', () => {
         readProperty(`${folder}/widget1`, 'text', 'en').its('value').should('eq', 'Widget one');
     });
 
-    it('saves each item on its own: an item that fails leaves nothing behind, the others are kept', () => {
+    it('saves each item on its own: an item that fails after a change of another property leaves nothing behind, the others are kept', () => {
         uuidOf(pagePath).then(pageUuid => {
             uuidOf(`${folder}/quick`).then(quickUuid => {
                 uuidOf(`${folder}/nomatch`).then(noMatchUuid => {

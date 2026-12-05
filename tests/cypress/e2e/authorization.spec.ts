@@ -96,7 +96,7 @@ describe('Search and replace - authorization', () => {
         readProperty(textPath, 'text', 'en').its('value').should('eq', original);
     });
 
-    it('refuses the administrator of another site, on this site and on its nodes', () => {
+    it('refuses the administrator of another site on this site, and refuses each node of this site sent with its own site key', () => {
         assertEffectiveUser(otherAdmin);
         // control: the same user searches its own site
         gqlOk(otherAdmin, SEARCH, {siteKey: otherSiteKey, term: 'acme', language: 'en'});
@@ -107,7 +107,6 @@ describe('Search and replace - authorization', () => {
                 .then(body => assertRefusedByField(body, 'previewReplaceSummary'));
             gql(otherAdmin, REPLACE, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .then(body => assertRefusedByField(body, 'replaceInNodes'));
-            // its own site key with a node of this site: the node is refused, the call is not
             gqlOk(otherAdmin, REPLACE, {siteKey: otherSiteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .its('searchAndReplace.replaceInNodes')
                 .should(result => {
@@ -118,8 +117,7 @@ describe('Search and replace - authorization', () => {
         readProperty(textPath, 'text', 'en').its('value').should('eq', original);
     });
 
-    it('refuses a node outside the requested site, even for root', () => {
-        // root may write everywhere, so only the site bound can refuse this
+    it('refuses a node outside the requested site, even for root, who may write everywhere', () => {
         uuidOf(textPath).then(uuid => {
             gqlOk(asRoot(), REPLACE, {siteKey: otherSiteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .its('searchAndReplace.replaceInNodes')

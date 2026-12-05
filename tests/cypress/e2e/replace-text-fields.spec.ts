@@ -3,25 +3,20 @@ import {
     PREVIEW,
     REPLACE,
     SEARCH,
+    SearchNode,
     TestUser,
     addNodeTree,
     createTestSite,
     createTestUser,
     deleteTestSite,
     gqlOk,
+    matchesOf,
     props,
     uuidOf
 } from '../support/snr';
 import {ALL_KINDS_TYPE, installTestDefinitions, uninstallTestDefinitions} from '../support/testDefinitions';
 import {edited, expectChanges, publishAll, snapshot} from '../support/snapshot';
 
-/**
- * A replacement never changes a property that is not a text field. Each kind of property holds the
- * term, is named on its own in a request, and must stay as it was in both workspaces and languages:
- * the system properties, a string that is not edited as text (list value, constraint, picker, colour,
- * hidden, protected, residual, URL), and each other type (number, date, Boolean, references). The
- * text fields of the same item are the control: they change.
- */
 describe('Search and replace - text fields only', () => {
     const siteKey = 'snr-kinds';
     const folder = `/sites/${siteKey}/contents/kinds`;
@@ -30,7 +25,6 @@ describe('Search and replace - text fields only', () => {
     // An external link lives in a link list
     const linkPath = `${folder}/links/link`;
     const referencePath = `${folder}/content-reference`;
-    // Found by its system name only; the references point to it
     const namedPath = `${folder}/wallaby-named`;
     const admin: TestUser = {username: 'snr-kinds-admin', password: 'snrAdmin1234'};
 
@@ -80,7 +74,8 @@ describe('Search and replace - text fields only', () => {
                     {name: 'booleanValue', value: 'true', type: 'BOOLEAN'},
                     {name: 'weakReference', value: namedUuid, type: 'WEAKREFERENCE'},
                     {name: 'reference', value: namedUuid, type: 'REFERENCE'},
-                    {name: 'multiLong', values: ['42', '4242'], type: 'LONG'}
+                    {name: 'multiLong', values: ['42', '4242'], type: 'LONG'},
+                    {name: 'snrtest:unlabelled', value: 'Wallaby unlabelled'}
                 ]
             });
             addNodeTree(folder, {
@@ -99,14 +94,14 @@ describe('Search and replace - text fields only', () => {
     });
 
     it('lists the text fields as replaceable, any other string as not, and no hidden property', () => {
-        gqlOk(admin, SEARCH, {siteKey, term: 'wallaby', language: 'en'}).its('searchAndReplace.searchNodes.nodes').should(nodes => {
-            const reasonsOf = (path: string) => Object.fromEntries((nodes.find((node: {path: string}) => node.path === path)?.matchingProperties || [])
-                .map((match: {name: string; notReplaceableReason: string | null}) => [match.name, match.notReplaceableReason]));
+        gqlOk(admin, SEARCH, {siteKey, term: 'wallaby', language: 'en'}).its('searchAndReplace.searchNodes.nodes').should((nodes: SearchNode[]) => {
+            const reasonsOf = (path: string) => Object.fromEntries(matchesOf(nodes, path).map(match => [match.name, match.notReplaceableReason]));
             expect(reasonsOf(kindsPath), 'the strings and the references of the item; a number, a date or a Boolean holds no term').to.deep.eq({
                 smallText: null,
                 richText: null,
                 areaText: null,
                 multiText: null,
+                'snrtest:unlabelled': null,
                 choiceText: 'NOT_A_TEXT_FIELD',
                 constrainedText: 'NOT_A_TEXT_FIELD',
                 pickedText: 'NOT_A_TEXT_FIELD',
@@ -122,7 +117,6 @@ describe('Search and replace - text fields only', () => {
         });
     });
 
-    // Each pair names one property that holds the term as its string value shows it
     const notTextFields: Array<{title: string; path: string; name: string; term: string; held?: boolean}> = [
         {title: 'a list value', path: kindsPath, name: 'choiceText', term: 'wallaby'},
         {title: 'a string with a value constraint', path: kindsPath, name: 'constrainedText', term: 'wallaby'},
@@ -148,7 +142,6 @@ describe('Search and replace - text fields only', () => {
     notTextFields.forEach(({title, path, name, term, held = true}) => {
         it(`changes nothing in ${title} (${name}), named on its own`, () => {
             snapshot([folder]).then(before => {
-                // A stored value that holds the term: a write to it would show
                 const stored = before[edited('en', path, name)];
                 if (held) {
                     expect(stored?.toLowerCase(), `the stored ${name}`).to.contain(term.toLowerCase());
@@ -173,7 +166,6 @@ describe('Search and replace - text fields only', () => {
     it('changes nothing in a reference or a weak reference, named with the term of their row or a part of the identifier they hold', () => {
         snapshot([folder]).then(before => {
             uuidOf(namedPath).then(namedUuid => {
-                // The row of a reference shows the name of the item it points to; the value is its identifier
                 ['wallaby', namedUuid.slice(0, 8)].forEach(term => {
                     uuidOf(kindsPath).then(uuid => {
                         gqlOk(admin, REPLACE, {siteKey, properties: props(uuid, 'reference', 'weakReference', 'jcr:uuid'), term, replacement: '00000000', language: 'en'})
@@ -188,6 +180,24 @@ describe('Search and replace - text fields only', () => {
                 });
             });
             snapshot([folder]).then(after => expectChanges(before, after, {}));
+        });
+    });
+
+    it('names a previewed property by its label, or by its technical name alone when its definition has no label', () => {
+        const term = 'wallaby';
+        uuidOf(kindsPath).then(uuid => {
+            gqlOk(admin, PREVIEW, {siteKey, properties: props(uuid, 'smallText', 'snrtest:unlabelled'), term, replacement: 'Numbat', language: 'en'})
+                .its('searchAndReplace.previewReplace.0.propertyPreviews')
+                .should((previews: Array<{name: string; label: string}>) => {
+                    expect(previews.map(preview => [preview.name, preview.label])).to.have.deep.members([
+                        ['smallText', 'smallText'],
+                        ['snrtest:unlabelled', 'snrtest:unlabelled']
+                    ]);
+                });
+        });
+        uuidOf(linkPath).then(uuid => {
+            gqlOk(admin, PREVIEW, {siteKey, properties: props(uuid, 'jcr:title'), term, replacement: 'Numbat', language: 'en'})
+                .its('searchAndReplace.previewReplace.0.propertyPreviews.0.label').should('eq', 'Title');
         });
     });
 

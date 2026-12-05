@@ -3,23 +3,19 @@ import {
     PREVIEW,
     REPLACE,
     SEARCH,
+    SearchNode,
     TestUser,
     addNodeTree,
     createTestSite,
     createTestUser,
     deleteTestSite,
     gqlOk,
+    matchesOf,
     props,
     readProperty,
     uuidOf
 } from '../support/snr';
 
-/**
- * What a replacement changes: the properties the editor selected, each named with the item that holds
- * it, and only the text an editor writes (text fields; in rich text, the text between tags). The search
- * lists one match per property, on the item that holds it. Runs as a site administrator, so this is
- * also the happy path of the API. The same flow through the jContent app is ui-flow.spec.ts.
- */
 describe('Search and replace - selected properties and text fields', () => {
     const siteKey = 'snr-scope';
     const pagePath = `/sites/${siteKey}/home/snr-page`;
@@ -29,7 +25,6 @@ describe('Search and replace - selected properties and text fields', () => {
     const richPath = `/sites/${siteKey}/contents/snr/acme-rich`;
     const richEn = '<p>Acme sells <a href="https://acme.example/acme" title="acme">Acme tools</a></p><!-- acme -->';
     const richFr = '<p>Le café Acme</p>';
-    // Found by the system name or the title only, and items that refer to them, which the index never finds
     const officesPath = `/sites/${siteKey}/contents/offices`;
     const agencyPath = `${officesPath}/agence-paris`;
     const agencyFolderPath = `${officesPath}/agence-docs`;
@@ -37,11 +32,7 @@ describe('Search and replace - selected properties and text fields', () => {
     const linksPath = `/sites/${siteKey}/contents/links`;
     const admin: TestUser = {username: 'snr-scope-admin', password: 'snrAdmin1234'};
 
-    const namesOf = (nodes: Array<{path: string; matchingProperties: Array<{name: string}>}>, path: string) => {
-        const node = nodes.find(n => n.path === path);
-        expect(node, `${path} is a result`).to.exist;
-        return node!.matchingProperties.map(m => m.name);
-    };
+    const namesOf = (nodes: SearchNode[], path: string) => matchesOf(nodes, path).map(match => match.name);
 
     before(() => {
         createTestSite(siteKey);
@@ -113,34 +104,50 @@ describe('Search and replace - selected properties and text fields', () => {
             expect(namesOf(nodes, introPath), 'the content of an area is an item of its own').to.deep.eq(['text']);
             expect(namesOf(nodes, childPath), 'a sub-page is an item of its own').to.deep.eq(['jcr:title']);
 
-            const rich = nodes.find((n: {path: string}) => n.path === richPath);
-            const reasons = Object.fromEntries(rich.matchingProperties.map((m: {name: string; notReplaceableReason: string | null}) => [m.name, m.notReplaceableReason]));
+            const reasons = Object.fromEntries(matchesOf(nodes, richPath).map(match => [match.name, match.notReplaceableReason]));
             expect(reasons, 'text is replaceable, tags are not, the system name is a row, j:fullpath is not listed')
                 .to.deep.eq({text: null, 'j:tagList': 'NOT_A_TEXT_FIELD', 'j:nodename': 'SYSTEM_NAME'});
         });
     });
 
-    it('lists the system name and the references to an item whose system name or title holds the term, never replaceable', () => {
-        const rowsOf = (nodes: Array<{path: string; matchingProperties: Array<Record<string, unknown>>}>, path: string) =>
-            nodes.find(node => node.path === path)?.matchingProperties;
+    it('lists the system name and the references to an item whose system name or title holds the term, never replaceable, and keeps the references of the path filter whatever their item', () => {
         const row = (name: string, value: string, notReplaceableReason: string) => ({name, label: name, value, replaceable: false, notReplaceableReason});
-        gqlOk(admin, SEARCH, {siteKey, term: 'agence', language: 'en'}).its('searchAndReplace.searchNodes.nodes').should(nodes => {
-            expect(rowsOf(nodes, agencyPath), 'found by its system name').to.deep.eq([row('j:nodename', 'agence-paris', 'SYSTEM_NAME')]);
-            expect(rowsOf(nodes, agencyFolderPath), 'a folder by its name').to.deep.eq([row('j:nodename', 'agence-docs', 'SYSTEM_NAME')]);
-            expect(rowsOf(nodes, `${agencyFolderPath}/leaflet`)?.map(match => match.name), 'the name of a parent adds no row to its child')
-                .to.deep.eq(['text']);
-            expect(rowsOf(nodes, `${linksPath}/by-name`), 'a reference to an item whose name holds the term')
+        gqlOk(admin, SEARCH, {siteKey, term: 'agence', language: 'en'}).its('searchAndReplace.searchNodes.nodes').should((nodes: SearchNode[]) => {
+            expect(matchesOf(nodes, agencyPath), 'found by its system name').to.deep.eq([row('j:nodename', 'agence-paris', 'SYSTEM_NAME')]);
+            expect(matchesOf(nodes, agencyFolderPath), 'a folder by its name').to.deep.eq([row('j:nodename', 'agence-docs', 'SYSTEM_NAME')]);
+            expect(namesOf(nodes, `${agencyFolderPath}/leaflet`), 'the name of a parent adds no row to its child').to.deep.eq(['text']);
+            expect(matchesOf(nodes, `${linksPath}/by-name`), 'a reference to an item whose name holds the term')
                 .to.deep.eq([row('j:node', agencyPath, 'REFERENCE')]);
-            expect(rowsOf(nodes, `${linksPath}/by-title`), 'a reference to an item whose title holds the term, with its title and path')
+            expect(matchesOf(nodes, `${linksPath}/by-title`), 'a reference to an item whose title holds the term, with its title and path')
                 .to.deep.eq([row('j:node', `Agence Lyon (${lyonPath})`, 'REFERENCE')]);
         });
-        // The path filter keeps the references in its path, even when the item they point to is outside it
         gqlOk(admin, SEARCH, {siteKey, term: 'agence', language: 'en', filters: {path: linksPath}})
             .its('searchAndReplace.searchNodes.nodes')
             .should(nodes => expect(nodes.map((n: {path: string}) => n.path)).to.have.members([`${linksPath}/by-name`, `${linksPath}/by-title`]));
         gqlOk(admin, SEARCH, {siteKey, term: 'agence', language: 'en', filters: {path: officesPath}})
             .its('searchAndReplace.searchNodes.nodes')
             .should(nodes => expect(nodes.map((n: {path: string}) => n.path)).to.have.members([agencyPath, agencyFolderPath, `${agencyFolderPath}/leaflet`]));
+    });
+
+    it('marks a page that the hits fill as truncated while reference rows remain, and gives those rows at the next offset', () => {
+        const references = [`${linksPath}/by-name`, `${linksPath}/by-title`];
+        const pathsOf = (nodes: SearchNode[]) => nodes.map(node => node.path);
+        const searchAgence = (variables: Record<string, unknown>) => gqlOk(admin, SEARCH, {siteKey, term: 'agence', language: 'en', ...variables})
+            .its('searchAndReplace.searchNodes');
+        searchAgence({}).then(all => {
+            const paths = pathsOf(all.nodes);
+            const hits = paths.filter(path => !references.includes(path));
+            expect(all.truncated).to.eq(false);
+            expect(paths.slice(hits.length), 'the reference rows after the hits').to.have.members(references);
+            searchAgence({limit: hits.length}).should(page => {
+                expect(pathsOf(page.nodes)).to.have.members(hits);
+                expect(page.truncated, 'reference rows remain').to.eq(true);
+            });
+            searchAgence({limit: hits.length, offset: hits.length}).should(page => {
+                expect(pathsOf(page.nodes)).to.have.members(references);
+                expect(page.truncated).to.eq(false);
+            });
+        });
     });
 
     it('previews the selected properties, one preview per item, without writing them', () => {
@@ -177,12 +184,17 @@ describe('Search and replace - selected properties and text fields', () => {
         readProperty(childPath, 'jcr:title', 'en').its('value').should('eq', 'Child about Acme');
     });
 
-    it('changes nothing in a property that is not a text field, even when it is named', () => {
-        uuidOf(`${linksPath}/by-name`).then(uuid => {
-            gqlOk(admin, REPLACE, {siteKey, properties: props(uuid, 'j:node', 'j:nodename'), term: 'agence', replacement: 'Globex', language: 'en'})
-                .its('searchAndReplace.replaceInNodes.unchangedNodes').should('deep.eq', [uuid]);
-        });
-        uuidOf(agencyPath).then(uuid => readProperty(`${linksPath}/by-name`, 'j:node').its('value').should('eq', uuid));
+    it('changes nothing in a property that is not a text field, even when it is named with a term its value holds', () => {
+        const byNamePath = `${linksPath}/by-name`;
+        uuidOf(agencyPath).then(agencyUuid => uuidOf(byNamePath).then(uuid => {
+            [{name: 'j:node', term: agencyUuid.slice(0, 8)}, {name: 'j:nodename', term: 'by-name'}].forEach(({name, term}) => {
+                readProperty(byNamePath, name).its('value').should('contain', term);
+                gqlOk(admin, REPLACE, {siteKey, properties: props(uuid, name), term, replacement: 'Globex', language: 'en'})
+                    .its('searchAndReplace.replaceInNodes.unchangedNodes').should('deep.eq', [uuid]);
+            });
+            readProperty(byNamePath, 'j:node').its('value').should('eq', agencyUuid);
+            readProperty(byNamePath, 'j:nodename').its('value').should('eq', 'by-name');
+        }));
         uuidOf(richPath).then(uuid => {
             gqlOk(admin, REPLACE, {siteKey, properties: props(uuid, 'j:tagList', 'j:nodename'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .its('searchAndReplace.replaceInNodes')
@@ -220,7 +232,6 @@ describe('Search and replace - selected properties and text fields', () => {
                     expect(result.totalPropertiesUpdated).to.eq(0);
                 });
             });
-            // Written through the French translation, the French text replaced would land in English
             readProperty(richPath, 'text', 'en').its('value').should('eq', englishBefore);
             readProperty(richPath, 'text', 'fr').its('value').should('eq', richFr);
         });
