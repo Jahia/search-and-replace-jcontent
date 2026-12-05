@@ -735,6 +735,7 @@ public class SearchAndReplaceQueries {
             if (match.isReplaceable()) {
                 match.setReplaceable(false);
                 match.setNotReplaceableReason(reason);
+                match.setInsideWord(false);
             }
         }
     }
