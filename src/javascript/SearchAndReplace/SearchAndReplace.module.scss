@@ -65,8 +65,8 @@
     min-width: 160px;
 }
 
-// The search options under the search row, so the field keeps the free width of its row: Match case, then
-// the option to find parts of words, whose long label wraps
+// The search options under the search row, so the field keeps the free width of its row: Match case, Whole
+// word, then the option to find parts of words, whose long label wraps
 .searchOptions {
     display: flex;
     flex-wrap: wrap;
@@ -80,7 +80,12 @@
 }
 
 // Moonstone spaces a checkbox item that follows another one; the options sit on one line instead
-.searchOptions > .matchCase + .deepSearch {
+.searchOptions > .matchCase + .wholeWord {
+    flex: none;
+    margin: 0;
+}
+
+.searchOptions > .wholeWord + .deepSearch {
     flex: 1 1 240px;
     min-width: 0;
     margin: 0;

@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify';
+import type {MatchOptions} from '../SearchAndReplace.types.ts';
 
 export const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -56,9 +57,21 @@ export const PREVIEW_HTML_CONFIG = {
 
 export const sanitizePreviewHtml = (html: string | null | undefined) => DOMPurify.sanitize(html || '', PREVIEW_HTML_CONFIG);
 
-const fold = (value: string, matchCase: boolean) => (matchCase ? value : value.toLowerCase());
+const WORD_CHARACTER = '[\\p{L}\\p{M}\\p{N}_]';
+const WORD_CHARACTER_ONLY = new RegExp(`^${WORD_CHARACTER}$`, 'u');
 
-export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, term: string | null | undefined, highlightClassName: string, matchCase = false) => {
+/**
+ * The occurrences of the term, in any case unless matchCase. With wholeWord, as the server matches whole words: no
+ * letter, digit or underscore next to an occurrence, on a side where the term starts or ends with one.
+ */
+export const termPattern = (term: string, {matchCase, wholeWord}: Partial<MatchOptions> = {}) => {
+    const characters = [...term];
+    const before = wholeWord && WORD_CHARACTER_ONLY.test(characters[0] || '') ? `(?<!${WORD_CHARACTER})` : '';
+    const after = wholeWord && WORD_CHARACTER_ONLY.test(characters.at(-1) || '') ? `(?!${WORD_CHARACTER})` : '';
+    return new RegExp(`${before}(${escapeRegExp(term)})${after}`, matchCase ? 'gu' : 'giu');
+};
+
+export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, term: string | null | undefined, highlightClassName: string, options: Partial<MatchOptions> = {}) => {
     if (!rawHtml || typeof window === 'undefined') {
         return '';
     }
@@ -71,7 +84,7 @@ export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, ter
         return doc.body.innerHTML;
     }
 
-    const foldedTerm = fold(normalizedTerm, matchCase);
+    const pattern = termPattern(normalizedTerm, options);
     const textNodes: Text[] = [];
     const walker = doc.createTreeWalker(doc.body, window.NodeFilter.SHOW_TEXT);
 
@@ -83,29 +96,26 @@ export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, ter
 
     textNodes.forEach(textNode => {
         const textContent = textNode.nodeValue || '';
-        const foldedText = fold(textContent, matchCase);
-        if (!foldedText.includes(foldedTerm)) {
+        const matches = [...textContent.matchAll(pattern)];
+        if (matches.length === 0) {
             return;
         }
 
         const fragment = doc.createDocumentFragment();
         let cursor = 0;
-        let matchIndex = foldedText.indexOf(foldedTerm, cursor);
-
-        while (matchIndex !== -1) {
+        matches.forEach(match => {
+            const matchIndex = match.index ?? 0;
             if (matchIndex > cursor) {
                 fragment.appendChild(doc.createTextNode(textContent.slice(cursor, matchIndex)));
             }
 
-            const matchedText = textContent.slice(matchIndex, matchIndex + normalizedTerm.length);
             const markElement = doc.createElement('mark');
             markElement.className = highlightClassName;
-            markElement.textContent = matchedText;
+            markElement.textContent = match[0];
             fragment.appendChild(markElement);
 
-            cursor = matchIndex + normalizedTerm.length;
-            matchIndex = foldedText.indexOf(foldedTerm, cursor);
-        }
+            cursor = matchIndex + match[0].length;
+        });
 
         if (cursor < textContent.length) {
             fragment.appendChild(doc.createTextNode(textContent.slice(cursor)));
@@ -135,23 +145,22 @@ export const htmlToText = (html: string | null | undefined) => {
 const EXCERPT_LEAD = 30;
 const EXCERPT_LENGTH = 160;
 
-export const excerptAround = (text: string, term: string | null | undefined, matchCase = false) => {
+export const excerptAround = (text: string, term: string | null | undefined, options: Partial<MatchOptions> = {}) => {
     const value = text.replace(/\s+/g, ' ').trim();
-    const index = term ? fold(value, matchCase).indexOf(fold(term.trim(), matchCase)) : -1;
+    const index = term?.trim() ? value.search(termPattern(term.trim(), options)) : -1;
     const start = index > EXCERPT_LEAD ? index - EXCERPT_LEAD : 0;
     const end = start + EXCERPT_LENGTH;
 
     return `${start > 0 ? '…' : ''}${value.slice(start, end)}${end < value.length ? '…' : ''}`;
 };
 
-export const renderHighlightedText = (text: string | null | undefined, term: string | null | undefined, highlightClassName: string, matchCase = false) => {
+export const renderHighlightedText = (text: string | null | undefined, term: string | null | undefined, highlightClassName: string, options: Partial<MatchOptions> = {}) => {
     if (!text || !term) {
         return text;
     }
 
-    const regex = new RegExp(`(${escapeRegExp(term)})`, matchCase ? 'g' : 'gi');
     // A split on a capturing group puts each match at an odd index
-    const parts = text.split(regex);
+    const parts = text.split(termPattern(term, options));
 
     return (
         <span>

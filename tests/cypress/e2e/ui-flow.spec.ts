@@ -71,6 +71,12 @@ describe('Search and replace - jContent app', () => {
                 {name: 'case-lower', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a quasar far away'}]},
                 {name: 'option-title', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Nebula clouds'}]},
                 {name: 'option-lower', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a nebula of gas'}]},
+                {name: 'word-plural', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'The Dwarves of Erebor'}]},
+                {name: 'word-alone', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'a dwarve alone'}]},
+                {name: 'word-both', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'A dwarve among the Dwarves'}]},
+                {name: 'keep-case', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Glider, GLIDER and glider'}]},
+                {name: 'apostrophe-straight', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: "Numbat's den"}]},
+                {name: 'apostrophe-typographic', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Numbat’s tail'}]},
                 {name: 'language-sings', primaryNodeType: 'jnt:text', properties: [
                     {name: 'text', language: 'en', value: 'A lyrebird sings'}, {name: 'text', language: 'fr', value: 'Un lyrebird chante'}
                 ]},
@@ -276,7 +282,8 @@ describe('Search and replace - jContent app', () => {
             expect(items[0].right, 'the language list at the left').to.be.at.most(items[1].left);
             expect(items[1].width, 'the field takes the free width').to.be.closeTo(row.width - items[0].width - gap, 2);
         });
-        cy.contains('label', 'Match case').next('label').find('#search-and-replace-deep-search-label').should('exist');
+        cy.contains('label', 'Match case').next('label').should('contain.text', 'Whole word')
+            .next('label').find('#search-and-replace-deep-search-label').should('exist');
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('Quasar{enter}');
         cy.get('table tbody tr').should('have.length', 2);
         cy.contains('label', 'Match case').find('input[type=checkbox]').should('not.be.checked').click();
@@ -369,6 +376,81 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-snr-role="cancel-replace"]').click();
         cy.get('[role=dialog]').should('not.exist');
         readProperty(`/sites/${siteKey}/contents/snr/option-lower`, 'text', 'en').its('value').should('eq', 'a nebula of gas');
+    });
+
+    it('says in the row of a hit inside a longer word that it is part of a longer word, and lists and replaces whole words only once Whole word is checked', () => {
+        const operations: Array<GraphqlOperation['variables'] & {operationName?: string}> = [];
+        cy.intercept('POST', '**/modules/graphql', req => {
+            ['SearchNodesQuery', 'PreviewReplaceQuery', 'PreviewReplaceSummaryQuery', 'ReplaceInNodesMutation'].forEach(name => {
+                const operation = operationOf(req.body, name);
+                if (operation) {
+                    operations.push({operationName: name, ...operation.variables});
+                }
+            });
+        });
+        search(admin, siteKey, 'dwarve');
+        cy.get('table tbody tr').should('have.length', 3);
+        cy.contains('tr', 'The Dwarves of Erebor').find('[data-snr-role="inside-word"]').should('be.visible').and('have.text', 'part of a longer word');
+        cy.contains('tr', 'A dwarve among the Dwarves').find('[data-snr-role="inside-word"]').should('be.visible');
+        cy.contains('tr', 'a dwarve alone').find('[data-snr-role="inside-word"]').should('not.exist');
+        cy.contains('tr', 'The Dwarves of Erebor').should('not.have.attr', 'data-snr-replaceable');
+        cy.contains('tr', 'The Dwarves of Erebor').find('input[type=checkbox]').click();
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
+
+        cy.contains('label', 'Whole word').find('input[type=checkbox]').should('not.be.checked').click();
+        cy.get('[data-snr-role="search-pending"]').should('be.visible');
+        cy.get('[data-snr-role="search"]').click();
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('tr', 'The Dwarves of Erebor').should('not.exist');
+        cy.get('[data-snr-role="inside-word"]').should('not.exist');
+        cy.contains('tr', 'A dwarve among the Dwarves').find('mark').should('have.length', 1).and('have.text', 'dwarve');
+        cy.contains('tr', 'A dwarve among the Dwarves').find('input[type=checkbox]').click();
+        cy.get('[data-snr-role="replace"]').click();
+        cy.get('input[placeholder="Enter replacement text..."]').type('dwarf');
+        cy.get('[data-snr-role="preview"]').click();
+        cy.get('[data-snr-role="preview-summary"]').should('have.text', '1 occurrence in 1 property in 1 content item');
+        cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'A dwarve among').click();
+        cy.get('[role=dialog]').contains('A dwarf among the Dwarves').should('be.visible');
+        cy.get('[data-snr-role="run-replace"]').click();
+        cy.contains('Replace completed successfully!').should('be.visible');
+        readProperty(`/sites/${siteKey}/contents/snr/word-both`, 'text', 'en').its('value').should('eq', 'A dwarf among the Dwarves');
+        readProperty(`/sites/${siteKey}/contents/snr/word-plural`, 'text', 'en').its('value').should('eq', 'The Dwarves of Erebor');
+        readProperty(`/sites/${siteKey}/contents/snr/word-alone`, 'text', 'en').its('value').should('eq', 'a dwarve alone');
+        cy.wrap(operations).should(list => {
+            const searches = list.filter(variables => variables.operationName === 'SearchNodesQuery').map(variables => variables.wholeWord);
+            expect(searches.slice(0, 2), 'the two searches').to.deep.equal([false, true]);
+            ['PreviewReplaceQuery', 'PreviewReplaceSummaryQuery', 'ReplaceInNodesMutation'].forEach(name => {
+                const sent = list.filter(variables => variables.operationName === name);
+                expect(sent, name).to.have.length.at.least(1);
+                sent.forEach(variables => expect(variables.wholeWord, name).to.eq(true));
+            });
+        });
+    });
+
+    it('keeps the case of each hit when Match case is off', () => {
+        search(admin, siteKey, 'glider');
+        cy.get('table tbody tr').should('have.length', 1).find('input[type=checkbox]').click();
+        cy.get('[data-snr-role="replace"]').click();
+        cy.get('input[placeholder="Enter replacement text..."]').type('possum');
+        cy.get('[data-snr-role="preview"]').click();
+        cy.get('[data-snr-role="preview-summary"]').should('have.text', '3 occurrences in 1 property in 1 content item');
+        cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Glider').click();
+        cy.get('[role=dialog]').contains('Possum, POSSUM and possum').should('be.visible');
+        cy.get('[data-snr-role="run-replace"]').click();
+        cy.contains('Replace completed successfully!').should('be.visible');
+        readProperty(`/sites/${siteKey}/contents/snr/keep-case`, 'text', 'en').its('value').should('eq', 'Possum, POSSUM and possum');
+    });
+
+    it('lists a hit with the other apostrophe as a different spelling that cannot be selected, for either apostrophe', () => {
+        const reason = 'only inside markup, with other accents or apostrophes, or split by formatting';
+        search(admin, siteKey, "Numbat's");
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('tr', "Numbat's den").should('not.have.attr', 'data-snr-replaceable');
+        cy.contains('tr', 'Numbat’s tail').should('have.attr', 'data-snr-replaceable', 'false').and('contain.text', reason);
+        cy.get('input[placeholder="Enter text to search for..."]').clear().type('Numbat’s{enter}');
+        cy.contains('tr', "Numbat's den").should('have.attr', 'data-snr-replaceable', 'false').and('contain.text', reason);
+        cy.contains('tr', 'Numbat’s tail').should('not.have.attr', 'data-snr-replaceable');
+        cy.get('table tbody tr').should('have.length', 2);
     });
 
     it('opens one dialog close to the size of the screen, and folds each result of the preview until a click', () => {
@@ -464,14 +546,14 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-snr-role="preview"]').click();
         cy.get('[data-snr-role="preview-outdated"]').should('not.exist');
         cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Dingo howls at night').click();
-        cy.get('[role=dialog]').contains('thylacine howls at night').should('be.visible');
+        cy.get('[role=dialog]').contains('Thylacine howls at night').should('be.visible');
         cy.get('[data-snr-role="run-replace"]').should('be.enabled').click();
         cy.wait('@replace').its('request.body').then(body => {
             expect(operationOf(body, 'ReplaceInNodesMutation')?.variables?.replacementTerm, 'the term of the preview shown').to.eq('thylacine');
         });
         cy.get('[role=dialog]').contains('Replace completed successfully!').should('be.visible');
         cy.get('[role=dialog]').invoke('outerWidth').should('be.closeTo', 1440 - 64, 1);
-        readProperty(`/sites/${siteKey}/contents/snr/howl`, 'text', 'en').its('value').should('eq', 'thylacine howls at night');
+        readProperty(`/sites/${siteKey}/contents/snr/howl`, 'text', 'en').its('value').should('eq', 'Thylacine howls at night');
         cy.get('[role=dialog]').contains('button', 'Close').click();
         cy.get('[role=dialog]').should('not.exist');
     });
@@ -564,10 +646,10 @@ describe('Search and replace - jContent app', () => {
             expect(path.top, 'path on the line of the name').to.be.lessThan(name.bottom);
             expect(card.right - path.right, 'path at the right of the card').to.be.lessThan(16);
         });
-        cy.get('[role=dialog]').contains('echidna eggs').should('not.be.visible');
+        cy.get('[role=dialog]').contains('Echidna eggs').should('not.be.visible');
         cy.get('@item').find('button[aria-expanded]').should('have.attr', 'aria-expanded', 'false').click();
         cy.get('@item').find('button[aria-expanded]').should('have.attr', 'aria-expanded', 'true');
-        cy.get('[role=dialog]').contains('echidna eggs').should('be.visible');
+        cy.get('[role=dialog]').contains('Echidna eggs').should('be.visible');
         cy.contains('button', 'Cancel').click();
         cy.get('[role=dialog]').should('not.exist');
         readProperty(deepPath, 'text', 'en').its('value').should('eq', 'Platypus eggs');
@@ -1144,7 +1226,7 @@ describe('Search and replace - jContent app', () => {
         search(admin, siteKey, 'cafe');
         cy.contains('tr', 'Le Café du coin').as('row');
         cy.get('@row').should('have.attr', 'data-snr-replaceable', 'false');
-        cy.get('@row').contains('only inside markup, with other accents or split by formatting').should('be.visible');
+        cy.get('@row').contains('only inside markup, with other accents or apostrophes, or split by formatting').should('be.visible');
         cy.get('@row').find('input[type=checkbox]').should('have.css', 'pointer-events', 'none').and('not.be.checked');
         cy.get('[data-snr-role="replace"]').should('be.disabled');
     });

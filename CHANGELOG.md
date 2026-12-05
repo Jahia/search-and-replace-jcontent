@@ -60,6 +60,19 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   shown, their highlight and the replacement keep the options of the search that found them. The line
   beside the Search button now says "Click Search to apply the changes" ("Cliquez sur Rechercher pour
   appliquer les modifications"), for the options and the filters (Jahia/search-and-replace-jcontent#75).
+- A Whole word box ("Mot entier") sits between Match case and the option to find parts of words, off by
+  default. Checked, the search lists only the hits that no letter, digit or underscore touches, and the
+  preview and the replacement change no hit inside a longer word: "dwarve" finds "a dwarve" and leaves
+  "Dwarves" alone. Unchecked, the row of a hit inside a longer word says "part of a longer word" ("fait
+  partie d'un mot plus long") and stays selectable (Jahia/search-and-replace-jcontent#88).
+- With Match case off, the replacement keeps the case of each hit: replacing "dwarf" with "dwarve" turns
+  "Dwarf, DWARF and dwarf" into "Dwarve, DWARVE and dwarve". It wrote "dwarve" three times. A replacement
+  that only changes the case, such as "Deathless" to "deathless", is still written as typed
+  (Jahia/search-and-replace-jcontent#89).
+- A search with one apostrophe also lists the hits with the other, straight (') or typographic (’), as a
+  different spelling that cannot be selected, as for accents: `Durin's` lists "Durin’s Bane" too. The
+  reason now says "only inside markup, with other accents or apostrophes, or split by formatting"
+  (Jahia/search-and-replace-jcontent#86).
 - The content language applies at the next search too: a change in the language list, or in jContent's
   language switcher, which the list follows, no longer runs the search again. The results shown, their
   edit links and the replacement keep the language of the search that found them: with English rows
@@ -160,6 +173,14 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   system name has a match of its own, named `j:nodename`. The limit still counts items.
 - `searchNodes` takes `matchCase`, off by default: on, a value matches only when it holds the term in
   its case. Accents and markup still fold.
+- `searchNodes`, `previewReplace`, `previewReplaceSummary` and `replaceInNodes` take `wholeWord`, off by
+  default: on, a hit that a letter, a digit or an underscore touches is left out. A match of
+  `searchNodes` has `insideWord`, true when the replacement changes a hit inside a longer word
+  (Jahia/search-and-replace-jcontent#88).
+- `searchNodes` treats the straight apostrophe, the typographic ones (’ ‘) and the modifier letter
+  apostrophe (ʼ) as one, and asks the index for each of the straight and the typographic spellings: the
+  index found "Durin’s" for `Durin's`, not the other way. A match with the other apostrophe is
+  `DIFFERENT_SPELLING` (Jahia/search-and-replace-jcontent#86).
 - `SearchAndReplaceNotReplaceableReason` has `SYSTEM_NAME` and `REFERENCE`. `searchNodes` lists the
   system name of an item as a match named `j:nodename`, and a reference or weak reference to an item
   whose system name or title holds the term as a match named after the reference property, with that
@@ -257,6 +278,9 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
 
 - `nodeTypeProperties` takes a `siteKey`, as `nodeTypes` does, and requires the searchAndReplace
   permission on that site, as the other fields do. A call without `siteKey` fails validation.
+- `CASE_INSENSITIVE` writes the replacement in the case of each hit: in capitals for "DWARF", with a
+  capital first letter for "Dwarf", as typed otherwise. It wrote it as typed everywhere, which it still
+  does when the replacement differs from the term only by its case (Jahia/search-and-replace-jcontent#89).
 
 ## 1.1.0 (2026-10-25)
 

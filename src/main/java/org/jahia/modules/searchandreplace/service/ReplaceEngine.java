@@ -38,17 +38,20 @@ public final class ReplaceEngine {
         private final String term;
         private final String replacement;
         private final TextReplacer.Mode mode;
+        private final boolean wholeWord;
         private final TextReplacer.RegexBudget regexBudget = new TextReplacer.RegexBudget();
 
         /**
          * @param term        the term to find, not empty
          * @param replacement the replacement, {@code null} is an empty string
          * @param mode        how the term is matched
+         * @param wholeWord   whether an occurrence inside a longer word is left as it is
          */
-        public Request(String term, String replacement, TextReplacer.Mode mode) {
+        public Request(String term, String replacement, TextReplacer.Mode mode, boolean wholeWord) {
             this.term = term;
             this.replacement = replacement;
             this.mode = mode;
+            this.wholeWord = wholeWord;
         }
     }
 
@@ -218,7 +221,7 @@ public final class ReplaceEngine {
         try {
             for (Value value : values) {
                 occurrences += TextReplacer.count(value == null ? null : value.getString(), request.term, request.replacement, request.mode,
-                        kind, request.regexBudget);
+                        request.wholeWord, kind, request.regexBudget);
             }
         } catch (TextReplacer.ValueTooLongException e) {
             throw tooLong(property.getName(), e);
@@ -251,7 +254,7 @@ public final class ReplaceEngine {
             int occurrences = 0;
             for (int i = 0; i < values.length; i++) {
                 oldValues[i] = values[i] == null ? null : values[i].getString();
-                TextReplacer.Result result = TextReplacer.apply(oldValues[i], request.term, request.replacement, request.mode, kind,
+                TextReplacer.Result result = TextReplacer.apply(oldValues[i], request.term, request.replacement, request.mode, request.wholeWord, kind,
                         request.regexBudget);
                 newValues[i] = result.getValue();
                 occurrences += result.getOccurrences();
@@ -268,7 +271,7 @@ public final class ReplaceEngine {
         }
 
         String oldValue = property.getString();
-        TextReplacer.Result result = TextReplacer.apply(oldValue, request.term, request.replacement, request.mode, kind,
+        TextReplacer.Result result = TextReplacer.apply(oldValue, request.term, request.replacement, request.mode, request.wholeWord, kind,
                 request.regexBudget);
         String newValue = result.getValue();
         if (!Objects.equals(oldValue, newValue)) {

@@ -189,7 +189,7 @@ public class TextReplacerTest {
         String value = "<!-- acme --><p class=\"acme\">Acme <a href=\"/acme\">acme</a></p><script>acme()</script><p>ACME &amp; co</p>";
         TextReplacer.Result result = TextReplacer.apply(value, "acme", "Globex", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML);
         assertEquals(3, result.getOccurrences());
-        assertEquals("<!-- acme --><p class=\"acme\">Globex <a href=\"/acme\">Globex</a></p><script>acme()</script><p>Globex &amp; co</p>",
+        assertEquals("<!-- acme --><p class=\"acme\">Globex <a href=\"/acme\">Globex</a></p><script>acme()</script><p>GLOBEX &amp; co</p>",
                 result.getValue());
         assertEquals(1, occurrences("<p>Tom &amp; Jerry</p>", "&", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.HTML));
     }
@@ -314,5 +314,64 @@ public class TextReplacerTest {
     public void richTextCountsTheReplacementAsWritten() {
         // "&" is written "&amp;": five characters for each "e"
         html("<p>" + "e".repeat(20_000) + "</p>", "e", "&");
+    }
+
+    private static String keepingCase(String value, String term, String replacement, TextFields.Kind kind) {
+        return TextReplacer.replace(value, term, replacement, TextReplacer.Mode.CASE_INSENSITIVE, kind);
+    }
+
+    @Test
+    public void writesTheReplacementInTheCaseOfEachOccurrenceWhenItIgnoresCase() {
+        assertEquals("Dwarve, DWARVE and dwarve", keepingCase("Dwarf, DWARF and dwarf", "dwarf", "dwarve", TextFields.Kind.PLAIN));
+        assertEquals("<p>Dwarve, DWARVE and dwarve</p>", keepingCase("<p>Dwarf, DWARF and dwarf</p>", "dwarf", "dwarve", TextFields.Kind.HTML));
+        // A lower-case occurrence takes the replacement as typed, so a brand keeps its capital
+        assertEquals("Jahia and Jahia, JAHIA", keepingCase("acme and Acme, ACME", "acme", "Jahia", TextFields.Kind.PLAIN));
+        // The case of an occurrence in rich text ignores its character references
+        assertEquals("<p>BARNES &amp; NOBLE</p>", keepingCase("<p>AT&amp;T</p>", "at&t", "Barnes & Noble", TextFields.Kind.HTML));
+        assertEquals("dwarve and Dwarf", TextReplacer.replace("dwarf and Dwarf", "dwarf", "dwarve", TextReplacer.Mode.EXACT_MATCH,
+                TextFields.Kind.PLAIN));
+    }
+
+    @Test
+    public void writesAReplacementThatOnlyChangesTheCaseAsTyped() {
+        assertEquals("deathless, deathless and deathless", keepingCase("Deathless, DEATHLESS and deathless", "Deathless", "deathless",
+                TextFields.Kind.PLAIN));
+        assertEquals(2, TextReplacer.apply("Deathless, DEATHLESS and deathless", "Deathless", "deathless", TextReplacer.Mode.CASE_INSENSITIVE,
+                TextFields.Kind.PLAIN).getOccurrences());
+    }
+
+    private static TextReplacer.Result wholeWords(String value, String term, String replacement, TextReplacer.Mode mode, TextFields.Kind kind) {
+        return TextReplacer.apply(value, term, replacement, mode, true, kind, new TextReplacer.RegexBudget());
+    }
+
+    @Test
+    public void leavesAnOccurrenceInsideALongerWordWithWholeWords() {
+        TextReplacer.Result result = wholeWords("The Dwarves, a dwarve, dwarve's axe, dwarve_2", "dwarve", "dwarf",
+                TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN);
+        assertEquals("The Dwarves, a dwarf, dwarf's axe, dwarve_2", result.getValue());
+        assertEquals(2, result.getOccurrences());
+        assertEquals("Orc-friend, elves", wholeWords("Elf-friend, elves", "elf", "orc", TextReplacer.Mode.CASE_INSENSITIVE,
+                TextFields.Kind.PLAIN).getValue());
+        // A combining accent belongs to the word
+        assertEquals(0, TextReplacer.count("cafe\u0301", "cafe", "y", TextReplacer.Mode.EXACT_MATCH, true, TextFields.Kind.PLAIN,
+                new TextReplacer.RegexBudget()));
+        // A candidate inside a word does not hide the whole word that overlaps it
+        assertEquals("xaa X", wholeWords("xaa aa a", "aa a", "X", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.PLAIN).getValue());
+        // A term that starts or ends with a separator needs no word boundary on that side
+        assertEquals("a.Xc", wholeWords("a.b c", "b ", "X", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.PLAIN).getValue());
+        assertEquals("x-y x-y v2x", wholeWords("v1 v1 v2x", "v\\d", "x-y", TextReplacer.Mode.REGEX, TextFields.Kind.PLAIN).getValue());
+    }
+
+    @Test
+    public void readsACharacterReferenceForALetterAsPartOfTheWordWithWholeWords() {
+        assertEquals("<p>Caf&eacute; and Bar&nbsp;bar</p>", wholeWords("<p>Caf&eacute; and Caf&nbsp;caf</p>", "caf", "bar",
+                TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML).getValue());
+        assertEquals("<p>&eacute;t&eacute; ete</p>", wholeWords("<p>&eacute;t&eacute; ete</p>", "t", "x", TextReplacer.Mode.CASE_INSENSITIVE,
+                TextFields.Kind.HTML).getValue());
+        assertEquals("<p>L&#39;X</p>", wholeWords("<p>L&#39;agence</p>", "agence", "X", TextReplacer.Mode.CASE_INSENSITIVE,
+                TextFields.Kind.HTML).getValue());
+        // A tag ends a word
+        assertEquals("<p>Dwarve</p>ves", wholeWords("<p>Dwarf</p>ves", "dwarf", "dwarve", TextReplacer.Mode.CASE_INSENSITIVE,
+                TextFields.Kind.HTML).getValue());
     }
 }

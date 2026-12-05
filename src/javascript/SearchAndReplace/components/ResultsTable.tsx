@@ -12,7 +12,7 @@ import {buildParentLink} from '../utils/links.utils.ts';
 import {ROW_ACTIONS_MENU} from '../rowActions/RowActions.register.tsx';
 import {isResultSortKey, sortResults} from '../utils/sort.utils.ts';
 import type {ResultSortKey} from '../utils/sort.utils.ts';
-import type {NotReplaceableReason, ResultRow} from '../SearchAndReplace.types.ts';
+import type {MatchOptions, NotReplaceableReason, ResultRow} from '../SearchAndReplace.types.ts';
 
 const DEFAULT_ITEMS_PER_PAGE = 100;
 const ITEMS_PER_PAGE_OPTIONS = [25, 50, 100, 200];
@@ -30,15 +30,15 @@ const formatDate = (value: string | null | undefined) => (value ? dayjs(value).f
 interface MatchValueProps {
     readonly value?: string | null;
     readonly searchTerm: string;
-    readonly matchCase: boolean;
+    readonly options: MatchOptions;
 }
 
-const MatchValue = ({value, searchTerm, matchCase}: MatchValueProps) => {
+const MatchValue = ({value, searchTerm, options}: MatchValueProps) => {
     const text = isHtmlContent(value) ? htmlToText(value) : (value || '');
 
     return (
         <Typography variant="caption" component="span">
-            {renderHighlightedText(excerptAround(text, searchTerm, matchCase), searchTerm, styles.highlight, matchCase)}
+            {renderHighlightedText(excerptAround(text, searchTerm, options), searchTerm, styles.highlight, options)}
         </Typography>
     );
 };
@@ -82,20 +82,31 @@ const OpenInSidePanelButton = ({onClick}: OpenInSidePanelButtonProps) => {
 interface MatchCellProps {
     readonly row: ResultRow;
     readonly searchTerm: string;
-    readonly matchCase: boolean;
+    readonly options: MatchOptions;
 }
 
-const MatchCell = ({row, searchTerm, matchCase}: MatchCellProps) => {
+const MatchCell = ({row, searchTerm, options}: MatchCellProps) => {
     const {t} = useTranslation('search-and-replace');
+    const value = <MatchValue value={row.value} searchTerm={searchTerm} options={options}/>;
+
+    if (row.replaceable && !row.insideWord) {
+        return value;
+    }
 
     if (row.replaceable) {
-        return <MatchValue value={row.value} searchTerm={searchTerm} matchCase={matchCase}/>;
+        // A replacement changes the term inside a longer word too, such as "dwarve" in "Dwarves"
+        return (
+            <span className={styles.match}>
+                <Typography isItalic variant="caption" component="span" data-snr-role="inside-word">{t('label.insideWord')}</Typography>
+                {value}
+            </span>
+        );
     }
 
     return (
         <span className={`${styles.match} ${styles.readOnly}`}>
             <Typography isItalic variant="caption" component="span">{t(reasonKey(row))}</Typography>
-            <MatchValue value={row.value} searchTerm={searchTerm} matchCase={matchCase}/>
+            {value}
         </span>
     );
 };
@@ -103,7 +114,7 @@ const MatchCell = ({row, searchTerm, matchCase}: MatchCellProps) => {
 interface ResultsTableProps {
     readonly rows: ResultRow[];
     readonly searchTerm: string;
-    readonly matchCase: boolean;
+    readonly options: MatchOptions;
     readonly selectedLanguage?: string;
     readonly siteKey?: string;
     readonly selectedRows: string[];
@@ -112,7 +123,7 @@ interface ResultsTableProps {
     readonly onOpenSidePanel?: (row: ResultRow) => void;
 }
 
-export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, siteKey, selectedRows, previewedRowId, onSelectionChange, onOpenSidePanel}: ResultsTableProps) => {
+export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteKey, selectedRows, previewedRowId, onSelectionChange, onOpenSidePanel}: ResultsTableProps) => {
     const {t} = useTranslation('search-and-replace');
     const [sortBy, setSortBy] = useState<ResultSortKey>('displayName');
     const [sortDirection, setSortDirection] = useState<SortDirection>('ascending');
@@ -192,7 +203,7 @@ export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, sit
             label: t('label.match'),
             width: width(0.28),
             isScrollable: true,
-            render: ({data}) => <MatchCell row={data} searchTerm={searchTerm} matchCase={matchCase}/>
+            render: ({data}) => <MatchCell row={data} searchTerm={searchTerm} options={options}/>
         },
         {
             // The eye and the three dots of the row. DataTable asks for a key of the row: the id names the row.
@@ -215,7 +226,7 @@ export const ResultsTable = ({rows, searchTerm, matchCase, selectedLanguage, sit
                 </div>
             )
         }
-    ], [t, siteKey, selectedLanguage, searchTerm, matchCase, onOpenSidePanel]);
+    ], [t, siteKey, selectedLanguage, searchTerm, options, onOpenSidePanel]);
 
     return (
         <>

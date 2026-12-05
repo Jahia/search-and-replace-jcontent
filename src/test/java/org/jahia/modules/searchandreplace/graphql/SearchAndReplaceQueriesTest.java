@@ -11,6 +11,7 @@ import java.util.GregorianCalendar;
 import java.util.TimeZone;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -24,15 +25,49 @@ public class SearchAndReplaceQueriesTest {
     @Test
     public void aMatchIsReplaceableOnlyWhenTheReplacementFindsIt() {
         assertEquals(GqlNotReplaceableReason.NOT_A_TEXT_FIELD,
-                SearchAndReplaceQueries.notReplaceableReason("Acme", "acme", TextReplacer.Mode.CASE_INSENSITIVE, null));
-        assertNull(SearchAndReplaceQueries.notReplaceableReason("Acme corp", "acme", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
+                SearchAndReplaceQueries.notReplaceableReason("Acme", "acme", TextReplacer.Mode.CASE_INSENSITIVE, false, null));
+        assertNull(SearchAndReplaceQueries.notReplaceableReason("Acme corp", "acme", TextReplacer.Mode.CASE_INSENSITIVE, false, TextFields.Kind.PLAIN));
         assertEquals(GqlNotReplaceableReason.DIFFERENT_SPELLING,
-                SearchAndReplaceQueries.notReplaceableReason("Acme corp", "acme", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.PLAIN));
+                SearchAndReplaceQueries.notReplaceableReason("Acme corp", "acme", TextReplacer.Mode.EXACT_MATCH, false, TextFields.Kind.PLAIN));
         assertEquals(GqlNotReplaceableReason.DIFFERENT_SPELLING,
-                SearchAndReplaceQueries.notReplaceableReason("<p>Ac<em>me</em></p>", "acme", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML));
-        assertNull(SearchAndReplaceQueries.notReplaceableReason("<p>Acme &amp; co</p>", "acme & co", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML));
+                SearchAndReplaceQueries.notReplaceableReason("<p>Ac<em>me</em></p>", "acme", TextReplacer.Mode.CASE_INSENSITIVE, false, TextFields.Kind.HTML));
+        assertNull(SearchAndReplaceQueries.notReplaceableReason("<p>Acme &amp; co</p>", "acme & co", TextReplacer.Mode.CASE_INSENSITIVE, false, TextFields.Kind.HTML));
         assertEquals(GqlNotReplaceableReason.DIFFERENT_SPELLING,
-                SearchAndReplaceQueries.notReplaceableReason(null, "acme", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
+                SearchAndReplaceQueries.notReplaceableReason(null, "acme", TextReplacer.Mode.CASE_INSENSITIVE, false, TextFields.Kind.PLAIN));
+    }
+
+    @Test
+    public void aMatchWithTheOtherApostropheIsADifferentSpelling() {
+        assertEquals(GqlNotReplaceableReason.DIFFERENT_SPELLING, SearchAndReplaceQueries.notReplaceableReason("Durin\u2019s Bane", "Durin's",
+                TextReplacer.Mode.CASE_INSENSITIVE, false, TextFields.Kind.PLAIN));
+        assertNull(SearchAndReplaceQueries.notReplaceableReason("Durin's Day, Durin\u2019s Bane", "Durin's",
+                TextReplacer.Mode.CASE_INSENSITIVE, false, TextFields.Kind.PLAIN));
+        assertEquals("Durin's and Durin's", SearchAndReplaceQueries.foldApostrophes("Durin\u2019s and Durin\u02BCs"));
+    }
+
+    @Test
+    public void tellsAMatchInsideALongerWord() {
+        assertTrue(SearchAndReplaceQueries.insideWord("The Dwarves of Erebor", "dwarve", TextReplacer.Mode.CASE_INSENSITIVE,
+                TextFields.Kind.PLAIN));
+        assertTrue(SearchAndReplaceQueries.insideWord("a dwarve and the Dwarves", "dwarve", TextReplacer.Mode.CASE_INSENSITIVE,
+                TextFields.Kind.PLAIN));
+        assertFalse(SearchAndReplaceQueries.insideWord("a dwarve alone", "dwarve", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
+        assertFalse(SearchAndReplaceQueries.insideWord("Durin's Day", "Durin", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN));
+        // Only the occurrences the replacement changes: the text of rich text, in the case of the search
+        assertFalse(SearchAndReplaceQueries.insideWord("<p class=\"dwarves\">a dwarve</p>", "dwarve", TextReplacer.Mode.CASE_INSENSITIVE,
+                TextFields.Kind.HTML));
+        assertFalse(SearchAndReplaceQueries.insideWord("Dwarves and dwarve", "dwarve", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.PLAIN));
+        assertTrue(SearchAndReplaceQueries.insideWord("<p>Caf&eacute;</p>", "caf", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML));
+        assertFalse(SearchAndReplaceQueries.insideWord("Dwarves", "dwarve", TextReplacer.Mode.CASE_INSENSITIVE, null));
+    }
+
+    @Test
+    public void searchesTheIndexForEachApostropheAndWithoutAccents() {
+        assertEquals("\"Durin's\" OR \"Durin\u2019s\"", SearchAndReplaceQueries.buildFullTextSearchExpression("Durin's"));
+        assertEquals("\"Durin\u2019s\" OR \"Durin's\"", SearchAndReplaceQueries.buildFullTextSearchExpression(" Durin\u2019s "));
+        assertEquals("\"Caf\u00e9\" OR \"Cafe\"", SearchAndReplaceQueries.buildFullTextSearchExpression("Caf\u00e9"));
+        assertEquals("\"dwarf\"", SearchAndReplaceQueries.buildFullTextSearchExpression("dwarf"));
+        assertEquals("\"say \\\"hi\\\" \\\\o/\"", SearchAndReplaceQueries.buildFullTextSearchExpression("say \"hi\" \\o/"));
     }
 
     @Test
