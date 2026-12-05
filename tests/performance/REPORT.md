@@ -78,6 +78,7 @@ Proposal, for a decision:
 | search-concurrent | 777 | 583–828 | 4,000: within | 1,000 | 2,000 | 1,391 | 1,236 | 1 (24 ms) | 5 | 139,345 | 12 |
 | preview-all | 126 | 93–373 | 10,000: within | 200 | 400 | 350 | 76 | 0 | 0 | 3,527 | 0 |
 | preview-page | 25 | 19–28 | 2,000: within | 20 | 40 | 36 | 9 | 0 | 0 | 567 | 0 |
+| preview-summary | 39 | 30–52 | 2,000: within | 200 | 400 | 0 | 22 | 0 | 0 | 3,527 | 0 |
 | replace | 7,108 | 5,071–7,566 | 10,000: within | 200 | 400 | 8 | 2,189 | 1 (35 ms) | 0 | 129,054 | 28,954 |
 
 The cases, in the order of the run:
@@ -96,6 +97,10 @@ The cases, in the order of the run:
   answer.
 - `preview-all` and `preview-page`: the preview of the 200 items that a search selects, then of the
   first 20 of them. The paged preview sends 20 items per page by default.
+- `preview-summary`: the summary of the preview of the 200 items, which the UI sends with each Preview.
+  It ran alone, with `--only preview-summary`, at `7519df7` on the same site, after the other cases.
+- From `7519df7` on, a search answer lacks `totalCount`, `created` and `parentPath`, and a preview answer
+  holds `occurrences`: their sizes differ a little from the table.
 - `replace`: the replacement of "northwind" with "southwind" in the 200 items, then back. Each way
   is one measure, and the site ends as it started.
 

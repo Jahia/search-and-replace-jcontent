@@ -33,7 +33,7 @@ export function serverDelta(start, stop, site) {
 /** The measures of the probes themselves, which every server measure holds once. */
 const NET_OF_PROBES = ['allocatedMB', 'queryMs', 'sessionReads', 'sessionWrites', 'bundleReads', 'bundleWrites', 'cacheMisses'];
 
-export function median(values) {
+function median(values) {
     const sorted = values.filter(value => typeof value === 'number' && !Number.isNaN(value)).sort((a, b) => a - b);
     if (sorted.length === 0) {
         return null;

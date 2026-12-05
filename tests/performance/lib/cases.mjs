@@ -37,7 +37,7 @@ const PREVIEW_SUMMARY = `query PreviewReplaceSummaryQuery($siteKey: String!, $pr
     searchAndReplace {
         previewReplaceSummary(siteKey: $siteKey, properties: $properties, termToReplace: $termToReplace,
                 replacementTerm: $replacementTerm, language: $language, searchMode: $searchMode) {
-            occurrences properties items
+            occurrences properties items failedItems
         }
     }
 }`;
@@ -53,7 +53,7 @@ const REPLACE = `mutation ReplaceInNodesMutation($siteKey: String!, $properties:
 }`;
 
 /** The time an editor waits for each kind of step without losing the flow: the budget a step must hold. */
-export const BUDGETS = {
+const BUDGETS = {
     interactive: 2000,
     explicitSlow: 15000,
     batch: 10000
@@ -128,6 +128,9 @@ async function previewSummary(ctx, properties) {
         searchMode: 'EXACT_MATCH'
     });
     const summary = data.searchAndReplace.previewReplaceSummary;
+    if (summary.failedItems > 0) {
+        throw new Error(`the summary cannot preview ${summary.failedItems} of the selected items`);
+    }
     if (summary.items < countItems(properties)) {
         throw new Error(`the summary counts ${summary.items} of the ${countItems(properties)} selected items`);
     }

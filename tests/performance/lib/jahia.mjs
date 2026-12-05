@@ -16,7 +16,7 @@ import {readFileSync} from 'node:fs';
  * @param {{method?: string, headers?: Record<string, string>, body?: string, auth?: {username: string, password: string}}} options
  * @returns {Promise<{status: number, headers: import('node:http').IncomingHttpHeaders, body: string, bytes: number, ms: number}>}
  */
-export function request(url, {method = 'GET', headers = {}, body, auth} = {}) {
+function request(url, {method = 'GET', headers = {}, body, auth} = {}) {
     const target = new URL(url);
     const client = target.protocol === 'https:' ? https : http;
     const allHeaders = {...headers};
