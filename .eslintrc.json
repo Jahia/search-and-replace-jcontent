@@ -1,6 +1,13 @@
 {
-  "extends": "@jahia",
+  "extends": [
+    "@jahia",
+    "plugin:@typescript-eslint/recommended",
+    "plugin:react/jsx-runtime"
+  ],
+  "plugins": ["json"],
+  "parser": "@typescript-eslint/parser",
   "rules": {
-    "react/boolean-prop-naming": [1, { "rule": "^(is|has)[A-Z]([A-Za-z0-9]?)+" }]
+    "react/boolean-prop-naming": [1, { "rule": "^(is|has)[A-Z]([A-Za-z0-9]?)+" }],
+    "@typescript-eslint/no-shadow": ["error"]
   }
 }
