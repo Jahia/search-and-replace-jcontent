@@ -845,6 +845,16 @@ describe('Search and replace - jContent app', () => {
         movePointerAway();
         // Hidden, each eye keeps its place: the row does not move when it shows
         cy.get('[data-snr-role="open-in-side-panel"]').should('have.length', 2).and('not.be.visible');
+
+        // With the keyboard: the eye of a row not shown can take the focus, and shows with it. Before the
+        // first press of the real pointer, after which Chrome gives a focus by script no focus ring
+        eyeOf('Aardvark wombat').focus();
+        cy.focused().should('have.attr', 'data-snr-role', 'open-in-side-panel').closest('tr').should('contain.text', 'Aardvark wombat');
+        eyeOf('Aardvark wombat').should('be.visible');
+        eyeOf('Zebra wombat').should('not.be.visible');
+        cy.focused().blur();
+        eyeOf('Aardvark wombat').should('not.be.visible');
+
         cy.contains('tr', 'Aardvark wombat').find('[data-snr-role="row-actions"]').then($dots => {
             const dotsLeft = $dots[0].getBoundingClientRect().left;
 
@@ -856,8 +866,9 @@ describe('Search and replace - jContent app', () => {
             });
         });
 
-        // One click opens the side panel on that item, and selects nothing
-        eyeOf('Aardvark wombat').click();
+        // One click opens the side panel on that item, and selects nothing. The real pointer: the focus that a
+        // synthetic click leaves would show the eye on its own
+        eyeOf('Aardvark wombat').then(clickWithPointer);
         cy.get('[data-sel-role="side-panel"]').should('be.visible').and('contain.text', 'sort-aardvark');
         // The panel splits the results only: below the search card, which keeps its width, at the right of the
         // results, as high as the part of the screen in view
@@ -897,13 +908,6 @@ describe('Search and replace - jContent app', () => {
         cy.contains('tr', 'Aardvark wombat').find('input[type=checkbox]').should('not.be.checked');
         cy.get('[data-sel-role="side-panel-close"]').click();
         cy.get('[data-sel-role="side-panel"]').should('not.exist');
-
-        // With the keyboard: the eye of a row not shown can take the focus, and shows with it
-        movePointerAway();
-        eyeOf('Aardvark wombat').should('not.be.visible').focus();
-        cy.focused().should('have.attr', 'data-snr-role', 'open-in-side-panel').closest('tr').should('contain.text', 'Aardvark wombat');
-        eyeOf('Aardvark wombat').should('be.visible');
-        eyeOf('Zebra wombat').should('not.be.visible');
 
         // Of an item with several rows, only the row whose eye opened the panel is marked
         cy.get('[role=search] button[aria-label="Reset"]').click();
