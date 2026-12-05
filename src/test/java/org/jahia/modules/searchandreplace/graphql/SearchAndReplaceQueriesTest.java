@@ -6,6 +6,10 @@ import org.jahia.modules.searchandreplace.service.TextFields;
 import org.jahia.modules.searchandreplace.service.TextReplacer;
 import org.junit.Test;
 
+import java.util.Calendar;
+import java.util.GregorianCalendar;
+import java.util.TimeZone;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -64,5 +68,15 @@ public class SearchAndReplaceQueriesTest {
         assertEquals("\"Caf\u00e9\" OR \"Cafe\"", SearchAndReplaceQueries.buildFullTextSearchExpression("Caf\u00e9"));
         assertEquals("\"dwarf\"", SearchAndReplaceQueries.buildFullTextSearchExpression("dwarf"));
         assertEquals("\"say \\\"hi\\\" \\\\o/\"", SearchAndReplaceQueries.buildFullTextSearchExpression("say \"hi\" \\o/"));
+    }
+
+    @Test
+    public void aDateIsAnInstantInUtcToTheSecond() {
+        Calendar paris = new GregorianCalendar(TimeZone.getTimeZone("Europe/Paris"));
+        paris.clear();
+        paris.set(2026, Calendar.DECEMBER, 5, 14, 52, 18);
+        paris.set(Calendar.MILLISECOND, 985);
+        assertEquals("2026-12-05T13:52:18Z", SearchAndReplaceQueries.formatDate(paris));
+        assertNull(SearchAndReplaceQueries.formatDate(null));
     }
 }

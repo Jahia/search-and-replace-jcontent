@@ -6,6 +6,7 @@ import graphql.annotations.annotationTypes.GraphQLName;
 import graphql.annotations.annotationTypes.GraphQLNonNull;
 import org.apache.commons.lang.StringEscapeUtils;
 import org.apache.commons.lang.StringUtils;
+import org.jahia.api.Constants;
 import org.jahia.modules.searchandreplace.graphql.model.*;
 import org.jahia.modules.searchandreplace.service.ReplaceEngine;
 import org.jahia.modules.searchandreplace.service.RichTextLinks;
@@ -31,6 +32,7 @@ import java.text.SimpleDateFormat;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -46,7 +48,6 @@ import java.util.regex.Pattern;
 public class SearchAndReplaceQueries {
 
     private static final Logger logger = LoggerFactory.getLogger(SearchAndReplaceQueries.class);
-    private static final SimpleDateFormat ISO_DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
     private static final SimpleDateFormat DATE_FILTER_FORMAT = new SimpleDateFormat("yyyy-MM-dd");
     private static final int MAX_SCAN_CANDIDATES = 250000;
     // Each target costs two reference lookups, outside the scan budget of the hits
@@ -628,7 +629,7 @@ public class SearchAndReplaceQueries {
 
             JCRNodeWrapper translationNode = getTranslationNode(node, language);
             resultNode.setCreated(formatDate(resolveNodeDate(node, translationNode, "jcr:created")));
-            resultNode.setLastModified(formatDate(resolveNodeDate(node, translationNode, "jcr:lastModified")));
+            resultNode.setLastModified(formatDate(lastModified(node, translationNode)));
             resultNode.setParentPath(node.getParent().getPath());
             resultNode.setParentContainerPath(findParentContainerPath(node));
 
@@ -929,7 +930,7 @@ public class SearchAndReplaceQueries {
 
         JCRNodeWrapper translationNode = getTranslationNode(node, language);
         Calendar created = resolveNodeDate(node, translationNode, "jcr:created");
-        Calendar modified = resolveNodeDate(node, translationNode, "jcr:lastModified");
+        Calendar modified = lastModified(node, translationNode);
 
         if (createdAfter != null && (created == null || created.before(createdAfter))) {
             return false;
@@ -941,6 +942,20 @@ public class SearchAndReplaceQueries {
             return false;
         }
         return modifiedBefore == null || (modified != null && !modified.after(modifiedBefore));
+    }
+
+    /**
+     * The last modification of the item in the language of the search: the later of the item's own, such as a tag, and
+     * its translation's, such as its text. jContent shows the same date.
+     */
+    private static Calendar lastModified(JCRNodeWrapper node, JCRNodeWrapper translationNode) throws RepositoryException {
+        Calendar own = node.hasProperty(Constants.JCR_LASTMODIFIED) ? node.getProperty(Constants.JCR_LASTMODIFIED).getDate() : null;
+        Calendar translated = translationNode != null && translationNode.hasProperty(Constants.JCR_LASTMODIFIED)
+                ? translationNode.getProperty(Constants.JCR_LASTMODIFIED).getDate() : null;
+        if (own == null || (translated != null && translated.after(own))) {
+            return translated;
+        }
+        return own;
     }
 
     private Calendar resolveNodeDate(JCRNodeWrapper node,
@@ -1059,12 +1074,11 @@ public class SearchAndReplaceQueries {
         }
     }
 
-    private String formatDate(Calendar calendar) {
+    /** The instant in ISO 8601, in UTC, such as {@code 2026-12-05T13:52:18Z}: the browser shows it in its own time zone. */
+    static String formatDate(Calendar calendar) {
         if (calendar == null) {
             return null;
         }
-        synchronized (ISO_DATE_FORMAT) {
-            return ISO_DATE_FORMAT.format(calendar.getTime());
-        }
+        return calendar.toInstant().truncatedTo(ChronoUnit.SECONDS).toString();
     }
 }
