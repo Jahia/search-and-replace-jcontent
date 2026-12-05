@@ -5,6 +5,7 @@ import org.jahia.services.content.JCRPropertyWrapper;
 
 import javax.jcr.RepositoryException;
 import javax.jcr.Value;
+import javax.jcr.nodetype.ConstraintViolationException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -19,6 +20,9 @@ import java.util.Objects;
  * The node must come from a session opened for the calling user and the target language: i18n
  * properties are then read and written in that language, and the repository enforces the user's
  * rights (read, write, per-language write). Nothing is saved here; the caller saves the session.
+ * <p>
+ * A change never touches the links of a rich text to items and media files ({@link RichTextLinks}): a value whose
+ * link reads as missing is refused, and a write that would change the target of a link fails.
  * Stateless; a call must stay on the thread that owns the session. The {@link Request} of a call carries the
  * time its regular expression may still run, so a call builds one request for all its items.
  */
@@ -109,8 +113,9 @@ public final class ReplaceEngine {
      * @param request       what to replace
      * @param write         {@code true} to set the new values on the session, {@code false} for a preview
      * @return the changes, in the order of the names; empty when nothing matches
-     * @throws RepositoryException when a value cannot be read or written (missing right, lock); nothing
-     *                             is saved
+     * @throws RepositoryException when a value cannot be read or written (missing right, lock), or when the change
+     *                             would remove or change a link of a rich text; nothing is saved, and the caller
+     *                             discards the changes of the session
      */
     public static List<Change> apply(JCRNodeWrapper node, Collection<String> propertyNames, Request request, boolean write)
             throws RepositoryException {
@@ -140,8 +145,10 @@ public final class ReplaceEngine {
                 occurrences += result.getOccurrences();
             }
             if (!Arrays.equals(oldValues, newValues)) {
+                List<String> links = linksToKeep(node, name);
                 if (write) {
                     node.setProperty(name, newValues);
+                    requireLinksKept(node, name, links);
                 }
                 changes.add(new Change(node.getIdentifier(), node.getPath(), name,
                         String.join("\n", oldValues), String.join("\n", newValues), occurrences));
@@ -154,10 +161,32 @@ public final class ReplaceEngine {
                 request.regexBudget);
         String newValue = result.getValue();
         if (!Objects.equals(oldValue, newValue)) {
+            List<String> links = linksToKeep(node, name);
             if (write) {
                 node.setProperty(name, newValue);
+                requireLinksKept(node, name, links);
             }
             changes.add(new Change(node.getIdentifier(), node.getPath(), name, oldValue, newValue, result.getOccurrences()));
+        }
+    }
+
+    /**
+     * The links of the property, which a write must keep. Fails when a link reads as missing: a write of the value
+     * read would remove it.
+     */
+    private static List<String> linksToKeep(JCRNodeWrapper node, String name) throws RepositoryException {
+        if (RichTextLinks.hasMissingTarget(node, name)) {
+            throw new ConstraintViolationException("The property " + name + " links to an item or an image that no longer exists,"
+                    + " and a replacement would remove the link: fix the link in the editor first");
+        }
+        return RichTextLinks.links(node, name);
+    }
+
+    /** Fails when the value set changed the links: Jahia stores them as the value is set, before the save. */
+    private static void requireLinksKept(JCRNodeWrapper node, String name, List<String> links) throws RepositoryException {
+        if (!links.equals(RichTextLinks.links(node, name))) {
+            throw new ConstraintViolationException("The replacement would change a link or an image of the property " + name
+                    + ": nothing is saved for this item");
         }
     }
 }

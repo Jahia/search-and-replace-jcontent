@@ -37,6 +37,8 @@
   a row is selected. "Replace" alone now labels only the dialog's button that changes content. The chip
   beside the results heading counts the selected properties; for one row it says "1 selected" ("1
   sélectionné"), where the French chip said "1 sélectionnés".
+- A row whose rich text links to an item or an image that no longer exists cannot be selected, and says
+  why: a replacement would remove the link (Jahia/search-and-replace-jcontent#69).
 - The search field is a Moonstone `SearchInput`, as the search fields of jContent. Its cross empties the
   term, the results and the selection; the filters stay in the bar for the next search. The Clear Search button of
   the header is gone.
@@ -146,6 +148,16 @@
   outside the site: "Node not found in site", and nothing is written. Before, a request in one language
   that named the translation node of another language wrote that language's text, replaced, into its own
   language (Jahia/search-and-replace-jcontent#50).
+- A replacement in a rich text keeps its links to pages and its images of the media library as Jahia
+  stores them: their placeholders and their `j:referenceInField` children stay as they are
+  (Jahia/search-and-replace-jcontent#69). A `>` inside a quoted attribute value, such as
+  `title="a > b"`, no longer ends the tag: the address of a link after it was replaced as text, which
+  pointed the link to another page. A rich text with a link or an image whose target no longer exists is
+  not replaced: `searchNodes` gives its match the reason `MISSING_LINK_TARGET`, `previewReplace` gives
+  the item an error, and `replaceInNodes` lists it in `failedNodes`. Before, the replacement saved the
+  link as `#` and the image as `/missing-image.png`, and removed their references. A replacement that
+  would change the links of a rich text, such as a regular expression that adds a link to a page, fails
+  for that item.
 
 ### Build
 

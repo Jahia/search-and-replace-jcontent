@@ -36,6 +36,49 @@ public class TextReplacerTest {
     }
 
     @Test
+    public void aGreaterThanSignInAQuotedAttributeValueBelongsToTheTag() {
+        String link = "<a title=\"a > b\" href=\"/sites/digitall/home/about/history.html\">";
+        assertEquals("<p>Our " + link + "leadership</a> agency.</p>", html("<p>Our " + link + "history</a> agency.</p>", "history", "leadership"));
+        String image = "<img alt = 'a > history' src='/files/{workspace}/sites/digitall/files/history.png'>";
+        assertEquals(image + "<p>leadership</p>", html(image + "<p>history</p>", "history", "leadership"));
+    }
+
+    @Test
+    public void aTagWithoutQuotesEndsAtItsFirstGreaterThanSign() {
+        assertEquals("<a href=/history>leadership</a> x > leadership",
+                html("<a href=/history>history</a> x > history", "history", "leadership"));
+        // A quote that follows no '=' opens no value
+        assertEquals("<p data-note=it's>leadership's</p>", html("<p data-note=it's>history's</p>", "history", "leadership"));
+    }
+
+    @Test
+    public void anAttributeValueWithoutItsClosingQuoteRunsToTheEnd() {
+        assertEquals("<p>leadership</p><a title=\"history>history", html("<p>history</p><a title=\"history>history", "history", "leadership"));
+    }
+
+    @Test
+    public void aLessThanSignThatNothingClosesIsText() {
+        assertEquals("leadership < 5", html("history < 5", "history", "leadership"));
+    }
+
+    @Test
+    public void scriptAndStyleEndAtTheirEndTagOnly() {
+        String script = "<script>var s = \"a<b\"; if (x > 1) { s = \"c>d history\"; }</script>";
+        assertEquals(script + "<p>leadership</p>", html(script + "<p>history</p>", "history", "leadership"));
+        String style = "<STYLE>p[title=\"a>b\"] { content: 'history' }</style>";
+        assertEquals(style + "<p>leadership</p>", html(style + "<p>history</p>", "history", "leadership"));
+    }
+
+    @Test
+    public void theLinksAndImagesJahiaStoresStayAsTheyAre() {
+        String stored = "<p>Read our <a href=\"##cms-context##/{mode}/{lang}/##ref:link1##.html\" title=\"ref page\">ref</a>.</p>"
+                + "<p><img alt=\"ref\" src=\"##doc-context##/{workspace}/##ref:link2##\" /></p>";
+        assertEquals(stored.replace(">ref<", ">link<"), html(stored, "ref", "link"));
+        assertEquals(stored, html(stored, "link1", "link2"));
+        assertEquals(stored, html(stored, "context", "x"));
+    }
+
+    @Test
     public void richTextWithoutMarkupIsText() {
         assertEquals("Globex", html("acme", "acme", "Globex"));
     }

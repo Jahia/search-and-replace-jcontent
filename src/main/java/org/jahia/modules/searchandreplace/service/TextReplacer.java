@@ -7,7 +7,8 @@ import java.util.regex.Pattern;
 /**
  * Replaces a term in a text value. Plain text is replaced as a whole; rich text is split into markup
  * and text, and only the text between tags is replaced, so attributes (links, image sources, classes),
- * comments and the content of {@code script} and {@code style} elements are never changed.
+ * comments and the content of {@code script} and {@code style} elements are never changed. A {@code >}
+ * inside a quoted attribute value belongs to its tag.
  * A regular expression runs for at most {@link #REGEX_TIMEOUT_MILLIS} on one value, and for at most
  * {@link #REGEX_CALL_TIMEOUT_MILLIS} over all the values that share a {@link RegexBudget}, so a pattern with
  * catastrophic backtracking fails with {@link RegexTimeoutException} instead of holding the thread.
@@ -114,7 +115,8 @@ public final class TextReplacer {
         }
     }
 
-    private static final Pattern MARKUP = Pattern.compile("<!--.*?-->|<[^>]*>", Pattern.DOTALL);
+    private static final String COMMENT_START = "<!--";
+    private static final String COMMENT_END = "-->";
     private static final Pattern RAW_TEXT_OPENING = Pattern.compile("^<(script|style)\\b", Pattern.CASE_INSENSITIVE);
 
     /**
@@ -206,19 +208,77 @@ public final class TextReplacer {
         String htmlReplacement = mode == Mode.REGEX ? safeReplacement : escapeText(safeReplacement);
 
         int occurrences = 0;
-        Matcher markup = MARKUP.matcher(value);
         int cursor = 0;
         String rawTextElement = null;
-        while (markup.find()) {
-            occurrences += replaceOutsideRawText(value.substring(cursor, markup.start()), rawTextElement, htmlTerm, htmlReplacement, mode, deadline,
+        while (true) {
+            // In a script or style element, only its end tag is markup
+            int start = rawTextElement == null ? value.indexOf('<', cursor) : indexOfEndTag(value, rawTextElement, cursor);
+            int end = start < 0 ? -1 : markupEnd(value, start);
+            if (end < 0) {
+                break;
+            }
+            occurrences += replaceOutsideRawText(value.substring(cursor, start), rawTextElement, htmlTerm, htmlReplacement, mode, deadline,
                     maxLength, result);
-            String tag = markup.group();
+            String tag = value.substring(start, end);
             result.append(tag);
             rawTextElement = nextRawTextElement(rawTextElement, tag);
-            cursor = markup.end();
+            cursor = end;
         }
         occurrences += replaceOutsideRawText(value.substring(cursor), rawTextElement, htmlTerm, htmlReplacement, mode, deadline, maxLength, result);
         return new Result(checkLength(result, maxLength).toString(), occurrences);
+    }
+
+    /**
+     * The end of the comment or tag that opens at {@code start}, past its {@code >}; the end of the value when an
+     * attribute value of the tag has no closing quote; -1 when nothing closes it, so the {@code <} is text.
+     */
+    private static int markupEnd(String html, int start) {
+        if (html.startsWith(COMMENT_START, start)) {
+            int end = html.indexOf(COMMENT_END, start + COMMENT_START.length());
+            if (end >= 0) {
+                return end + COMMENT_END.length();
+            }
+        }
+        int i = start + 1;
+        while (i < html.length()) {
+            char c = html.charAt(i);
+            if (c == '>') {
+                return i + 1;
+            }
+            i = c == '=' ? afterAttributeValue(html, i + 1) : i + 1;
+            if (i < 0) {
+                return html.length();
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Where the tag goes on after the value of an attribute, whose {@code =} ends just before {@code from}: past
+     * the closing quote of a quoted value, at {@code from} for a value without quotes; -1 when the closing quote is
+     * missing.
+     */
+    private static int afterAttributeValue(String html, int from) {
+        int i = from;
+        while (i < html.length() && Character.isWhitespace(html.charAt(i))) {
+            i++;
+        }
+        if (i == html.length() || (html.charAt(i) != '"' && html.charAt(i) != '\'')) {
+            return from;
+        }
+        int close = html.indexOf(html.charAt(i), i + 1);
+        return close < 0 ? -1 : close + 1;
+    }
+
+    /** The index of the end tag of the element, {@code </script} for {@code script}, at or after {@code from}; -1 if none. */
+    private static int indexOfEndTag(String html, String element, int from) {
+        String endTag = "</" + element;
+        for (int i = html.indexOf('<', from); i >= 0; i = html.indexOf('<', i + 1)) {
+            if (html.regionMatches(true, i, endTag, 0, endTag.length())) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /**
