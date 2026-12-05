@@ -24,5 +24,14 @@ public enum GqlNotReplaceableReason {
     REFERENCE,
     /** A rich text with a link or an image whose target no longer exists: a replacement would remove the link. */
     @GraphQLDescription("A rich text with a link or an image whose target no longer exists, which a replacement would remove")
-    MISSING_LINK_TARGET
+    MISSING_LINK_TARGET,
+    /** The item waits for the approval of a publication workflow, which locks it. */
+    @GraphQLDescription("The item waits for the approval of a publication workflow, which locks it")
+    PUBLICATION_WORKFLOW,
+    /** The item is marked for deletion, which locks it. */
+    @GraphQLDescription("The item is marked for deletion, which locks it")
+    MARKED_FOR_DELETION,
+    /** Another user locked the item. */
+    @GraphQLDescription("Another user locked the item")
+    LOCKED
 }

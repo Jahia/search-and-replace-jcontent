@@ -8,6 +8,7 @@ import org.apache.commons.lang.StringEscapeUtils;
 import org.apache.commons.lang.StringUtils;
 import org.jahia.api.Constants;
 import org.jahia.modules.searchandreplace.graphql.model.*;
+import org.jahia.modules.searchandreplace.service.ItemLocks;
 import org.jahia.modules.searchandreplace.service.ReplaceEngine;
 import org.jahia.modules.searchandreplace.service.RichTextLinks;
 import org.jahia.modules.searchandreplace.service.TextFields;
@@ -216,8 +217,8 @@ public class SearchAndReplaceQueries {
     @GraphQLField
     @GraphQLDescription("Preview, without writing, how replaceInNodes would change the given properties. "
             + "Same arguments and rules as replaceInNodes; one preview per content item, in the order of the list. A preview "
-            + "holds an error instead of changes when the item is missing, unreadable, outside the site or a translation "
-            + "node, or when a value cannot be read or replaced. "
+            + "holds an error and a failure instead of changes when the item is missing, unreadable, outside the site, a "
+            + "translation node or locked against the user, or when a value cannot be read or replaced. "
             + "`searchMode` defaults to CASE_INSENSITIVE; send EXACT_MATCH after a searchNodes call with `matchCase` true. "
             + "`wholeWord` true leaves an occurrence inside a longer word as it is; send the `wholeWord` of the searchNodes call. "
             + "Requires the searchAndReplace permission on the site.")
@@ -236,8 +237,9 @@ public class SearchAndReplaceQueries {
             String uuid = entry.getKey();
             GqlReplacePreview preview = new GqlReplacePreview();
             preview.setNodeUuid(uuid);
+            JCRNodeWrapper node = null;
             try {
-                JCRNodeWrapper node = SearchAndReplaceMutations.getNodeInSite(call.session, uuid, call.siteKey);
+                node = SearchAndReplaceMutations.getNodeInSite(call.session, uuid, call.siteKey);
                 preview.setNodePath(node.getPath());
                 for (ReplaceEngine.Change change : ReplaceEngine.apply(node, entry.getValue(), call.request, false)) {
                     String name = change.getPropertyName();
@@ -245,7 +247,7 @@ public class SearchAndReplaceQueries {
                             propertyLabel(node, name), change.getOccurrences(), isSharedByAllLanguages(node, name)));
                 }
             } catch (RepositoryException | RuntimeException e) {
-                preview.setError(e.getMessage());
+                preview.setFailure(ReplaceFailures.of(uuid, node, e));
                 logger.warn("Search and replace preview failed on node {}: {}", uuid, e.getMessage());
                 logger.debug("Search and replace preview failure on node {}", uuid, e);
             }
@@ -647,6 +649,7 @@ public class SearchAndReplaceQueries {
             if (matchingProperties.isEmpty() || !matchesPublicationStatus(node, filters, language)) {
                 return null;
             }
+            markLocked(node, matchingProperties);
             resultNode.setMatchingProperties(matchingProperties);
             return resultNode;
 
@@ -707,6 +710,45 @@ public class SearchAndReplaceQueries {
             }
         } catch (RepositoryException e) {
             logger.debug("Unable to inspect matching properties on node {}", sourceNode, e);
+        }
+    }
+
+    /**
+     * Marks the replaceable matches of an item locked against the user with its lock: the replacement refuses the item.
+     * A lock that cannot be read counts as a lock.
+     */
+    private static void markLocked(JCRNodeWrapper item, List<GqlPropertyMatch> matches) {
+        if (matches.stream().noneMatch(GqlPropertyMatch::isReplaceable)) {
+            return;
+        }
+        GqlNotReplaceableReason reason;
+        try {
+            ItemLocks.Kind kind = ItemLocks.lockOf(item);
+            reason = kind != null ? notReplaceableOf(kind) : null;
+        } catch (RepositoryException e) {
+            logger.warn("Cannot read the locks of {}: {}", item.getPath(), e.getMessage());
+            reason = GqlNotReplaceableReason.LOCKED;
+        }
+        if (reason == null) {
+            return;
+        }
+        for (GqlPropertyMatch match : matches) {
+            if (match.isReplaceable()) {
+                match.setReplaceable(false);
+                match.setNotReplaceableReason(reason);
+                match.setInsideWord(false);
+            }
+        }
+    }
+
+    private static GqlNotReplaceableReason notReplaceableOf(ItemLocks.Kind kind) {
+        switch (kind) {
+            case PUBLICATION_WORKFLOW:
+                return GqlNotReplaceableReason.PUBLICATION_WORKFLOW;
+            case MARKED_FOR_DELETION:
+                return GqlNotReplaceableReason.MARKED_FOR_DELETION;
+            default:
+                return GqlNotReplaceableReason.LOCKED;
         }
     }
 

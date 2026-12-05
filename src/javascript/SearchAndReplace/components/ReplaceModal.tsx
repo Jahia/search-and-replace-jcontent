@@ -29,6 +29,7 @@ import type {
     ReplaceableRow
 } from '../SearchAndReplace.types.ts';
 import {groupByItem, toPropertyRefs} from '../utils/rows.utils.ts';
+import {failureMessage} from '../utils/failures.utils.ts';
 import {PreviewItem} from './PreviewItem.tsx';
 import styles from './ReplaceModal.module.scss';
 import DOMPurify from 'dompurify';
@@ -53,7 +54,7 @@ interface ReplaceModalProps {
 }
 
 export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, searchTerm, options, isSiteMultilingual, onReplaceComplete}: ReplaceModalProps) => {
-    const {t} = useTranslation('search-and-replace');
+    const {t, i18n} = useTranslation('search-and-replace');
     const [replacementTerm, setReplacementTerm] = useState('');
     const [previewedTerm, setPreviewedTerm] = useState<string | null>(null);
     const [step, setStep] = useState<Step>('review');
@@ -91,6 +92,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
     const isOnePage = items.length <= previewItemsPerPage;
     const previews = previewResult?.searchAndReplace?.previewReplace || [];
     const hasChanges = previews.some(preview => (preview.propertyPreviews || []).length > 0);
+    const hasFailures = previews.some(preview => preview.error);
     const isPreviewShown = previewedTerm !== null;
     const shownTerm = previewedTerm ?? '';
     const isPreviewOutdated = isPreviewShown && previewedTerm !== replacementTerm;
@@ -137,6 +139,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
     }, [handlePreview]);
 
     const rowOf = (preview: NodePreview) => selectedRows.find(item => item.uuid === preview.nodeUuid);
+    const failureOf = (preview: NodePreview) => failureMessage(t, i18n.language, preview.failure || {message: preview.error || ''});
 
     // One key per form, as the other counts of the screen: the i18next of jContent takes no plural suffix
     const countOf = (count: number, oneKey: string, manyKey: string) => t(count === 1 ? oneKey : manyKey, {count});
@@ -202,7 +205,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
             {previewError && (
                 <Typography variant="body" color="danger">{previewError.message}</Typography>
             )}
-            {!previewLoading && !previewError && !hasChanges && (
+            {!previewLoading && !previewError && !hasChanges && !hasFailures && (
                 <Typography variant="body">{t(isOnePage ? 'label.previewNothing' : 'label.previewNothingOnPage')}</Typography>
             )}
             {!previewLoading && previews
@@ -222,7 +225,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                             isDefaultExpanded={Boolean(preview.error)}
                         >
                             {preview.error && (
-                                <Typography variant="caption" color="danger">{preview.error}</Typography>
+                                <Typography variant="caption" color="danger" data-snr-role="preview-failure">{failureOf(preview)}</Typography>
                             )}
                             {(preview.propertyPreviews || []).map(prop => (
                                 <div key={`${preview.nodeUuid}-${prop.name}`} className={styles.modalPreviewProperty} data-snr-role="preview-property">
@@ -404,8 +407,8 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                                 </Typography>
                                 {errors.map((err, errIdx) => (
                                     /* eslint-disable-next-line react/no-array-index-key */
-                                    <Typography key={`error-${errIdx}`} variant="caption" color="danger">
-                                        {err.nodePath || err.nodeUuid}: {err.message}
+                                    <Typography key={`error-${errIdx}`} variant="caption" color="danger" data-snr-role="replace-failure">
+                                        {err.nodePath || err.nodeUuid}: {failureMessage(t, i18n.language, err)}
                                     </Typography>
                                 ))}
                             </div>

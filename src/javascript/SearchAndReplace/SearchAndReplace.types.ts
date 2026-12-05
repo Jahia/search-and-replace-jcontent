@@ -1,4 +1,5 @@
-export type NotReplaceableReason = 'DIFFERENT_SPELLING' | 'NOT_A_TEXT_FIELD' | 'SYSTEM_NAME' | 'REFERENCE' | 'MISSING_LINK_TARGET';
+export type NotReplaceableReason = 'DIFFERENT_SPELLING' | 'NOT_A_TEXT_FIELD' | 'SYSTEM_NAME' | 'REFERENCE' | 'MISSING_LINK_TARGET'
+    | 'PUBLICATION_WORKFLOW' | 'MARKED_FOR_DELETION' | 'LOCKED';
 
 export interface MatchingProperty {
     name: string;
@@ -94,6 +95,7 @@ export interface NodePreview {
     nodeUuid: string;
     nodePath?: string | null;
     error?: string | null;
+    failure?: ReplaceError | null;
     propertyPreviews?: PropertyPreview[] | null;
 }
 
@@ -116,10 +118,18 @@ export interface PreviewReplaceSummaryData {
     } | null;
 }
 
+export type FailureReason = 'PUBLICATION_WORKFLOW' | 'MARKED_FOR_DELETION' | 'LOCKED' | 'VALUE_TOO_LONG' | 'MISSING_LINK_TARGET'
+    | 'LINK_CHANGED' | 'REGEX_TIMEOUT' | 'NOT_FOUND' | 'ACCESS_DENIED' | 'OTHER';
+
+/** A selected item that could not be previewed or replaced: the message of the server, in English, and why */
 export interface ReplaceError {
     nodeUuid?: string | null;
     message: string;
     nodePath?: string | null;
+    reason?: FailureReason | null;
+    property?: string | null;
+    propertyLabel?: string | null;
+    maxLength?: number | null;
 }
 
 export interface ReplaceResult {

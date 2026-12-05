@@ -118,8 +118,16 @@ public final class TextReplacer {
     public static final class ValueTooLongException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
+        private final long maxLength;
+
         ValueTooLongException(long maxLength) {
             super("The replacement would make a value longer than " + maxLength + " characters");
+            this.maxLength = maxLength;
+        }
+
+        /** @return the most characters the value may hold */
+        public long getMaxLength() {
+            return maxLength;
         }
     }
 
