@@ -11,7 +11,7 @@
   when the editor changes it; it started on the UI language. The editor can still pick another language
   in the list.
 - The results table uses the Moonstone DataTable as jContent's tables and browse-content-types do. Each
-  column sorts from its header, and the table starts sorted by name. The Moonstone pagination sits under
+  column but the matching text sorts from its header, and the table starts sorted by name. The Moonstone pagination sits under
   the table. The module no longer restyles the table: rows keep Moonstone's height and the table no
   minimum width.
 - A row shows its matches on one line, which scrolls on hover. A rich text shows as plain text, from a
@@ -58,12 +58,12 @@
   "Language: French (fr)", are gone.
 - Each row ends with three dots, as in browse-content-types. Their menu holds Edit, which opens the
   item in Content Editor in the language of the search; Open parent in jContent, which opens its parent
-  page or content folder in a new tab; and Open in side panel, which shows the item in jContent's side
-  panel. The panel opens below the search card, at the right of the results, and stays in view while
-  the page scrolls the results. The link to the parent is gone from the Path column.
-- The replace dialog is larger: 800 px wide instead of 600 px, and its preview step fills the screen
-  but for a 32 px margin. The preview folds each item: its header names the item and counts the
-  properties that change. A click unfolds it, with each value before and after side by side.
+  page, content folder or media folder in a new tab, and is absent on the home page, whose parent is the
+  site; and Open in side panel, which shows the item in jContent's side panel. The panel opens below the
+  search card, at the right of the results, and stays in view while the page scrolls the results. The
+  link to the parent is gone from the Path column.
+- The preview of the replace dialog folds each item: its header names the item. A click unfolds it, with
+  each value before and after side by side.
 - The preview of the replace dialog shows one page of items at a time, 20 by default, with the Moonstone
   pagination under the list. Each page asks the server for the preview of its items only, so a preview
   of 200 items no longer loads them all at once. The replacement still applies to every selected item,
@@ -90,9 +90,10 @@
   marks the preview out of date.
 - In the replace dialog, the search field and the replacement field are 360 px wide at most, instead of
   half the dialog each, and Preview is the accent button of the card, filled instead of outlined. Each
-  item of the preview counts the occurrences of the term replaced and the properties that hold them,
-  such as "3 occurrences in 2 properties" ("3 occurrences dans 2 propriétés"); it counted the properties
-  only. Under the heading of the preview, a summary counts what the replacement changes in the whole
+  item of the preview counts the occurrences of the term that the replacement changes and the properties
+  that hold them, such as "3 occurrences in 2 properties" ("3 occurrences dans 2 propriétés"). An
+  occurrence that its replacement leaves as it is, such as "Acme" when "acme" becomes "Acme", does not
+  count. Under the heading of the preview, a summary counts what the replacement changes in the whole
   selection, on every page: "5 occurrences in 3 properties in 2 content items" ("5 occurrences dans 3
   propriétés de 2 contenus") (Jahia/search-and-replace-jcontent#63).
 - An eye shows on the result row under the pointer, beside the three dots, as jContent's lists show their
@@ -121,8 +122,8 @@
   per call. `previewReplace` returns one preview per item, in the order of the list.
 - `searchNodes` lists the matching properties of each item only, one match per property, and no longer
   those of its content down to the next page; `label` is the property name. The values of a multiple
-  property that match make one match. Hidden properties, such as `j:fullpath` and `j:nodename`, are no
-  longer listed. The limit still counts items.
+  property that match make one match. Hidden properties, such as `j:fullpath`, are no longer listed; the
+  system name has a match of its own, named `j:nodename`. The limit still counts items.
 - `searchNodes` takes `matchCase`, off by default: on, a value matches only when it holds the term in
   its case. Accents and markup still fold.
 - `SearchAndReplaceNotReplaceableReason` has `SYSTEM_NAME` and `REFERENCE`. `searchNodes` lists the
@@ -130,9 +131,13 @@
   whose system name or title holds the term as a match named after the reference property, with that
   item's title and path as its value. It also returns the items of the scope that refer to an item of the
   site whose system name or title holds the term: the index never finds them. They come after the items
-  the index finds. `j:fullpath` stays out, so the name of a parent adds no match to its children.
+  the index finds. `j:fullpath` stays out, so the name of a parent adds no match to its children. The
+  search reads the references of at most 1,000 such items, and with a path filter at most 5,000 hits of
+  the site to find them; past either bound, `truncated` is true.
+- A content type filter that names no registered type, such as `foo:bar`, is refused: "Unknown content
+  type". Before, the search answered no result and logged an error for each hit.
 - A property preview of `previewReplace` has `occurrences`: the occurrences of the term that the
-  replacement replaces in it, in its case with `EXACT_MATCH`, and in the text of rich text only. New
+  replacement changes in it, in its case with `EXACT_MATCH`, and in the text of rich text only. New
   query field `previewReplaceSummary`, with the arguments of `previewReplace`, sums up the occurrences,
   properties and items that the replacement changes (Jahia/search-and-replace-jcontent#63).
 - A replacement may at most double the text of a property, or add 10,000 characters to a shorter text.
@@ -163,6 +168,8 @@
 - These suites wait until the publication of their site has ended, so they pass on their first run
   after a deploy. The build workflow checks the types of the Cypress tests, in a job beside the build
   (Jahia/search-and-replace-jcontent#61).
+- The build workflow runs the Cypress suite after the build, on the public `jahia/jahia-ee:8.2.3.7`
+  image with the jar of the build; `tests/ci/provision.sh` installs the modules the suite needs.
 
 - The repository moved to the Jahia organisation as `Jahia/search-and-replace-jcontent` (the pom's `scm`
   points there); the module id stays `search-and-replace`.

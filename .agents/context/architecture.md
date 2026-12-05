@@ -76,8 +76,9 @@
 - 2026-12-03: one row per matching property (Jahia/search-and-replace-jcontent#15). The preview and
   the replacement take pairs of item and property, and the walk down to the next page, main resource
   or folder is gone: a match in a page's area is a row of its area content. The search limit still
-  counts items, so a search can show more rows than items. Hidden properties (`j:fullpath`,
-  `j:nodename`) are left out of the search, since every item would add a row for them.
+  counts items, so a search can show more rows than items. Hidden properties, such as `j:fullpath`,
+  are left out of the search, since every item would add a row for them; the system name has a match of
+  its own, named `j:nodename`.
 - 2026-12-04: the search lists every place the term appears, also those a replacement does not change
   (Jahia/search-and-replace-jcontent#41). The system name of an item is a row of its own, named
   `j:nodename` and read from the item's name, so a parent's name, which only `j:fullpath` holds, adds no
@@ -87,6 +88,12 @@
   the referring items of the scope. With a path filter, these targets come from a second query over the
   whole site: the filter bounds the rows, not what they point to. A link in a rich text
   (`jnt:referenceInField`) belongs to its item and gives no row.
+- 2026-12-05: the reference rows have their own bounds (blind review of the rework). Each target costs two
+  reference lookups, and a frequent term in the titles of 9,000 news took the search from 1.2 s to 5.4 s
+  on the performance site. The search reads the references of at most 1,000 targets
+  (`MAX_REFERENCE_TARGETS`), and the query over the whole site of a path filter reads at most 5,000 hits
+  (`MAX_TARGET_HITS`), outside the scan budget of the hits; past either bound, `truncated` is true. Each
+  target also counts in the scan budget.
 - 2026-12-04: the actions of a row sit in a three-dots menu (Jahia/search-and-replace-jcontent#14):
   exactly Edit, Open parent in jContent and Open in side panel, not jContent's whole content menu.
   Edit opens in the language of the search, where the match is. The parent opens in a new tab, so the
@@ -115,8 +122,9 @@
   and the API keeps no `limit` or `offset`. The replacement sends every pair. With more than one page,
   a page with no change leaves the replacement possible: it says nothing of the other pages.
 - 2026-12-04: the server counts the occurrences (Jahia/search-and-replace-jcontent#63). `TextReplacer`
-  counts the matches it replaces, so a count follows the rules of the replacement: case, the text of
-  rich text only. A count in the browser would have to repeat those rules. The summary of the whole
+  counts the matches it changes, so a count follows the rules of the replacement: case, the text of
+  rich text only. A match whose replacement equals it, such as "Acme" when "acme" becomes "Acme", does
+  not count. A count in the browser would have to repeat those rules. The summary of the whole
   selection is its own field, `previewReplaceSummary`, which the dialog calls once per preview: the
   pages of the preview keep asking `previewReplace` for their own items only.
 - 2026-10-25: the repository moved to the Jahia org as `Jahia/search-and-replace-jcontent`.

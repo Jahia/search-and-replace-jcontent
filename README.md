@@ -6,13 +6,15 @@ the repository has another name because `Jahia/search-and-replace` holds the leg
 `org.jahia.modules:search-and-replace`, which has the same module id: the two cannot be installed on
 the same Jahia.
 
-Search-and-replace module for Jahia Content Editor tools.
+Search-and-replace module for Jahia: a jContent app, listed in jContent's Additional accordion, and a
+GraphQL API.
 
 It provides:
 - A Moonstone-based admin UI integrated in JContent.
 - A DX GraphQL API extension for search, preview, and replacement operations.
 - Language-aware search/replacement through `j:translation_<lang>` content.
-- Recursive matching across string and multi-string properties, including rich text content.
+- Matching on the string and reference properties of each item, never on its children, including rich
+  text content.
 
 ## 1. Module Overview
 
@@ -42,7 +44,7 @@ It provides:
   - Multi-valued `STRING[]`
 - Filters:
   - `nodeType`, `nodeTypes`: a result of one of these types is kept. They apply to the result, so an
-    i18n match counts for the type of its item.
+    i18n match counts for the type of its item. A type that no module registers is refused.
   - `createdAfter`, `createdBefore`
   - `modifiedAfter`, `modifiedBefore`
   - `path`: the item at this path and the items below it. The path must be the site or below it; a
@@ -61,7 +63,9 @@ It provides:
   term (a match named after the property, such as `j:node`, whose value is that item's title and path).
   The index holds no text of a referenced item, so the search also returns the items of the scope that
   refer to such an item of the site, after the items the index finds. Example: searching "agence" lists
-  `agence-paris` with its system name, and a content reference to it with its `j:node`.
+  `agence-paris` with its system name, and a content reference to it with its `j:node`. The search reads
+  the references of at most 1,000 such items, and with a path filter at most 5,000 hits of the site to
+  find them; past either bound, `truncated` is true.
 - **Deep search** (`deepSearch`, the "Also find parts of words" box): when the index finds nothing,
   scan every node of the site. It finds parts of words; it is slow on large sites, so it runs only on
   request.
@@ -125,10 +129,10 @@ It provides:
   - Name of the item, property, content type, full path, modification date, and the matching text.
   - Three dots at the end of the row, as in browse-content-types, open a menu of three actions: Edit
     opens the item in Content Editor, in the language of the search; Open parent in jContent opens its
-    parent page or content folder in a new tab; Open in side panel shows the item in jContent's side
-    panel (preview, details, history, usages). The panel opens below the search card, at the right of
-    the results, and stays in view while the page scrolls the results. Its full-screen button hides the
-    cards, and its own button closes it.
+    parent page, content folder or media folder in a new tab, and is absent on the home page; Open in side
+    panel shows the item in jContent's side panel (preview, details, history, usages). The panel opens
+    below the search card, at the right of the results, and stays in view while the page scrolls the
+    results. Its full-screen button hides the cards, and its own button closes it.
   - An eye beside the three dots opens the side panel in one click. It shows on the row under the
     pointer, on the row a keyboard user is in, and on the row that opened the side panel, which is
     highlighted. The other rows of that item stay as they are.
@@ -150,8 +154,8 @@ It provides:
   term in the field: a changed term marks the preview out of date, and a replacement always runs the
   term the editor checked. The progress and the result show in the same dialog.
   Each item of the preview is folded: its header names the item, shows its content type as a badge,
-  counts the occurrences of the term replaced and the properties that hold them, such as "3
-  occurrences in 2 properties", and gives its path at the right, cut on the left past 80
+  counts the occurrences of the term that the replacement changes and the properties that hold them,
+  such as "3 occurrences in 2 properties", and gives its path at the right, cut on the left past 80
   characters (whole on hover). A click unfolds it: each property that changes, named
   by its label and its technical name, such as "Title (jcr:title)", with its current value on the
   left and its new value on the right.
@@ -214,8 +218,9 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
   `replaceInNodes` would change, without writing; an item that cannot be read gets an `error` instead
   of failing the call. The `label` of a property preview is the label of its definition in
   `language`, such as "Title", or its name when the definition has none. The `occurrences` of a
-  property preview count the occurrences of the term that the replacement replaces in it, the way it
-  matches: in its case with `EXACT_MATCH`, and in the text of rich text only, never in its markup. The
+  property preview count the occurrences of the term that the replacement changes in it, the way it
+  matches: in its case with `EXACT_MATCH`, and in the text of rich text only, never in its markup. An
+  occurrence that its replacement leaves as it is does not count. The
   replace dialog shows this preview, one page of items at a time: it sends the properties of the items
   of the page shown only.
 - `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode)`:
@@ -412,7 +417,9 @@ mvn -q -DskipTests compile
 
 `.github/workflows/build.yml` builds the module and runs the unit tests on every pull request (stacked
 ones included) and on every push to `main`, with the toolchain of `mise.toml`, and keeps the bundle as a
-build artifact for 14 days. The Cypress suite needs a running Jahia and runs locally (below).
+build artifact for 14 days. A job after the build starts the public `jahia/jahia-ee:8.2.3.7` image,
+installs the jar and the modules the suite needs (`tests/ci/provision.sh`), and runs the Cypress suite.
+It needs no secret, so a pull request from a fork runs it too. The suite also runs locally (below).
 
 ### Tests
 
