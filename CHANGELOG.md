@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.1.1 (unreleased)
+## 2.0.0 (unreleased)
+
+A major version: `previewReplace` and `replaceInNodes` take new arguments (Breaking, under API).
 
 ### Interface
 
@@ -11,9 +13,10 @@
   when the editor changes it; it started on the UI language. The editor can still pick another language
   in the list.
 - The results table uses the Moonstone DataTable as jContent's tables and browse-content-types do. Each
-  column but the matching text sorts from its header, and the table starts sorted by name. The Moonstone pagination sits under
-  the table. The module no longer restyles the table: rows keep Moonstone's height and the table no
-  minimum width.
+  column but the matching text sorts from its header, and the table starts sorted by name. The Moonstone
+  pagination sits under the table. The table keeps Moonstone's look, rows of Moonstone's height and no
+  minimum width, except that a row stays on one line and the checkbox of a row that cannot be selected
+  is greyed out.
 - A row shows its matches on one line, which scrolls on hover. A rich text shows as plain text, from a
   little before the first match. The "Show all matches" button is gone.
 - The results table shows 100 rows per page by default instead of 25. The options 25, 50, 100 and 200
@@ -101,6 +104,9 @@
   the row. The eye also shows on the row a keyboard user is in, and on the row that opened the side
   panel, which is highlighted; the other rows of that item stay as they are. The three-dots menu keeps its Open in side panel entry. A row stays on one line when the side
   panel narrows the table; its actions used to drop under the row.
+- A failure no longer passes in silence. The replace dialog names how many selected items could not be
+  previewed, as the replacement may fail on them. The side panel says when it cannot open an item. The
+  Content type filter says when the content types of the site could not be loaded.
 
 ### API
 
@@ -147,6 +153,11 @@
   outside the site: "Node not found in site", and nothing is written. Before, a request in one language
   that named the translation node of another language wrote that language's text, replaced, into its own
   language (Jahia/search-and-replace-jcontent#50).
+- `previewReplaceSummary` has `failedItems`: the selected items whose preview carries an error. They
+  count nothing else.
+- The `label` of a match of `searchNodes` is the label of its definition, as in `previewReplace`.
+- `nodeUuid` and `name` of `InputSearchAndReplacePropertyRef` are required (`String!`).
+- With a content type filter, the scan of `deepSearch` reads the items of those types only.
 
 ### Build
 
@@ -176,7 +187,7 @@
 - MIT `LICENSE` file at the root of the repository (the pom only declared the license in a header).
 - The bundle description (pom `<description>`, shown by the module manager and the Store) describes the
   jContent app and its rules; 1.1.0 still described a Content Editor tool and recursive matching.
-- `package.json` follows the pom version (1.1.1-SNAPSHOT): `release:prepare` bumps the pom only, so the
+- `package.json` follows the pom version (2.0.0-SNAPSHOT): `release:prepare` bumps the pom only, so the
   1.1.0 jar carried `"version": "1.1.0-SNAPSHOT"` in `javascript/apps/package.json`.
 
 ## 1.1.0 (2026-10-25)
