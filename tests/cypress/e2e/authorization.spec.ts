@@ -1,5 +1,6 @@
 import {deleteUser} from '@jahia/cypress';
 import {
+    PREVIEW_SUMMARY,
     REPLACE,
     SEARCH,
     TestUser,
@@ -12,6 +13,7 @@ import {
     deleteTestSite,
     gql,
     gqlOk,
+    props,
     readProperty,
     uuidOf
 } from '../support/snr';
@@ -66,7 +68,9 @@ describe('Search and replace - authorization', () => {
             expect(paths).to.include(textPath);
         });
         uuidOf(textPath).then(uuid => {
-            gqlOk(admin, REPLACE, {siteKey, uuids: [uuid], term: 'acme', replacement: 'Globex', language: 'en', properties: ['text']})
+            gqlOk(admin, PREVIEW_SUMMARY, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
+                .its('searchAndReplace.previewReplaceSummary').should('deep.eq', {occurrences: 1, properties: 1, items: 1});
+            gqlOk(admin, REPLACE, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .its('searchAndReplace.replaceInNodes')
                 .should(result => {
                     expect(result.failedNodes).to.be.empty;
@@ -84,7 +88,9 @@ describe('Search and replace - authorization', () => {
 
         gql(editor, SEARCH, {siteKey, term: 'acme', language: 'en'}).then(body => assertRefusedByField(body, 'searchNodes'));
         uuidOf(textPath).then(uuid => {
-            gql(editor, REPLACE, {siteKey, uuids: [uuid], term: 'acme', replacement: 'Globex', language: 'en', properties: ['text']})
+            gql(editor, PREVIEW_SUMMARY, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
+                .then(body => assertRefusedByField(body, 'previewReplaceSummary'));
+            gql(editor, REPLACE, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .then(body => assertRefusedByField(body, 'replaceInNodes'));
         });
         readProperty(textPath, 'text', 'en').its('value').should('eq', original);
@@ -97,10 +103,12 @@ describe('Search and replace - authorization', () => {
 
         gql(otherAdmin, SEARCH, {siteKey, term: 'acme', language: 'en'}).then(body => assertRefusedByField(body, 'searchNodes'));
         uuidOf(textPath).then(uuid => {
-            gql(otherAdmin, REPLACE, {siteKey, uuids: [uuid], term: 'acme', replacement: 'Globex', language: 'en', properties: ['text']})
+            gql(otherAdmin, PREVIEW_SUMMARY, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
+                .then(body => assertRefusedByField(body, 'previewReplaceSummary'));
+            gql(otherAdmin, REPLACE, {siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .then(body => assertRefusedByField(body, 'replaceInNodes'));
             // its own site key with a node of this site: the node is refused, the call is not
-            gqlOk(otherAdmin, REPLACE, {siteKey: otherSiteKey, uuids: [uuid], term: 'acme', replacement: 'Globex', language: 'en', properties: ['text']})
+            gqlOk(otherAdmin, REPLACE, {siteKey: otherSiteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .its('searchAndReplace.replaceInNodes')
                 .should(result => {
                     expect(result.failedNodes).to.deep.eq([uuid]);
@@ -113,7 +121,7 @@ describe('Search and replace - authorization', () => {
     it('refuses a node outside the requested site, even for root', () => {
         // root may write everywhere, so only the site bound can refuse this
         uuidOf(textPath).then(uuid => {
-            gqlOk(asRoot(), REPLACE, {siteKey: otherSiteKey, uuids: [uuid], term: 'acme', replacement: 'Globex', language: 'en', properties: ['text']})
+            gqlOk(asRoot(), REPLACE, {siteKey: otherSiteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'})
                 .its('searchAndReplace.replaceInNodes')
                 .should(result => {
                     expect(result.failedNodes).to.deep.eq([uuid]);
@@ -131,7 +139,7 @@ describe('Search and replace - authorization', () => {
     it('does not accept a write sent as a query', () => {
         uuidOf(textPath).then(uuid => {
             gql(asRoot(), REPLACE.replace(/^mutation/, 'query'), {
-                siteKey, uuids: [uuid], term: 'acme', replacement: 'Globex', language: 'en', properties: ['text']
+                siteKey, properties: props(uuid, 'text'), term: 'acme', replacement: 'Globex', language: 'en'
             }).then(body => {
                 expect(body.errors, 'replaceInNodes is not a Query field').to.have.length.greaterThan(0);
                 expect(body.errors![0].message).to.contain('FieldUndefined');
