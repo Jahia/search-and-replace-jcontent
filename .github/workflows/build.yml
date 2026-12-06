@@ -3,8 +3,8 @@
 # (`gh workflow run build.yml --ref search-and-replace-X.Y.Z`), it builds the jar attached to the
 # GitHub release: a release jar never comes from a laptop build. The toolchain comes from mise.toml:
 # JDK 17 (frontend-maven-plugin 2.0.1 needs it; the classes still target Java 11), Maven 3.8 (3.9
-# writes a wrong Import-Package while the build stays green). The Cypress suite in tests/ needs a
-# running Jahia and is not run here.
+# writes a wrong Import-Package while the build stays green). A job beside the build checks the types of
+# the Cypress suite in tests/, and a job after it runs the suite on a Jahia container.
 name: Build
 
 on:
@@ -24,7 +24,8 @@ jobs:
   build:
     name: Build and unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The first run of a pull request has no cache: Maven alone took up to 20 minutes, a later run 1
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,7 +53,7 @@ jobs:
           mvn -v | head -1
           mvn -v | grep -q "Apache Maven 3\.8\." || { echo "Maven 3.8 expected (see mise.toml)"; exit 1; }
 
-      # lint, webpack, unit tests and the OSGi bundle; no absolute build path in the manifest
+      # lint, type check, Vite, unit tests and the OSGi bundle; no absolute build path in the manifest
       - name: Build
         run: mvn -B -ntp clean install
         env:
@@ -82,3 +83,108 @@ jobs:
           name: search-and-replace-bundle
           path: target/search-and-replace-*.jar
           retention-days: 14
+
+  tests-typecheck:
+    name: Type check of the Cypress tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Node only: Java and Maven are for the build job
+      - uses: jdx/mise-action@v4
+        with:
+          install_args: node
+
+      # Yarn comes from packageManager in tests/package.json; no Cypress binary, the check only reads types
+      - name: Install
+        run: corepack yarn install --immutable
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+          CYPRESS_INSTALL_BINARY: "0"
+
+      - name: Type check
+        run: corepack yarn typecheck
+
+  e2e:
+    name: Cypress suite on Jahia
+    needs: build
+    runs-on: ubuntu-latest
+    # Jahia starts in about 4 minutes, and the suite runs in about 15
+    timeout-minutes: 45
+    env:
+      JAHIA_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The free licence of the image: 30 days, 3 back-office users. A pull request from a fork gets no secret.
+      - name: Start Jahia
+        run: |
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          echo "SUPER_USER_PASSWORD=$password" >> "$GITHUB_ENV"
+          docker run -d --name jahia -p 8080:8080 -e SUPER_USER_PASSWORD="$password" -e MAX_RAM_PERCENTAGE=50 jahia/jahia-ee:8.2.3.7
+
+      - uses: jdx/mise-action@v4
+        with:
+          install_args: node
+
+      - name: Cache Cypress
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ hashFiles('tests/yarn.lock') }}
+
+      - name: Install the Cypress suite
+        working-directory: tests
+        # Yarn runs no build script of a dependency, so the binary of Cypress needs its own install
+        run: |
+          corepack yarn install --immutable
+          corepack yarn cypress install
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: search-and-replace-bundle
+          path: bundle
+
+      - name: Wait for Jahia
+        run: |
+          for attempt in $(seq 1 90); do
+            # The provisioning API answers a GET with 405 once it is up
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' "$JAHIA_URL/modules/api/provisioning")" = 405 ]; then
+              exit 0
+            fi
+            sleep 10
+          done
+          docker logs --tail 300 jahia
+          exit 1
+
+      - name: Install the modules
+        run: tests/ci/provision.sh "$(ls bundle/search-and-replace-*.jar | grep -v -- -sources.jar)"
+
+      - name: Run the Cypress suite
+        working-directory: tests
+        run: corepack yarn e2e:ci
+
+      - name: Save the logs of Jahia
+        if: failure()
+        run: mkdir -p tests/results && docker logs jahia > tests/results/jahia.log 2>&1 || true
+
+      - name: Upload the Cypress results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cypress-results
+          path: |
+            tests/results/
+            tests/cypress/screenshots/
+          if-no-files-found: ignore

@@ -1,16 +1,313 @@
 # Changelog
 
-## 1.1.1 (unreleased)
+## 2.0.0 (unreleased)
+
+A major version: `previewReplace` and `replaceInNodes` take new arguments (Breaking, under API).
+
+### Interface
+
+- The app is listed in jContent's Additional accordion, with the other apps
+  (`/jcontent/<site>/<language>/apps/SearchAndReplaceAction`). The module no longer adds a Content
+  Tools accordion.
+- The search language starts on the language of jContent's language switcher, and follows the switcher
+  when the editor changes it; it started on the UI language. The editor can still pick another language
+  in the list.
+- The results table uses the Moonstone DataTable as jContent's tables and browse-content-types do. Each
+  column but the matching text sorts from its header, and the table starts sorted by name. The Moonstone
+  pagination sits under the table. The table keeps Moonstone's look, rows of Moonstone's height and no
+  minimum width, except that a row stays on one line and the checkbox of a row that cannot be selected
+  is greyed out.
+- A row shows its matches on one line, which scrolls on hover. A rich text shows as plain text, from a
+  little before the first match. The "Show all matches" button is gone.
+- The results table shows 100 rows per page by default instead of 25. The options 25, 50, 100 and 200
+  stay.
+- The filters sit in a bar in the search card, below the option to find parts of words, as in
+  browse-content-types and site-history. The bar shows before the first search, so an editor can set a
+  path or a content type first. Content type and path are always in the bar, as empty chips until the
+  editor picks a value, and Add filter offers created date and modified date. A chip changes or clears its filter. The Filters button
+  and its panel are gone. The filters apply when the editor clicks Search or presses Enter: a change of
+  filter no longer runs the search again, so the results and the selection stay, and a line beside the
+  Search button says to click Search, while Search can run. A value picked in a filter shows on its chip at once, and the
+  selectors have a Close button instead of Cancel and Apply. With a selector open, one click on Search
+  closes it and runs the search (Jahia/search-and-replace-jcontent#62). With no results, Clear filters empties
+  the bar and runs the search again. The bar is a copy of the Moonstone `CollectionBar`, which no Moonstone release
+  has yet.
+- In the Content type and Publication status selectors, two checkboxes sit 14 px apart instead of 19,
+  and the first content type sits 14 px below the search field instead of 9.5, so it no longer touches
+  the field (Jahia/search-and-replace-jcontent#97).
+- New path filter: the results keep the item at a path and the items below it, such as
+  `/sites/digitall/home/news`. A typed path or the jContent picker sets it.
+- The button that opens the replace dialog sits above the results table, at its right edge; it was the
+  Replace button in the header of the screen. It says "Replace with…" ("Remplacer par…"), the step it
+  opens, and holds no count. It shows whenever results show, greyed out until
+  a row is selected. "Replace" alone now labels only the dialog's button that changes content. The chip
+  beside the results heading counts the selected properties; for one row it says "1 selected" ("1
+  sélectionné"), where the French chip said "1 sélectionnés".
+- A row whose rich text links to an item or an image that no longer exists cannot be selected, and says
+  why: a replacement would remove the link (Jahia/search-and-replace-jcontent#69).
+- The search field is a Moonstone `SearchInput`, as the search fields of jContent. Its cross empties the
+  term, the results and the selection; the filters stay in the bar for the next search. The Clear Search button of
+  the header is gone.
+- The results show one row per matching property instead of one per item: a news with the term in its
+  title and its body gives two rows. A row shows the item, the property and the matching text, and
+  selecting it selects that property of that item: replacing the body row leaves the title as it is. A
+  property the replacement never changes shows its reason, and its row cannot be selected. A match in
+  the content of a page's area is a row of that content, not of the page. The replace dialog no longer
+  asks which properties to change.
+- A Match case box sits under the search field, before the option to find parts of words, off by
+  default. Checked, the search finds the term in its case only, and the preview and the replacement
+  keep that case: "Acme" changes "Acme Corp" and leaves "ACME CORP" as it is. The search row keeps the
+  language list and the field, so the field keeps its width.
+- As the filters, the two search options apply when the editor clicks Search or presses Enter: checking
+  or unchecking one no longer runs the search again, so the results and the selection stay. The results
+  shown, their highlight and the replacement keep the options of the search that found them. The line
+  beside the Search button now says "Click Search to apply the changes" ("Cliquez sur Rechercher pour
+  appliquer les modifications"), for the options and the filters (Jahia/search-and-replace-jcontent#75).
+- A Whole word box ("Mot entier") sits between Match case and the option to find parts of words, off by
+  default. Checked, the search lists only the hits that no letter, digit or underscore touches, and the
+  preview and the replacement change no hit inside a longer word: "dwarve" finds "a dwarve" and leaves
+  "Dwarves" alone. Unchecked, the row of a hit inside a longer word says "part of a longer word" ("fait
+  partie d'un mot plus long") and stays selectable (Jahia/search-and-replace-jcontent#88).
+- With Match case off, the replacement keeps the case of each hit: replacing "dwarf" with "dwarve" turns
+  "Dwarf, DWARF and dwarf" into "Dwarve, DWARVE and dwarve". It wrote "dwarve" three times. A replacement
+  that only changes the case, such as "Deathless" to "deathless", is still written as typed
+  (Jahia/search-and-replace-jcontent#89).
+- A search with one apostrophe also lists the hits with the other, straight (') or typographic (’), as a
+  different spelling that cannot be selected, as for accents: `Durin's` lists "Durin’s Bane" too. The
+  reason now says "only inside markup, with other accents or apostrophes, or split by formatting"
+  (Jahia/search-and-replace-jcontent#86).
+- The content language applies at the next search too: a change in the language list, or in jContent's
+  language switcher, which the list follows, no longer runs the search again. The results shown, their
+  edit links and the replacement keep the language of the search that found them: with English rows
+  selected and French picked in the list, a replacement changes the English values
+  (Jahia/search-and-replace-jcontent#80).
+- The language list sits at the left of the search field; it was at its right.
+- The Search button sits at the right end of the last line of the search card, the line of the filter
+  bar; it was beside the search field. Enter in the field still searches, and the button stays greyed
+  out while the field is empty.
+- The chips at the bottom of the search card that repeated the search, such as "Search: "paris"" and
+  "Language: French (fr)", are gone.
+- Each row ends with three dots, as in browse-content-types. Their menu holds Edit, which opens the
+  item in Content Editor in the language of the search; Open parent in jContent, which opens its parent
+  page, content folder or media folder in a new tab, and is absent on the home page, whose parent is the
+  site; and Open in side panel, which shows the item in jContent's side panel. The panel opens below the
+  search card, at the right of the results, and stays in view while the page scrolls the results. The
+  link to the parent is gone from the Path column.
+- The preview of the replace dialog folds each item: its header names the item. A click unfolds it, with
+  each value before and after side by side.
+- The preview of the replace dialog shows one page of items at a time, 20 by default, with the Moonstone
+  pagination under the list. Each page asks the server for the preview of its items only, so a preview
+  of 200 items no longer loads them all at once. The replacement still applies to every selected item,
+  on every page, and the dialog says so when the selection takes more than one page.
+- Each item of the preview shows its content type as a badge next to its name, such as "Agence Paris"
+  and "News entry", and its path at the top right. A path longer than 80 characters keeps its end, such
+  as "…/news/2026/agence-paris", and shows whole on hover. Two items with the same name no longer look
+  the same.
+- The results list every place the term appears, also those a replacement does not change, as rows that
+  cannot be selected. New: a row for the system name of an item, such as `agence-paris` for "agence",
+  and a row for a reference to an item whose system name or title holds the term, which shows that
+  item's title and path. Such an item, or a content reference to it, used to be missing from the
+  results.
+- An unfolded item of the preview names each property by its label, one size bigger, then its technical
+  name, such as "Title (jcr:title)"; a property with no label shows its technical name once. The
+  "Before" and "After" badges are gone: the current value stays on the left and the new value on the
+  right.
+- The replace dialog is one dialog, the size of the screen but for a 32 px margin, instead of a small
+  dialog for the replacement term and a large one for the preview. A first card holds the search term,
+  the replacement field and the Preview button; Enter in the field also previews. The preview shows in a
+  second card below, so an editor can try another term without losing sight of it. The Back button is
+  gone. Replace, renamed from "Execute Replace", is a big accent button in the footer, beside Cancel; it
+  stays greyed out until the preview shown matches the replacement term in the field, and a changed term
+  marks the preview out of date.
+- In the replace dialog, the search field and the replacement field are 360 px wide at most, instead of
+  half the dialog each, and Preview is the accent button of the card, filled instead of outlined. Each
+  item of the preview counts the occurrences of the term that the replacement changes and the properties
+  that hold them, such as "3 occurrences in 2 properties" ("3 occurrences dans 2 propriétés"). An
+  occurrence that its replacement leaves as it is, such as "Acme" when "acme" becomes "Acme", does not
+  count. Under the heading of the preview, a summary counts what the replacement changes in the whole
+  selection, on every page: "5 occurrences in 3 properties in 2 content items" ("5 occurrences dans 3
+  propriétés de 2 contenus") (Jahia/search-and-replace-jcontent#63).
+- An eye shows on the result row under the pointer, beside the three dots, as jContent's lists show their
+  row actions. One click on it opens the item in jContent's side panel, without selecting or unselecting
+  the row. The eye also shows on the row a keyboard user is in, and on the row that opened the side
+  panel, which is highlighted; the other rows of that item stay as they are. The three-dots menu keeps its Open in side panel entry. A row stays on one line when the side
+  panel narrows the table; its actions used to drop under the row.
+- A failure no longer passes in silence. The replace dialog names how many selected items could not be
+  previewed, as the replacement may fail on them. The side panel says when it cannot open an item. The
+  Content type filter says when the content types of the site could not be loaded.
+- The preview marks a field that is not translated with "All languages" ("Toutes les langues") beside
+  its label, since the replacement changes it in every language of the site. An item that holds such a
+  field shows the mark in its header too, so the mark shows while the item is folded. A site with one
+  language shows no mark (Jahia/search-and-replace-jcontent#81).
+- The results table has an Internationalized column ("Internationalisé"): "yes (i18n)" ("oui (i18n)")
+  for a translated property, "no (shared)" ("non (partagé)") for a property that every language of the
+  item shares, such as a field that is not translated or the system name (Jahia/search-and-replace-jcontent#81).
+- The Modified column shows the last modification of the item, as jContent does: the later of a change of
+  the item itself, such as a tag, and a change of its text in the language of the search. It showed the
+  last change of the text. Its time is in the time zone of the browser; it was the time of the server
+  (Jahia/search-and-replace-jcontent#85).
+- New publication status filter, always in the bar after Path: Never published, Unpublished, Marked for
+  deletion, Published and Modified, the statuses jContent shows in its lists, in the language of the
+  search. The editor can tick several. Example: Modified keeps the items published, then changed in this
+  language (Jahia/search-and-replace-jcontent#93).
+
+- A row whose item is locked cannot be selected, and says why: the item waits for publication approval,
+  it is marked for deletion, or another user locked it (Jahia/search-and-replace-jcontent#83). An item
+  the editor locked stays selectable. A selected item that fails shows its message in the language of the
+  UI, in the preview and after the replacement, and the message names the property at fault and what to
+  do: "Le remplacement rendrait Text (text) plus long que 10 240 caractères : utilisez un terme de
+  remplacement plus court." (Jahia/search-and-replace-jcontent#84). The preview no longer says that
+  nothing will change when a selected item failed.
+- A selection line between the Replace with… button and the results table says what the selection holds
+  beyond the page shown, and offers to select every result (Jahia/search-and-replace-jcontent#95). After
+  a click on the header checkbox it says "All 84 results on this page are selected." with a link "Select
+  the 129 results that can be replaced"; on another page, "84 results are selected on other pages."; once
+  every result is selected, "All 129 results that can be replaced are selected." with "Clear selection".
+  Greyed rows never count, and the line says "Select all 177 results" when every row can be replaced. It
+  shows only while the results take more than one page, and a screen reader reads each change. The header
+  checkbox shows the page shown: a tick when every row of the page that can be replaced is selected, a dash
+  for some, nothing for none, and it is disabled on a page with no row to replace; it showed the whole
+  selection. Once a preview is shown, the dialog's Replace button names the items it changes: "Replace in
+  86 items" ("Remplacer dans 86 contenus").
+
+### API
+
+- The `label` of a property in `previewReplace` is the label of its definition in the language of the
+  request, such as "Title" for `jcr:title`. It was the name of the property.
+- `SearchAndReplaceSearchFiltersInput` has `publicationStatuses`, a list of the new enum
+  `SearchAndReplacePublicationStatus`: `NEVER_PUBLISHED`, `UNPUBLISHED`, `MARKED_FOR_DELETION`,
+  `PUBLISHED`, `MODIFIED`. The search keeps a result with one of them in its language. An item marked for
+  deletion has `MARKED_FOR_DELETION`, published or not (Jahia/search-and-replace-jcontent#93).
+- The server applies the filters. graphql-java-annotations built `SearchAndReplaceSearchFiltersInput`
+  through its no-argument constructor, so every filter reached `searchNodes` empty; the screen only
+  filtered the 200 rows it held. The input now has one constructor with a parameter per field.
+- The content type filter applies to each result, not to the query: an i18n match counts for the type of
+  its item. Before, a type filter on the query dropped every i18n match.
+- `SearchAndReplaceSearchFiltersInput` has `nodeTypes`, a list: a result of any of the types is kept.
+  `nodeType` stays.
+- `SearchAndReplaceSearchFiltersInput` has a `path`. The search returns the item at that path and its
+  descendants. A path outside the site, or with no item the user can read, is refused.
+- Breaking: `previewReplace` and `replaceInNodes` take `properties`, a list of
+  `SearchAndReplacePropertyRef` (`nodeUuid`, `name`), instead of `nodeUuids` and `propertiesToReplace`.
+  Only the named properties change, if they are text fields; nothing below the item changes, so
+  selecting a page no longer changes the content of its areas. At most 200 items and 2000 properties
+  per call. `previewReplace` returns one preview per item, in the order of the list.
+- `searchNodes` lists the matching properties of each item only, one match per property, and no longer
+  those of its content down to the next page; `label` is the property name. The values of a multiple
+  property that match make one match. Hidden properties, such as `j:fullpath`, are no longer listed; the
+  system name has a match of its own, named `j:nodename`. The limit still counts items.
+- `searchNodes` takes `matchCase`, off by default: on, a value matches only when it holds the term in
+  its case. Accents and markup still fold.
+- `searchNodes`, `previewReplace`, `previewReplaceSummary` and `replaceInNodes` take `wholeWord`, off by
+  default: on, a hit that a letter, a digit or an underscore touches is left out. A match of
+  `searchNodes` has `insideWord`, true when the replacement changes a hit inside a longer word
+  (Jahia/search-and-replace-jcontent#88).
+- `searchNodes` treats the straight apostrophe, the typographic ones (’ ‘) and the modifier letter
+  apostrophe (ʼ) as one, and asks the index for each of the straight and the typographic spellings: the
+  index found "Durin’s" for `Durin's`, not the other way. A match with the other apostrophe is
+  `DIFFERENT_SPELLING` (Jahia/search-and-replace-jcontent#86).
+- `SearchAndReplaceNotReplaceableReason` has `SYSTEM_NAME` and `REFERENCE`. `searchNodes` lists the
+  system name of an item as a match named `j:nodename`, and a reference or weak reference to an item
+  whose system name or title holds the term as a match named after the reference property, with that
+  item's title and path as its value. It also returns the items of the scope that refer to an item of the
+  site whose system name or title holds the term: the index never finds them. They come after the items
+  the index finds. `j:fullpath` stays out, so the name of a parent adds no match to its children. The
+  search reads the references of at most 1,000 such items, and with a path filter at most 5,000 hits of
+  the site to find them; past either bound, `truncated` is true.
+- A content type filter that names no registered type, such as `foo:bar`, is refused: "Unknown content
+  type". Before, the search answered no result and logged an error for each hit.
+- A property preview of `previewReplace` has `occurrences`: the occurrences of the term that the
+  replacement changes in it, in its case with `EXACT_MATCH`, and in the text of rich text only. New
+  query field `previewReplaceSummary`, with the arguments of `previewReplace`, sums up the occurrences,
+  properties and items that the replacement changes, without building the new values
+  (Jahia/search-and-replace-jcontent#63).
+- A property preview of `previewReplace` has `sharedByAllLanguages`: true when the property is not
+  translated, so the replacement changes it in every language of the item
+  (Jahia/search-and-replace-jcontent#81).
+- A match of `searchNodes` has `sharedByAllLanguages` too, true for the system name
+  (Jahia/search-and-replace-jcontent#81).
+- A replacement may at most double the text of a property, or add 10,000 characters to a shorter text.
+  Past that, `previewReplace` gives the item an error and `replaceInNodes` lists it in `failedNodes`;
+  its text stays as it is.
+- A regular expression runs for at most 2 seconds on one value and 10 seconds on all the values of one
+  call. Past that, each item whose value it still reads gets the error: `previewReplace` gives it an
+  error, and `replaceInNodes` lists it in `failedNodes`.
+- `searchNodes` skips at most 10,000 items: a larger `offset` is refused with its message.
+- `previewReplace` and `replaceInNodes` refuse a translation node named as an item, as they refuse an item
+  outside the site: "Node not found in site", and nothing is written. Before, a request in one language
+  that named the translation node of another language wrote that language's text, replaced, into its own
+  language (Jahia/search-and-replace-jcontent#50).
+- A replacement in a rich text keeps its links to pages and its images of the media library as Jahia
+  stores them: their placeholders and their `j:referenceInField` children stay as they are
+  (Jahia/search-and-replace-jcontent#69). A `>` inside a quoted attribute value, such as
+  `title="a > b"`, no longer ends the tag: the address of a link after it was replaced as text, which
+  pointed the link to another page. A rich text with a link or an image whose target no longer exists is
+  not replaced: `searchNodes` gives its match the reason `MISSING_LINK_TARGET`, `previewReplace` gives
+  the item an error, and `replaceInNodes` lists it in `failedNodes`. Before, the replacement saved the
+  link as `#` and the image as `/missing-image.png`, and removed their references. A replacement that
+  would change the links of a rich text, such as a regular expression that adds a link to a page, fails
+  for that item.
+- In rich text, a match no longer starts or ends inside a character reference
+  (Jahia/search-and-replace-jcontent#70). Replacing `39` with `40` in `L&#39;agence a 39 ans` changed
+  `&#39;`, an apostrophe, into `&#40;`, an opening parenthesis, and counted 2 occurrences; it now gives
+  `L&#39;agence a 40 ans` and counts 1. A match inside a character reference only, such as `nbsp`, is
+  listed as not replaceable.
+- `previewReplaceSummary` has `failedItems`: the selected items whose preview carries an error. They
+  count nothing else.
+- The `label` of a match of `searchNodes` is the label of its definition, as in `previewReplace`.
+- `nodeUuid` and `name` of `InputSearchAndReplacePropertyRef` are required (`String!`).
+- With a content type filter, the scan of `deepSearch` reads the items of those types only.
+- `created` and `lastModified` of `searchNodes` are ISO 8601 instants in UTC, such as
+  `2026-12-05T13:52:18Z`; they had no time zone. `lastModified` and the modified date filters take the
+  later of the item's own date and its translation's (Jahia/search-and-replace-jcontent#85).
+
+- `searchNodes` gives a match of a locked item the reason `PUBLICATION_WORKFLOW`, `MARKED_FOR_DELETION`
+  or `LOCKED`, and `previewReplace`, `previewReplaceSummary` and `replaceInNodes` refuse that item
+  (Jahia/search-and-replace-jcontent#83). An item locked by the caller stays replaceable. Before, a
+  replacement in a translated text changed an item that another user locked or that was marked for
+  deletion, because Jahia checks only the lock of the translation for such a write.
+- The errors of `replaceInNodes` and the new `failure` of a `previewReplace` item give a `reason`, and for
+  a property at fault its `property`, its `propertyLabel` and, for `VALUE_TOO_LONG`, the `maxLength` of
+  the value (Jahia/search-and-replace-jcontent#84). The message of a value too long names the property.
 
 ### Build
+
+- Requires jContent 3.8.1 and app-shell 4.0 (`jahia-depends`). The UI builds with Vite and
+  `@jahia/vite-federation-plugin` 0.2.1 instead of webpack; the libraries the app shell provides are
+  peer dependencies.
+- The UI is TypeScript (the build runs the type check), with one CSS module per component; PropTypes are
+  gone.
+- Moonstone 2.21.1.
+- `@floating-ui/react` and `clsx`, which the copied `CollectionBar` imports.
+- A performance test, `node tests/performance/run.mjs`: it generates a site of 10,000 news in English
+  and French, then measures the search, the preview and the replacement, with the time of each step and
+  the load of the server (bytes allocated, garbage collections, JCR queries and reads).
+  `tests/performance/REPORT.md` holds a run and the verdict on the limits.
+- Functional tests of what a replacement may change: every kind of property that is not a text field
+  stays as it was, and a replacement changes the pairs it names and nothing else, through the API and
+  through the selection of the jContent app (pages, sort, filters, language, select all). Each suite
+  compares every value of its site before and after, in both workspaces and languages (Jahia/search-and-replace-jcontent#48).
+- These suites wait until the publication of their site has ended, so they pass on their first run
+  after a deploy. The build workflow checks the types of the Cypress tests, in a job beside the build
+  (Jahia/search-and-replace-jcontent#61).
+- The build workflow runs the Cypress suite after the build, on the public `jahia/jahia-ee:8.2.3.7`
+  image with the jar of the build; `tests/ci/provision.sh` installs the modules the suite needs.
 
 - The repository moved to the Jahia organisation as `Jahia/search-and-replace-jcontent` (the pom's `scm`
   points there); the module id stays `search-and-replace`.
 - MIT `LICENSE` file at the root of the repository (the pom only declared the license in a header).
 - The bundle description (pom `<description>`, shown by the module manager and the Store) describes the
   jContent app and its rules; 1.1.0 still described a Content Editor tool and recursive matching.
-- `package.json` follows the pom version (1.1.1-SNAPSHOT): `release:prepare` bumps the pom only, so the
+- `package.json` follows the pom version (2.0.0-SNAPSHOT): `release:prepare` bumps the pom only, so the
   1.1.0 jar carried `"version": "1.1.0-SNAPSHOT"` in `javascript/apps/package.json`.
+
+### Breaking
+
+- `nodeTypeProperties` takes a `siteKey`, as `nodeTypes` does, and requires the searchAndReplace
+  permission on that site, as the other fields do. A call without `siteKey` fails validation.
+- `CASE_INSENSITIVE` writes the replacement in the case of each hit: in capitals for "DWARF", with a
+  capital first letter for "Dwarf", as typed otherwise. It wrote it as typed everywhere, which it still
+  does when the replacement differs from the term only by its case (Jahia/search-and-replace-jcontent#89).
 
 ## 1.1.0 (2026-10-25)
 
