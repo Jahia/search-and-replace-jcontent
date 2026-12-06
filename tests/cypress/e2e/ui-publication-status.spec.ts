@@ -181,25 +181,28 @@ describe('Search and replace - the publication status filter and column', () => 
         badges().should($badges => expect(statusesOf($badges)).to.deep.eq([...order].reverse()));
     });
 
-    it('shows the whole badge of the longest label from a 1600 px window, and cuts it with an ellipsis below, with the whole label in its title', () => {
+    it('shows the whole badge of the longest label at 1600, 1280 and 880 px, with the whole label in its title', () => {
         search(admin, siteKey, 'quokka');
-        cy.viewport(1600, 900);
-        deletionBadge().should('have.text', 'Marked for deletion').and($badge => expect(isCut($badge[0]), 'cut at 1600 px').to.eq(false));
-        cy.viewport(1280, 900);
-        deletionBadge().should('have.attr', 'title', 'Marked for deletion').and($badge => expect(isCut($badge[0]), 'cut at 1280 px').to.eq(true));
+        [1600, 1280, 880].forEach(windowWidth => {
+            cy.viewport(windowWidth, 900);
+            deletionBadge().should('have.text', 'Marked for deletion').and('have.attr', 'title', 'Marked for deletion')
+                .and($badge => expect(isCut($badge[0]), `cut at ${windowWidth} px`).to.eq(false));
+        });
     });
 
-    it('names the column and the badges in French, with the whole badge of the longest French label from a 1600 px window', () => {
+    it('names the column and the badges in French, with the whole badge of the longest French label at 1600, 1280 and 880 px', () => {
         cy.login(frenchAdmin.username, frenchAdmin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Entrez le texte à rechercher..."]').should('be.visible').type('quokka{enter}');
         cy.get('table tbody tr').should('have.length', 6);
-        cy.contains('table thead th', 'Statut actuel').should('be.visible');
+        // The table scrolls in a window 1440 px wide: the column shows once scrolled into view
+        cy.contains('table thead th', 'Statut actuel').scrollIntoView().should('be.visible');
         cy.get('table tbody [data-snr-status="MODIFIED"]').should('have.text', 'Modifié');
-        cy.viewport(1600, 900);
-        deletionBadge().should('have.text', 'Marqué pour suppression').and($badge => expect(isCut($badge[0]), 'cut at 1600 px').to.eq(false));
-        cy.viewport(1280, 900);
-        deletionBadge().should('have.attr', 'title', 'Marqué pour suppression').and($badge => expect(isCut($badge[0]), 'cut at 1280 px').to.eq(true));
+        [1600, 1280, 880].forEach(windowWidth => {
+            cy.viewport(windowWidth, 900);
+            deletionBadge().should('have.text', 'Marqué pour suppression').and('have.attr', 'title', 'Marqué pour suppression')
+                .and($badge => expect(isCut($badge[0]), `cut at ${windowWidth} px`).to.eq(false));
+        });
     });
 
     it('shows a published item as Modified after a Replace in it, as jContent does', () => {

@@ -219,12 +219,16 @@ It provides:
     jContent's chips: grey for Never published and Unpublished, red for Marked for deletion, green for
     Published, orange for Modified. An item in no such state shows no badge. Sorted ascending, the
     statuses come in the order of the filter, from Never published to Modified.
-  - Property, Internationalized, Content type, Current status and Modified are as wide as their values,
-    such as "replacement", "Marked for deletion" or "2026-12-05 13:48", and as their headers from a
-    1600 px window on. Current status holds the badge of its longest label: 168 px in English, 200 px in
-    French. Name, Path and Match share the rest of the width: at 1280 px they keep their padding only, and
-    the cells of the other columns narrow, so a badge cuts its label with an ellipsis and its tooltip
-    holds the whole label.
+  - Property, Internationalized, Content type, Current status and Modified are as wide as their headers,
+    with the sort arrow, and their values, such as "replacement", "Marked for deletion" or
+    "2026-12-05 13:48". Current status holds the badge of its longest label: 168 px in English, 200 px in
+    French. Name, Path and Match share the rest of the width, and keep about 20 characters: 168, 147 and
+    210 px.
+  - When the columns need more width than the card has, about 1420 px (1450 px in French), the table
+    scrolls sideways, its header with its rows, and the page does not. It then fits in the part of the
+    page in view, with its header and its scrollbar, and the eye and the three dots stay at its right
+    edge. Example: in a window 1280 px wide, scroll the table to the right to read Modified and Match.
+    Next to the side panel, the results keep half of the width.
   - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
 - A Replace with… button ("Remplacer par…") above the results table, at its right edge, whenever
   results show. It is greyed out until a row is selected, and opens the replace dialog, where the editor

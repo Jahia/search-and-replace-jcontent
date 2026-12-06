@@ -1,7 +1,7 @@
 import {Dropdown, createSite, deleteUser, getComponentByAttr} from '@jahia/cypress';
 import {TEMPLATE_SET, TestUser, addNodeTree, asRoot, createTestSite, createTestUser, deleteTestSite, gqlOk, readProperty, uuidOf} from '../support/snr';
 import {clickWithPointer, movePointerAway, movePointerOver} from '../support/pointer';
-import {GraphqlOperation, answerWithError, numbers, operationOf, search} from '../support/ui';
+import {answerWithError, GraphqlOperation, numbers, operationOf, pagination, resultsBox, search} from '../support/ui';
 
 // Rich text an editor could save: a handler, a javascript: link inside SVG, a style attribute
 const HOSTILE_HTML = '<p style="position:fixed;inset:0">Quokka <img src="x" onerror="window.snrXss=1">'
@@ -810,8 +810,8 @@ describe('Search and replace - jContent app', () => {
         cy.contains('table thead th', 'Modified').click();
         cy.contains('table thead th', 'Modified').should('have.attr', 'aria-sort', 'descending');
         cy.get('table tbody tr').first().should('contain.text', 'Aardvark wombat');
-        cy.get('table').next().should('contain.text', '1-2 of 2').and('contain.text', 'Rows per page');
-        cy.get('table').next().find('[data-testid="pagination-dropdown-items-per-page"] [role=listbox]').should('have.attr', 'aria-label', '100').click();
+        pagination().should('contain.text', '1-2 of 2').and('contain.text', 'Rows per page');
+        pagination().find('[data-testid="pagination-dropdown-items-per-page"] [role=listbox]').should('have.attr', 'aria-label', '100').click();
         cy.get('.moonstone-menuItem').should($items => expect([...$items].map(item => item.textContent)).to.deep.eq(['25', '50', '100', '200']));
         cy.contains('.moonstone-menuItem', /^100$/).click();
         cy.get('.moonstone-menuItem').should('not.exist');
@@ -1014,8 +1014,9 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-snr-role="selected-count"]').should('have.text', '2 selected');
         cy.get('[data-snr-role="replace"]').should('be.enabled').and('have.text', 'Replace with…').then($button => {
             const button = $button[0].getBoundingClientRect();
-            cy.get('table').should($table => {
-                const table = $table[0].getBoundingClientRect();
+            // The box shows the table, which may be wider and scroll in it
+            resultsBox().should($box => {
+                const table = $box[0].getBoundingClientRect();
                 expect(button.bottom, 'above the table').to.be.at.most(table.top);
                 expect(Math.abs(table.right - button.right), 'at the right edge of the table').to.be.lessThan(2);
             });

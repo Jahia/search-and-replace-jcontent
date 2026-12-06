@@ -84,14 +84,15 @@ describe('Search and replace - the results and the preview say which fields ever
         cy.get('table tbody tr').first().find('[data-snr-role="internationalized"]').should('have.text', 'no (shared)');
     });
 
-    // The whole badge of Current status takes the room of Name, Path and Match first: at 1280 px they keep their padding only
-    it('shows the values of Property, Internationalized, Content type, Current status and Modified whole from a 1440 px window, and their headers from 1600 px', () => {
+    // Below the width the columns need, the table scrolls sideways instead of narrowing a column under its minimum
+    it('shows the values and the headers of Property, Internationalized, Content type, Current status and Modified whole, and keeps Name, Path and Match at their minimum, from 1600 to 1280 px', () => {
         const shortColumns = ['Property', 'Internationalized', 'Content Type', 'Current status', 'Modified'];
+        const longColumns: Array<[string, number]> = [['Name', 168], ['Path', 147], ['Match', 210]];
         // A part of a cell that ellipsis or overflow cuts is narrower than its content
         const isCut = (cell: Element) => [cell, ...cell.querySelectorAll('*')].some(part => part.clientWidth > 0 && part.scrollWidth > part.clientWidth);
         search(admin, siteKey, 'wombat');
         cy.get('table tbody tr').should('have.length', 5);
-        [1600, 1440].forEach(windowWidth => {
+        [1600, 1440, 1280].forEach(windowWidth => {
             cy.viewport(windowWidth, 900);
             cy.get('table').should($table => {
                 const headers = [...$table.find('thead th')];
@@ -102,16 +103,12 @@ describe('Search and replace - the results and the preview say which fields ever
                     $table.find('tbody tr').each((row, element) => {
                         expect(isCut(element.children[index]), `${name} of row ${row + 1} at ${windowWidth} px`).to.eq(false);
                     });
-                    if (windowWidth >= 1600) {
-                        // The whole header shows, so its sort arrow shows too
-                        expect(isCut(headers[index]), `the header ${name} at ${windowWidth} px`).to.eq(false);
-                    }
+                    // The whole header shows, so its sort arrow shows too
+                    expect(isCut(headers[index]), `the header ${name} at ${windowWidth} px`).to.eq(false);
                 });
-                if (windowWidth >= 1600) {
-                    ['Name', 'Path', 'Match'].forEach(name => {
-                        expect(headers[indexOf(name)].getBoundingClientRect().width, `${name} at ${windowWidth} px`).to.be.at.least(40);
-                    });
-                }
+                longColumns.forEach(([name, minimum]) => {
+                    expect(headers[indexOf(name)].getBoundingClientRect().width, `${name} at ${windowWidth} px`).to.be.at.least(minimum - 0.5);
+                });
             });
         });
     });

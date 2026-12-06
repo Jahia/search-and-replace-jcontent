@@ -5,6 +5,27 @@
     display: contents;
 }
 
+// The box of the table, whose width the columns share (100cqw). It scrolls only when it is narrower than the
+// minimum width of the columns, as jContent's list does: then it holds the sticky header and the scrollbar,
+// and fits in the part of the page in view with the pagination below it (gap 16, pagination 64, padding 24).
+.scrollBox {
+    container-type: inline-size;
+}
+
+// A row that the browser scrolls into view, for the focus or a find, stops under the sticky header, a 48 px
+// Moonstone row
+.scrollBox:not([data-snr-scroll-mode='fits']) {
+    overflow: auto;
+    max-height: calc(100cqh - 104px);
+    scroll-padding-top: 48px;
+}
+
+// The rows, and their borders and highlight, as wide as their columns, at least as wide as the box
+.resultsTable {
+    width: max-content;
+    min-width: 100%;
+}
+
 // The table keeps Moonstone's look. The checkbox of a row with nothing to replace is greyed out and does
 // not respond, since DataTable cannot disable one row.
 .resultsTable :global(tbody tr[data-snr-replaceable='false'] td:first-child) {
@@ -12,14 +33,22 @@
     pointer-events: none;
 }
 
-// A row stays on one line, as in jContent's lists: Moonstone wraps it, and a table narrowed by the side
-// panel would put the actions under the row. The data columns give way; the actions keep their width.
+// A row stays on one line, as in jContent's lists, and no cell gets narrower than its width: the box scrolls
 .resultsTable :global(tr) {
     flex-wrap: nowrap;
 }
 
-.resultsTable :global(tr > :last-child) {
+.resultsTable :global(tr > *) {
     flex-shrink: 0;
+}
+
+// The eye and the three dots stay at the right edge of the box, on the colour of their row, while the
+// other cells scroll under them
+.resultsTable.pinnedActions :global(tr > :last-child) {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: inherit;
 }
 
 // The eye and the three dots, on one line at the end of the row

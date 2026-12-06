@@ -143,7 +143,7 @@
   card; its wrapper is `display: contents`. The page still scrolls as one: the panel is sticky, and takes
   `100cqh` of the scroll area of `LayoutContent`, a size container. The results card is a stacking context, so the sticky
   header of the DataTable stays under the panel. In a window too narrow for 600 px, the panel gives way,
-  so its close button stays in view. Full screen hides both cards, kept mounted so the table keeps its
+  so its close button stays in view; the results keep half of the row (Jahia/search-and-replace-jcontent#104). Full screen hides both cards, kept mounted so the table keeps its
   sort and page, and the panel fills the area under the header.
 - 2026-12-04: one replace dialog, the terms above the preview (Jahia/search-and-replace-jcontent#53).
   Replace sends the replacement term of the preview shown, and stays disabled while the field holds
@@ -193,6 +193,21 @@
   450 results took 0.17 s on a local Jahia. The column takes the width of its longest label, per UI
   language, because a DataTable column takes a fixed width: Name, Path and Match give up the room, as the
   developer chose over an icon-only badge (layout A of the issue).
+- 2026-12-06: each column keeps a minimum width, and the table scrolls sideways below it
+  (Jahia/search-and-replace-jcontent#104). The short columns take the width of their header with its sort
+  arrow; Name, Path and Match keep their 0.32, 0.28 and 0.40 shares of 525 px, about 20 characters of a
+  name. Their width is a `max()` of that minimum and their share of `100cqw`, the width of the box of the
+  table (a container), not of the rows that overflow it. A box with `overflow` becomes the scroller of the
+  sticky header, so `ResultsTable` makes it scroll only when it is narrower than the minimum (a
+  `ResizeObserver` sets `data-snr-scroll-mode`): wide enough, the header still sticks to the page. When
+  it scrolls, the box takes the height in view minus the pagination, as jContent's list does, so its
+  header and scrollbar stay in view; a scroll padding keeps a row that the browser scrolls into view
+  under the sticky header. Nothing is pinned on the left, as in jContent. The actions are pinned on the
+  right (`position: sticky`, row colour inherited from the `tr`, a class of the table: Chromium 118 did
+  not restyle the cells when an attribute of the box, a container, changed) while the rest of the box
+  still shows the widest column (302 px), so the eye stays reachable; the box then keeps a scroll padding of
+  their width, so a cell that the browser scrolls into view, for the focus or a find, stops left of them. Beside the side panel, the results
+  card keeps half of the row: at 880 px the panel gives way to 222 px rather than leave the table no room.
 - 2026-12-05: a selection line says what the selection holds beyond the page, and selects every result
   (Jahia/search-and-replace-jcontent#95). Its rules are `selectionLineOf`: the first that matches wins,
   and only the rows that can be replaced count. The header checkbox shows the page shown: Moonstone's

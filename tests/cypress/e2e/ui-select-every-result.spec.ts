@@ -1,6 +1,6 @@
 import {deleteUser} from '@jahia/cypress';
 import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, readProperty} from '../support/snr';
-import {numbers, operationOf, search} from '../support/ui';
+import {numbers, operationOf, pagination, resultsBox, search} from '../support/ui';
 
 describe('Search and replace - the selection line says what the selection holds beyond the page, and selects every result', () => {
     const siteKey = 'snr-ui-select-all';
@@ -59,7 +59,6 @@ describe('Search and replace - the selection line says what the selection holds 
     const line = () => cy.get('[role=status][data-snr-role="selection-line"]');
     const selectEveryResult = () => cy.get('[data-snr-role="select-every-result"]');
     const clearSelection = () => cy.get('[data-snr-role="clear-selection"]');
-    const pagination = () => cy.get('table').next();
     const checkedRows = () => cy.get('table tbody input[type=checkbox]:checked');
     const selectableRows = () => cy.get('table tbody tr:not([data-snr-replaceable="false"])');
 
@@ -109,8 +108,9 @@ describe('Search and replace - the selection line says what the selection holds 
         line().then($line => {
             const box = $line[0].getBoundingClientRect();
             cy.get('[data-snr-role="replace"]').should($button => expect($button[0].getBoundingClientRect().bottom, 'under the Replace button').to.be.at.most(box.top));
-            cy.get('table').should($table => {
-                const table = $table[0].getBoundingClientRect();
+            // The box shows the table, which may be wider and scroll in it
+            resultsBox().should($box => {
+                const table = $box[0].getBoundingClientRect();
                 expect(box.bottom, 'above the table').to.be.at.most(table.top);
                 expect(box.width, 'the width of the table').to.be.closeTo(table.width, 1);
             });

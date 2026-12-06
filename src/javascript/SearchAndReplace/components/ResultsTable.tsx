@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {MouseEvent} from 'react';
 import {useTranslation} from 'react-i18next';
 import {Button, DataTable, Pagination, Tooltip, Typography, Visibility} from '@jahia/moonstone';
@@ -19,21 +19,27 @@ import type {MatchOptions, NotReplaceableReason, ResultRow} from '../SearchAndRe
 
 const DEFAULT_ITEMS_PER_PAGE = 100;
 const ITEMS_PER_PAGE_OPTIONS = [25, 50, 100, 200];
-const DATATABLE_SELECTION_WIDTH = '48px';
-const ACTIONS_WIDTH = '92px';
-const DATA_WIDTH = `(100% - ${DATATABLE_SELECTION_WIDTH} - ${ACTIONS_WIDTH})`;
-// A short column always shows its values, and its whole header from a 1600 px window on (1000 px of data)
-const fit = (min: number, share: number, max: number) => `clamp(${min}px, ${DATA_WIDTH} * ${share}, ${max}px)`;
-const PROPERTY_WIDTH = '120px';
-const INTERNATIONALIZED_WIDTH = fit(112, 0.168, 168);
-const CONTENT_TYPE_WIDTH = fit(132, 0.16, 160);
-const MODIFIED_WIDTH = '140px';
+// Widths in px, padding included. A short column shows its whole header, with its sort arrow, and its values.
+const DATATABLE_SELECTION_WIDTH = 48;
+const ACTIONS_WIDTH = 92;
+const PROPERTY_WIDTH = 120;
+const INTERNATIONALIZED_WIDTH = 168;
+const CONTENT_TYPE_WIDTH = 160;
+const MODIFIED_WIDTH = 140;
 // The whole badge of the longest label, "Marked for deletion" (136 px) or "Marqué pour suppression" (168 px), and its padding
-const statusWidthOf = (language?: string) => (language?.startsWith('fr') ? '200px' : '168px');
-// The long columns share what the short ones leave
-const longWidth = (statusWidth: string) =>
-    `(${DATA_WIDTH} - ${PROPERTY_WIDTH} - ${INTERNATIONALIZED_WIDTH} - ${CONTENT_TYPE_WIDTH} - ${statusWidth} - ${MODIFIED_WIDTH})`;
-const width = (statusWidth: string, share: number) => `calc(${longWidth(statusWidth)} * ${share})`;
+const statusWidthOf = (language?: string) => (language?.startsWith('fr') ? 200 : 168);
+const fixedWidthOf = (statusWidth: number) =>
+    DATATABLE_SELECTION_WIDTH + ACTIONS_WIDTH + PROPERTY_WIDTH + INTERNATIONALIZED_WIDTH + CONTENT_TYPE_WIDTH + statusWidth + MODIFIED_WIDTH;
+// Name, Path and Match share what the other columns leave, and keep their share of 525 px: about 20 characters of a name
+const LONG_COLUMNS_MINIMUM = 525;
+const NAME_SHARE = 0.32;
+const PATH_SHARE = 0.28;
+const MATCH_SHARE = 0.4;
+// 100cqw is the width of the scroll box, which the rows may overflow: all three reach their minimum at the same width
+const longWidth = (statusWidth: number, share: number) =>
+    `max(${LONG_COLUMNS_MINIMUM * share}px, (100cqw - ${fixedWidthOf(statusWidth)}px) * ${share})`;
+const WIDEST_LONG_COLUMN = LONG_COLUMNS_MINIMUM * MATCH_SHARE;
+const px = (value: number) => `${value}px`;
 // A click in the actions cell, or in its menu, which React bubbles through the portal, does not select the row
 const stopRowClick = (event: MouseEvent) => event.stopPropagation();
 
@@ -58,6 +64,44 @@ const pageSelectionOf = (pageRows: ResultRow[], selection: ReadonlySet<string>) 
 };
 
 const formatDate = (value: string | null | undefined) => (value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '');
+
+type ScrollMode = 'fits' | 'scrolls' | 'scrolls-pinned';
+
+/**
+ * How the box of the table shows its columns, from its width. It scrolls only when it is narrower than the
+ * minimum width of the columns: a box that scrolls holds the sticky header of the table, which otherwise
+ * sticks to the page. The actions stay pinned at its right edge only while the rest of the box still shows
+ * the widest column.
+ */
+const useScrollMode = (minimumWidth: number) => {
+    const ref = useRef<HTMLDivElement>(null);
+    const [mode, setMode] = useState<ScrollMode>('fits');
+
+    // Before the first paint, so a narrow box never shows its columns squeezed for a frame
+    useLayoutEffect(() => {
+        const box = ref.current;
+        if (!box) {
+            return undefined;
+        }
+
+        // The width of the border box: a vertical scrollbar of the box does not change the answer
+        const update = () => {
+            const width = box.getBoundingClientRect().width;
+            if (width >= minimumWidth) {
+                setMode('fits');
+            } else {
+                setMode(width >= ACTIONS_WIDTH + WIDEST_LONG_COLUMN ? 'scrolls-pinned' : 'scrolls');
+            }
+        };
+
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(box);
+        return () => observer.disconnect();
+    }, [minimumWidth]);
+
+    return {ref, mode};
+};
 
 interface MatchValueProps {
     readonly value?: string | null;
@@ -171,6 +215,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
     const tableSelection = useMemo(() => pageSelectionOf(pageRows, selection), [pageRows, selection]);
     const counts = selectionCountsOf(rows, pageRows, selection, sortedRows.length <= itemsPerPage);
     const tableAreaRef = useRef<HTMLDivElement>(null);
+    const scrollBox = useScrollMode(fixedWidthOf(statusWidth) + LONG_COLUMNS_MINIMUM);
     const selectPageLabel = t('label.selection.selectPage');
 
     useEffect(() => {
@@ -212,7 +257,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'displayName',
             label: t('label.name'),
-            width: width(statusWidth, 0.32),
+            width: longWidth(statusWidth, NAME_SHARE),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="body" weight="bold" title={data.displayName || data.name}>
@@ -223,7 +268,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'property',
             label: t('label.property'),
-            width: PROPERTY_WIDTH,
+            width: px(PROPERTY_WIDTH),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="caption" weight="bold" title={data.property}>
@@ -234,7 +279,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'internationalized',
             label: t('label.internationalized'),
-            width: INTERNATIONALIZED_WIDTH,
+            width: px(INTERNATIONALIZED_WIDTH),
             isSortable: true,
             render: ({data}) => (
                 <Typography
@@ -250,7 +295,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'nodeTypeLabel',
             label: t('label.contentType'),
-            width: CONTENT_TYPE_WIDTH,
+            width: px(CONTENT_TYPE_WIDTH),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="caption" title={data.nodeType}>
@@ -261,28 +306,28 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'path',
             label: t('label.path'),
-            width: width(statusWidth, 0.28),
+            width: longWidth(statusWidth, PATH_SHARE),
             isSortable: true,
             render: ({data}) => <Typography isNowrap variant="caption" title={data.path}>{data.path}</Typography>
         },
         {
             key: 'publicationStatus',
             label: t('label.currentStatus'),
-            width: statusWidth,
+            width: px(statusWidth),
             isSortable: true,
             render: ({data}) => <PublicationStatusBadge status={data.publicationStatus}/>
         },
         {
             key: 'lastModified',
             label: t('label.modified'),
-            width: MODIFIED_WIDTH,
+            width: px(MODIFIED_WIDTH),
             isSortable: true,
             render: ({data}) => <Typography variant="caption">{formatDate(data.lastModified)}</Typography>
         },
         {
             key: 'value',
             label: t('label.match'),
-            width: width(statusWidth, 0.4),
+            width: longWidth(statusWidth, MATCH_SHARE),
             isScrollable: true,
             render: ({data}) => <MatchCell row={data} searchTerm={searchTerm} options={options}/>
         },
@@ -290,7 +335,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
             // The eye and the three dots of the row. DataTable asks for a key of the row: the id names the row.
             key: 'id',
             label: '',
-            width: ACTIONS_WIDTH,
+            width: px(ACTIONS_WIDTH),
             cellProps: {onClick: stopRowClick},
             render: ({data}) => (
                 <div className={styles.rowActions}>
@@ -319,30 +364,41 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
                 onClear={handleClearSelection}
             />
             <div ref={tableAreaRef} className={styles.tableArea}>
-                <DataTable
-                    enableSorting
-                    // DataTable hands enableSelection to TanStack's enableRowSelection, which also takes a test per row
-                    enableSelection={canSelectRow as unknown as true}
-                    enablePagination={false}
-                    className={styles.resultsTable}
-                    aria-label={t('label.resultsTable')}
-                    primaryKey="id"
-                    data={pageRows}
-                    columns={columns}
-                    selection={tableSelection}
-                    sortBy={sortBy}
-                    sortDirection={sortDirection}
-                    rowProps={({data}) => ({
-                        ...(data.id === previewedRowId ? {isHighlighted: true, 'data-snr-previewed': 'true'} : {}),
-                        ...(data.replaceable ? {} : {'data-snr-replaceable': 'false', title: t('label.notReplaceableRow', {reason: t(reasonKey(data))})})
-                    })}
-                    onSortChange={(key, direction) => {
-                        if (isResultSortKey(key)) {
-                            handleSortChange(key, direction);
-                        }
-                    }}
-                    onChangeSelection={handleSelectionChange}
-                />
+                <div
+                    ref={scrollBox.ref}
+                    className={styles.scrollBox}
+                    data-snr-role="results-scroll-box"
+                    data-snr-scroll-mode={scrollBox.mode}
+                    // A cell that the browser scrolls into view, for the focus or a find, stops left of the pinned actions
+                    style={scrollBox.mode === 'scrolls-pinned' ? {scrollPaddingInlineEnd: px(ACTIONS_WIDTH)} : undefined}
+                >
+                    <DataTable
+                        enableSorting
+                        // DataTable hands enableSelection to TanStack's enableRowSelection, which also takes a test per row
+                        enableSelection={canSelectRow as unknown as true}
+                        enablePagination={false}
+                        // On the table, not on the box: Chromium 118 did not restyle the cells when the attribute of the box, a
+                        // container, changed before the first paint
+                        className={scrollBox.mode === 'scrolls-pinned' ? `${styles.resultsTable} ${styles.pinnedActions}` : styles.resultsTable}
+                        aria-label={t('label.resultsTable')}
+                        primaryKey="id"
+                        data={pageRows}
+                        columns={columns}
+                        selection={tableSelection}
+                        sortBy={sortBy}
+                        sortDirection={sortDirection}
+                        rowProps={({data}) => ({
+                            ...(data.id === previewedRowId ? {isHighlighted: true, 'data-snr-previewed': 'true'} : {}),
+                            ...(data.replaceable ? {} : {'data-snr-replaceable': 'false', title: t('label.notReplaceableRow', {reason: t(reasonKey(data))})})
+                        })}
+                        onSortChange={(key, direction) => {
+                            if (isResultSortKey(key)) {
+                                handleSortChange(key, direction);
+                            }
+                        }}
+                        onChangeSelection={handleSelectionChange}
+                    />
+                </div>
                 <Pagination
                     currentPage={page}
                     itemsPerPage={itemsPerPage}

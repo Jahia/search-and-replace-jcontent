@@ -75,8 +75,8 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   session).
 - `ui-shared-fields.spec.ts`: the Internationalized column says "yes (i18n)" or "no (shared)" for each
   result and sorts by it; Property, Internationalized, Content type, Current status and Modified show
-  their values whole from a 1440 px window, and their headers from 1600 px, where Name, Path and Match are
-  40 px wide or more; the preview marks "All languages" on a field that is
+  their values and headers whole, and Name, Path and Match keep their minimum, at 1600, 1440 and 1280 px;
+  the preview marks "All languages" on a field that is
   not translated and on its folded item, on a site in English and French, and the replacement changes
   the field in French too; a site in English only shows no mark.
 - `ui-select-every-result.spec.ts`: the selection line and the header checkbox over two pages of 25 rows,
@@ -95,9 +95,14 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   item, before and after a search in the list.
 - `ui-publication-status.spec.ts`: the publication status filter, with one item per status of jContent,
   a never published item marked for deletion, and an item changed in English only, read in English and
-  in French; the Current status column with the badge, label and colour of each status, its sort, its
-  width in English and French at 1600 and 1280 px, and a published item shown Modified after a Replace in
-  the UI, as jContent's `aggregatedPublicationInfo` reads it.
+  in French; the Current status column with the badge, label and colour of each status, its sort, the
+  whole badge in English and French at 1600, 1280 and 880 px, and a published item shown Modified after a
+  Replace in the UI, as jContent's `aggregatedPublicationInfo` reads it.
+- `ui-table-scroll.spec.ts`: the minimum width of each column in English and French, at 880 px with the
+  side panel closed and open, at 1600 and 1280 px, the table that scrolls sideways while the page does
+  not, the header above its columns on both edges, the layout of a 1920 px window as before (no
+  scrollbar, header sticky to the page), the eye and the three dots pinned at the right edge of the box
+  from its first paint, and sort, eye, row menu, selection and pages while scrolled.
 - Fixture sites use `dx-base-demo-templates`; set `CYPRESS_SNR_TEMPLATE_SET` on an instance without it.
 
 ## Performance test (`tests/performance/`)

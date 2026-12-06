@@ -14,9 +14,9 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   in the list.
 - The results table uses the Moonstone DataTable as jContent's tables and browse-content-types do. Each
   column but the matching text sorts from its header, and the table starts sorted by name. The Moonstone
-  pagination sits under the table. The table keeps Moonstone's look, rows of Moonstone's height and no
-  minimum width, except that a row stays on one line and the checkbox of a row that cannot be selected
-  is greyed out.
+  pagination sits under the table. The table keeps Moonstone's look and rows of Moonstone's height,
+  except that a row stays on one line, each column keeps a minimum width, and the checkbox of a row that
+  cannot be selected is greyed out.
 - A row shows its matches on one line, which scrolls on hover. A rich text shows as plain text, from a
   little before the first match. The "Show all matches" button is gone.
 - The results table shows 100 rows per page by default instead of 25. The options 25, 50, 100 and 200
@@ -154,9 +154,19 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   the status of the publication status filter, in the language of the search, in the colours of
   jContent's chips: grey for Never published and Unpublished, red for Marked for deletion, green for
   Published, orange for Modified. It sorts in the order of the filter. The column holds the whole badge of
-  "Marked for deletion" (168 px) or "Marqué pour suppression" (200 px); below a 1600 px window a narrower
-  badge cuts its label with an ellipsis, and its tooltip holds the whole label. Name, Path and Match give
-  up the room: at 1280 px they keep their padding only (Jahia/search-and-replace-jcontent#102).
+  "Marked for deletion" (168 px) or "Marqué pour suppression" (200 px), and the tooltip of a badge holds
+  its whole label (Jahia/search-and-replace-jcontent#102).
+- No column of the results table gets narrower than its minimum width: when the columns need more width
+  than the card has, the table scrolls sideways, its header with its rows, and the page does not. Name,
+  Path and Match keep about 20 characters (168, 147 and 210 px); Property, Internationalized, Content
+  type, Current status and Modified show their whole header, with its sort arrow, and their whole values.
+  The table needs about 1420 px (1450 px in French), so it fits from a window about 1920 px wide with
+  jContent's menus open, and looks as before there: the columns share the width and the header sticks to
+  the top of the page. When it scrolls, the table fits in the part of the page in view, with its header
+  and its scrollbar, as jContent's lists do, and the eye and the three dots stay at its right edge. Next
+  to the side panel, the results keep half of the width, so the panel gives way in a narrow window: 582 px
+  instead of 600 at 1600 px, 222 px at 880 px. In French at 880 px, the Search button no longer leaves the
+  search card (Jahia/search-and-replace-jcontent#104).
 
 - A row whose item is locked cannot be selected, and says why: the item waits for publication approval,
   it is marked for deletion, or another user locked it (Jahia/search-and-replace-jcontent#83). An item

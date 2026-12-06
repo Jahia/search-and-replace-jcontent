@@ -105,7 +105,8 @@
 }
 
 // The last line of the card: the filter bar, then at the right end the line on filters not applied yet and
-// the Search button. The bar wraps its chips rather than push the button to a line of its own.
+// the Search button. The bar wraps its chips rather than push the button to a line of its own, and the
+// button keeps its width in a narrow window: the line on filters wraps its words instead.
 .filterLine {
     display: flex;
     align-items: center;
@@ -122,7 +123,7 @@
     flex: 0 1 auto;
     align-items: center;
     gap: $spacing-unit * 2;
-    min-width: 0;
+    min-width: min-content;
     margin-left: auto;
 }
 
@@ -138,10 +139,12 @@
     min-width: 0;
 }
 
-// A stacking context, so the sticky header of the DataTable (z-index 5) stays under the panel. In a narrow
-// window the rows stop at the edge of the card; clip, not hidden, keeps the page the scroller of that header.
+// A stacking context, so the sticky header of the DataTable (z-index 5) stays under the panel; clip, not
+// hidden, keeps the page the scroller of that header. Beside the panel, the results keep at least half of
+// the row, so their table can still be read and scrolled.
 .resultsRow > .card {
     flex: 1 1 0;
+    min-width: calc((100% - var(--moon-spacing-large, 24px)) / 2);
     isolation: isolate;
     overflow-x: clip;
 }

@@ -2,7 +2,7 @@ import {deleteUser} from '@jahia/cypress';
 import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, uuidOf} from '../support/snr';
 import {ALL_KINDS_TYPE, installTestDefinitions, uninstallTestDefinitions} from '../support/testDefinitions';
 import {Snapshot, edited, expectChanges, publishAll, snapshot} from '../support/snapshot';
-import {numbers, operationOf, search} from '../support/ui';
+import {numbers, operationOf, pagination, search} from '../support/ui';
 
 describe('Search and replace - jContent replaces the selected rows only', () => {
     const siteKey = 'snr-ui-safety';
@@ -84,9 +84,9 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
     const tick = (rowText: string) => cy.contains('table tbody tr', rowText).find('input[type=checkbox]').click();
 
     const showRowsPerPage = (count: number) => {
-        cy.get('table').next().find('[data-testid="pagination-dropdown-items-per-page"] [role=listbox]').click();
+        pagination().find('[data-testid="pagination-dropdown-items-per-page"] [role=listbox]').click();
         cy.contains('.moonstone-menuItem', new RegExp(`^${count}$`)).click();
-        cy.get('table').next().find('[data-testid="pagination-dropdown-items-per-page"] [role=listbox]').should('have.attr', 'aria-label', String(count));
+        pagination().find('[data-testid="pagination-dropdown-items-per-page"] [role=listbox]').should('have.attr', 'aria-label', String(count));
     };
 
     const replaceWith = (selected: string, replacement: string) => {
@@ -117,7 +117,7 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
             cy.get('table tbody tr').should('have.length', 25);
             tick('Wombat 03');
             tick('Wombat 07');
-            cy.get('table').next().find('[data-testid="pagination-button-next-page"]').click();
+            pagination().find('[data-testid="pagination-button-next-page"]').click();
             cy.get('table tbody tr').should('have.length', 5);
             tick('Wombat 28');
             cy.get('[data-snr-role="selected-count"]').should('have.text', '3 selected');
@@ -216,7 +216,7 @@ describe('Search and replace - jContent replaces the selected rows only', () => 
             cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
             cy.get('table thead input[type=checkbox]').should('not.be.checked').click();
             cy.get('[data-snr-role="selected-count"]').should('have.text', `${firstPage.length + 2} selected`);
-            cy.get('table').next().find('[data-testid="pagination-button-next-page"]').click();
+            pagination().find('[data-testid="pagination-button-next-page"]').click();
             cy.get('table tbody tr').should('have.length', 9);
             cy.get('table tbody input[type=checkbox]:checked').should('not.exist');
             replaceWith(`${firstPage.length + 2} selected`, 'Numbat');

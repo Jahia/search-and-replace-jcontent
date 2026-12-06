@@ -37,3 +37,9 @@ export const search = (user: TestUser, siteKey: string, term: string): void => {
     cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
     cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type(`${term}{enter}`);
 };
+
+// The box of the results table, which scrolls sideways when its columns need more width than it has
+export const resultsBox = (): Cypress.Chainable<JQuery<HTMLElement>> => cy.get('[data-snr-role="results-scroll-box"]');
+
+// The Moonstone pagination, under the box of the table
+export const pagination = (): Cypress.Chainable<JQuery<HTMLElement>> => resultsBox().next();

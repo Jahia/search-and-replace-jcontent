@@ -1,6 +1,6 @@
 import {deleteUser} from '@jahia/cypress';
 import {TestUser, addNodeTree, asRoot, createTestSite, createTestUser, deleteTestSite, gql, gqlOk} from '../support/snr';
-import {operationOf, search} from '../support/ui';
+import {operationOf, pagination, search} from '../support/ui';
 import {publishAll} from '../support/snapshot';
 
 /**
@@ -110,7 +110,6 @@ describe('Search and replace - every count the editor reads agrees with what the
     const heading = () => cy.get('h2#snr-results-heading');
     const chip = () => cy.get('[data-snr-role="selected-count"]');
     const sentence = () => cy.get('[data-snr-role="selection-sentence"]');
-    const pagination = () => cy.get('table').next();
     const pagingLine = () => pagination().find('[data-testid="pagination-total-items"]');
     const nextPage = () => pagination().find('[data-testid="pagination-button-next-page"]').click();
     const resultChips = () => cy.get('[role=dialog] .moonstone-chip').then($chips => [...$chips].map(chip => chip.textContent));
