@@ -41,6 +41,13 @@ describe('Search and replace - locked items and the messages of a failed item', 
     const matchOf = (nodes: SearchNode[], name: string) => matchesOf(nodes, item(name))[0];
 
     const LOCK = 'mutation Lock($path: String!) { jcr { mutateNode(pathOrId: $path) { lock } } }';
+    // cy.request sends the browser's cookies: with the session of the open app, the call ran that session as the editor on Jahia 8.2.3.7
+    const lockAsEditor = (path: string) => cy.getCookies().then(cookies => {
+        cy.clearCookies();
+        gqlOk(editor, LOCK, {path});
+        cy.clearCookies();
+        cookies.forEach(({name, value, ...options}) => cy.setCookie(name, value, options));
+    });
     const resultChips = () => cy.get('[role=dialog] .moonstone-chip').then($chips => [...$chips].map(chip => chip.textContent));
 
     const searchInFrench = (term: string) => {
@@ -215,7 +222,7 @@ describe('Search and replace - locked items and the messages of a failed item', 
         cy.contains('table tbody tr', 'Ibis late one').find('input[type=checkbox]').click();
         cy.contains('table tbody tr', 'Ibis late two').find('input[type=checkbox]').click();
         cy.get('[data-snr-role="selected-count"]').should('have.text', '2 sélectionnés');
-        gqlOk(editor, LOCK, {path: item('late-two')});
+        lockAsEditor(item('late-two'));
         cy.get('[data-snr-role="replace"]').click();
         cy.get('input[placeholder="Entrez le texte de remplacement..."]').type('Spoonbill');
         cy.get('[data-snr-role="preview"]').click();
@@ -240,7 +247,7 @@ describe('Search and replace - locked items and the messages of a failed item', 
         cy.get('[data-snr-role="preview"]').click();
         cy.get('[data-snr-role="preview-summary"]').should('have.text', '1 occurrence dans 1 propriété de 1 contenu');
         cy.get('[data-snr-role="run-replace"]').should('be.enabled').and('have.text', 'Remplacer dans 1 contenu')
-            .then(() => gqlOk(editor, LOCK, {path: item('late-three')}));
+            .then(() => lockAsEditor(item('late-three')));
         cy.get('[data-snr-role="run-replace"]').click();
         cy.get('[role=dialog]').contains('Échec du remplacement').should('be.visible');
         resultChips().should('deep.eq', ['0 Réussi', '0 Propriétés Mises à Jour', '1 Échoué']);
