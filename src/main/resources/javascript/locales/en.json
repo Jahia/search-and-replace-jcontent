@@ -52,6 +52,7 @@
     "path": "Path",
     "openParent": "Open parent: {{path}}",
     "created": "Created",
+    "currentStatus": "Current status",
     "modified": "Modified",
     "match": "Match",
     "matchingProperties": "Matching Properties",

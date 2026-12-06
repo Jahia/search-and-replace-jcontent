@@ -188,6 +188,11 @@
   publication info of the item alone (`ComplexPublicationService`, no sub-nodes, no references), as
   graphql-dxm-provider's `aggregatedPublicationInfo` gives jContent. It is read last, for an item with a
   match only: on 450 results it added about 0.03 s to a 0.2 s search on a local Jahia.
+- 2026-12-06: the results show that status in a Current status column (Jahia/search-and-replace-jcontent#102).
+  The search reads it once for every item with a match, filter or not, and gives it as `publicationStatus`;
+  450 results took 0.17 s on a local Jahia. The column takes the width of its longest label, per UI
+  language, because a DataTable column takes a fixed width: Name, Path and Match give up the room, as the
+  developer chose over an icon-only badge (layout A of the issue).
 - 2026-12-05: a selection line says what the selection holds beyond the page, and selects every result
   (Jahia/search-and-replace-jcontent#95). Its rules are `selectionLineOf`: the first that matches wins,
   and only the rows that can be replaced count. The header checkbox shows the page shown: Moonstone's

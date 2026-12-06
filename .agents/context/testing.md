@@ -74,8 +74,9 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   licence with no seat left, Jahia answers 503 "License terms violation" (seats are held 60 minutes per
   session).
 - `ui-shared-fields.spec.ts`: the Internationalized column says "yes (i18n)" or "no (shared)" for each
-  result and sorts by it; Property, Internationalized, Content type and Modified show their values whole
-  from a 1280 px window, and their headers from 1600 px; the preview marks "All languages" on a field that is
+  result and sorts by it; Property, Internationalized, Content type, Current status and Modified show
+  their values whole from a 1440 px window, and their headers from 1600 px, where Name, Path and Match are
+  40 px wide or more; the preview marks "All languages" on a field that is
   not translated and on its folded item, on a site in English and French, and the replacement changes
   the field in French too; a site in English only shows no mark.
 - `ui-select-every-result.spec.ts`: the selection line and the header checkbox over two pages of 25 rows,
@@ -94,7 +95,9 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   item, before and after a search in the list.
 - `ui-publication-status.spec.ts`: the publication status filter, with one item per status of jContent,
   a never published item marked for deletion, and an item changed in English only, read in English and
-  in French.
+  in French; the Current status column with the badge, label and colour of each status, its sort, its
+  width in English and French at 1600 and 1280 px, and a published item shown Modified after a Replace in
+  the UI, as jContent's `aggregatedPublicationInfo` reads it.
 - Fixture sites use `dx-base-demo-templates`; set `CYPRESS_SNR_TEMPLATE_SET` on an instance without it.
 
 ## Performance test (`tests/performance/`)

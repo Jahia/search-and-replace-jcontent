@@ -150,6 +150,13 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   deletion, Published and Modified, the statuses jContent shows in its lists, in the language of the
   search. The editor can tick several. Example: Modified keeps the items published, then changed in this
   language (Jahia/search-and-replace-jcontent#93).
+- The results table has a Current status column ("Statut actuel"), before Modified: a badge per row with
+  the status of the publication status filter, in the language of the search, in the colours of
+  jContent's chips: grey for Never published and Unpublished, red for Marked for deletion, green for
+  Published, orange for Modified. It sorts in the order of the filter. The column holds the whole badge of
+  "Marked for deletion" (168 px) or "Marqué pour suppression" (200 px); below a 1600 px window a narrower
+  badge cuts its label with an ellipsis, and its tooltip holds the whole label. Name, Path and Match give
+  up the room: at 1280 px they keep their padding only (Jahia/search-and-replace-jcontent#102).
 
 - A row whose item is locked cannot be selected, and says why: the item waits for publication approval,
   it is marked for deletion, or another user locked it (Jahia/search-and-replace-jcontent#83). An item
@@ -178,6 +185,9 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   `SearchAndReplacePublicationStatus`: `NEVER_PUBLISHED`, `UNPUBLISHED`, `MARKED_FOR_DELETION`,
   `PUBLISHED`, `MODIFIED`. The search keeps a result with one of them in its language. An item marked for
   deletion has `MARKED_FOR_DELETION`, published or not (Jahia/search-and-replace-jcontent#93).
+- `SearchAndReplaceSearchResultNode` has `publicationStatus`, the status of the item in the language of
+  the search, as the `publicationStatuses` filter reads it; null for an item in no such state
+  (Jahia/search-and-replace-jcontent#102).
 - The server applies the filters. graphql-java-annotations built `SearchAndReplaceSearchFiltersInput`
   through its no-argument constructor, so every filter reached `searchNodes` empty; the screen only
   filtered the 200 rows it held. The input now has one constructor with a parameter per field.

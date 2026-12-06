@@ -13,6 +13,7 @@ export const SEARCH_NODES_QUERY = gql`
                     nodeType
                     nodeTypeLabel
                     lastModified
+                    publicationStatus
                     parentContainerPath
                     matchingProperties {
                         name

@@ -65,7 +65,9 @@ It provides:
   - `properties` (optional property-name whitelist)
 - Results: through the full-text index, at most `limit` items (default 200, maximum 1000) after
   `offset` items (at most 10,000); `truncated` tells that more exist. Each item lists its own matching properties, one
-  match per property; the matching values of a multiple property make one match. The UI asks for 200
+  match per property; the matching values of a multiple property make one match. Each item has its
+  `publicationStatus` in the language of the search, one of the values of the `publicationStatuses`
+  filter, or null for an item in no such state. The UI asks for 200
   items and shows one row per matching property, so it can show more rows than items; it says so when
   truncated.
 - A match on an item belongs to that item: the content of a page's areas is an item of its own, and so is
@@ -179,7 +181,8 @@ It provides:
   - Publication status: one or more of Never published, Unpublished, Marked for deletion, Published and
     Modified, in the language of the search.
 - Result table, the Moonstone DataTable as in jContent's tables, one row per matching property:
-  - Name of the item, property, content type, full path, modification date, and the matching text.
+  - Name of the item, property, content type, full path, current status, modification date, and the
+    matching text.
   - Three dots at the end of the row, as in browse-content-types, open a menu of three actions: Edit
     opens the item in Content Editor, in the language of the search; Open parent in jContent opens its
     parent page, content folder or media folder in a new tab, and is absent on the home page; Open in side
@@ -211,9 +214,17 @@ It provides:
     such as a field that is not translated or the system name. A replacement of a shared property changes
     it in every language; the tooltip of "no (shared)" says so. Sorted ascending, translated properties
     come first.
-  - Property, Internationalized, Content type and Modified are as wide as their values, such as
-    "replacement" or "2026-12-05 13:48", and as their headers from a 1600 px window on. Name, Path and
-    Match share the rest of the width.
+  - The Current status column ("Statut actuel") shows a badge with the publication status of the item in
+    the language of the search, with the label of the publication status filter, in the colours of
+    jContent's chips: grey for Never published and Unpublished, red for Marked for deletion, green for
+    Published, orange for Modified. An item in no such state shows no badge. Sorted ascending, the
+    statuses come in the order of the filter, from Never published to Modified.
+  - Property, Internationalized, Content type, Current status and Modified are as wide as their values,
+    such as "replacement", "Marked for deletion" or "2026-12-05 13:48", and as their headers from a
+    1600 px window on. Current status holds the badge of its longest label: 168 px in English, 200 px in
+    French. Name, Path and Match share the rest of the width: at 1280 px they keep their padding only, and
+    the cells of the other columns narrow, so a badge cuts its label with an ellipsis and its tooltip
+    holds the whole label.
   - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
 - A Replace with… button ("Remplacer par…") above the results table, at its right edge, whenever
   results show. It is greyed out until a row is selected, and opens the replace dialog, where the editor
@@ -361,6 +372,7 @@ query SearchNodesQuery(
         nodeType
         created
         lastModified
+        publicationStatus
         parentContainerPath
         matchingProperties {
           name

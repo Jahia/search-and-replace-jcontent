@@ -662,9 +662,14 @@ public class SearchAndReplaceQueries {
             }
             List<GqlPropertyMatch> matchingProperties = new ArrayList<>(matches.values());
             // The publication status costs the most to read: only for an item with a match
-            if (matchingProperties.isEmpty() || !matchesPublicationStatus(node, filters, language)) {
+            if (matchingProperties.isEmpty()) {
                 return null;
             }
+            GqlPublicationStatus publicationStatus = PublicationStatuses.read(node, language);
+            if (!matchesPublicationStatus(publicationStatus, filters)) {
+                return null;
+            }
+            resultNode.setPublicationStatus(publicationStatus);
             markLocked(node, matchingProperties);
             resultNode.setMatchingProperties(matchingProperties);
             return resultNode;
@@ -973,13 +978,11 @@ public class SearchAndReplaceQueries {
         return StringUtils.trimToNull(node.getProperty("jcr:title").getString());
     }
 
-    /** Whether the item has one of the publication statuses of the filter in the language, or the filter names none. */
-    private static boolean matchesPublicationStatus(JCRNodeWrapper node, GqlSearchFiltersInput filters, String language)
-            throws RepositoryException {
+    /** Whether the status is one of the publication statuses of the filter, or the filter names none. */
+    private static boolean matchesPublicationStatus(GqlPublicationStatus status, GqlSearchFiltersInput filters) {
         if (filters == null || filters.getPublicationStatuses() == null) {
             return true;
         }
-        GqlPublicationStatus status = PublicationStatuses.read(node, language);
         return status != null && filters.getPublicationStatuses().contains(status);
     }
 

@@ -5,6 +5,7 @@ import type {TFunction} from 'i18next';
 import {Button, CheckboxGroup, CheckboxItem, DateTimeInput, FolderOpen, Input, SearchInput, Typography} from '@jahia/moonstone';
 import {CollectionBar} from '../../vendor/moonstone/CollectionBar/index.ts';
 import type {CollectionBarFilter} from '../../vendor/moonstone/CollectionBar/index.ts';
+import {PUBLICATION_STATUSES} from '../SearchAndReplace.types.ts';
 import type {PublicationStatus, SearchFiltersValue} from '../SearchAndReplace.types.ts';
 import {sameFilters} from '../utils/filters.utils.ts';
 import styles from './FilterBar.module.scss';
@@ -26,8 +27,6 @@ const FIELDS: Record<FilterKey, FilterField[]> = {
 };
 
 const DISPLAYED_BY_DEFAULT: ReadonlyArray<FilterKey> = ['contentType', 'path', 'publicationStatus'];
-
-const PUBLICATION_STATUSES: ReadonlyArray<PublicationStatus> = ['NEVER_PUBLISHED', 'UNPUBLISHED', 'MARKED_FOR_DELETION', 'PUBLISHED', 'MODIFIED'];
 
 const SEARCH_FROM = 12;
 

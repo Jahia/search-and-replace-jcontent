@@ -12,6 +12,7 @@ export const toResultRows = (nodes: SearchNode[]): ResultRow[] => nodes.flatMap(
         path: node.path,
         parentContainerPath: node.parentContainerPath,
         lastModified: node.lastModified,
+        publicationStatus: node.publicationStatus,
         property: match.name,
         value: match.value,
         replaceable: match.replaceable && !match.notReplaceableReason,

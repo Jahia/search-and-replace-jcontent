@@ -19,6 +19,7 @@ export interface SearchNode {
     nodeType: string;
     nodeTypeLabel?: string | null;
     lastModified?: string | null;
+    publicationStatus?: PublicationStatus | null;
     parentContainerPath?: string | null;
     matchingProperties?: Array<MatchingProperty | null> | null;
 }
@@ -36,6 +37,7 @@ export interface ResultRow {
     path: string;
     parentContainerPath?: string | null;
     lastModified?: string | null;
+    publicationStatus?: PublicationStatus | null;
     property: string;
     value?: string | null;
     replaceable: boolean;
@@ -151,8 +153,10 @@ export interface ReplaceInNodesData {
     };
 }
 
-/** The publication status of an item in the language of the search, as jContent shows it in its lists */
-export type PublicationStatus = 'NEVER_PUBLISHED' | 'UNPUBLISHED' | 'MARKED_FOR_DELETION' | 'PUBLISHED' | 'MODIFIED';
+/** The publication statuses of an item in the language of the search, as jContent shows them in its lists, in the filter's order */
+export const PUBLICATION_STATUSES = ['NEVER_PUBLISHED', 'UNPUBLISHED', 'MARKED_FOR_DELETION', 'PUBLISHED', 'MODIFIED'] as const;
+
+export type PublicationStatus = typeof PUBLICATION_STATUSES[number];
 
 /** Filters of the search, as the filter bar edits them: days as YYYY-MM-DD, a path of the site */
 export interface SearchFiltersValue {

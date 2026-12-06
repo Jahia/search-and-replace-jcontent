@@ -13,6 +13,7 @@ import {ROW_ACTIONS_MENU} from '../rowActions/RowActions.register.tsx';
 import {isResultSortKey, sortResults} from '../utils/sort.utils.ts';
 import {selectionCountsOf, selectionLineOf} from '../utils/selection.utils.ts';
 import {SelectionLine} from './SelectionLine.tsx';
+import {PublicationStatusBadge} from './PublicationStatusBadge.tsx';
 import type {ResultSortKey} from '../utils/sort.utils.ts';
 import type {MatchOptions, NotReplaceableReason, ResultRow} from '../SearchAndReplace.types.ts';
 
@@ -27,9 +28,12 @@ const PROPERTY_WIDTH = '120px';
 const INTERNATIONALIZED_WIDTH = fit(112, 0.168, 168);
 const CONTENT_TYPE_WIDTH = fit(132, 0.16, 160);
 const MODIFIED_WIDTH = '140px';
+// The whole badge of the longest label, "Marked for deletion" (136 px) or "Marqué pour suppression" (168 px), and its padding
+const statusWidthOf = (language?: string) => (language?.startsWith('fr') ? '200px' : '168px');
 // The long columns share what the short ones leave
-const LONG_WIDTH = `(${DATA_WIDTH} - ${PROPERTY_WIDTH} - ${INTERNATIONALIZED_WIDTH} - ${CONTENT_TYPE_WIDTH} - ${MODIFIED_WIDTH})`;
-const width = (share: number) => `calc(${LONG_WIDTH} * ${share})`;
+const longWidth = (statusWidth: string) =>
+    `(${DATA_WIDTH} - ${PROPERTY_WIDTH} - ${INTERNATIONALIZED_WIDTH} - ${CONTENT_TYPE_WIDTH} - ${statusWidth} - ${MODIFIED_WIDTH})`;
+const width = (statusWidth: string, share: number) => `calc(${longWidth(statusWidth)} * ${share})`;
 // A click in the actions cell, or in its menu, which React bubbles through the portal, does not select the row
 const stopRowClick = (event: MouseEvent) => event.stopPropagation();
 
@@ -152,7 +156,8 @@ interface ResultsTableProps {
 }
 
 export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteKey, selectedRows, previewedRowId, onSelectionChange, onOpenSidePanel}: ResultsTableProps) => {
-    const {t} = useTranslation('search-and-replace');
+    const {t, i18n} = useTranslation('search-and-replace');
+    const statusWidth = statusWidthOf(i18n.language);
     const [sortBy, setSortBy] = useState<ResultSortKey>('displayName');
     const [sortDirection, setSortDirection] = useState<SortDirection>('ascending');
     const [currentPage, setCurrentPage] = useState(1);
@@ -207,7 +212,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'displayName',
             label: t('label.name'),
-            width: width(0.32),
+            width: width(statusWidth, 0.32),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="body" weight="bold" title={data.displayName || data.name}>
@@ -256,9 +261,16 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'path',
             label: t('label.path'),
-            width: width(0.28),
+            width: width(statusWidth, 0.28),
             isSortable: true,
             render: ({data}) => <Typography isNowrap variant="caption" title={data.path}>{data.path}</Typography>
+        },
+        {
+            key: 'publicationStatus',
+            label: t('label.currentStatus'),
+            width: statusWidth,
+            isSortable: true,
+            render: ({data}) => <PublicationStatusBadge status={data.publicationStatus}/>
         },
         {
             key: 'lastModified',
@@ -270,7 +282,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         {
             key: 'value',
             label: t('label.match'),
-            width: width(0.4),
+            width: width(statusWidth, 0.4),
             isScrollable: true,
             render: ({data}) => <MatchCell row={data} searchTerm={searchTerm} options={options}/>
         },
@@ -295,7 +307,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
                 </div>
             )
         }
-    ], [t, siteKey, selectedLanguage, searchTerm, options, onOpenSidePanel]);
+    ], [t, statusWidth, siteKey, selectedLanguage, searchTerm, options, onOpenSidePanel]);
 
     return (
         <>

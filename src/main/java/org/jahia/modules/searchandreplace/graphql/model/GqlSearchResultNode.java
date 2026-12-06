@@ -21,6 +21,7 @@ public class GqlSearchResultNode {
     private String lastModified;
     private String parentPath;
     private String parentContainerPath;
+    private GqlPublicationStatus publicationStatus;
     private List<GqlPropertyMatch> matchingProperties;
 
     public GqlSearchResultNode() {
@@ -119,6 +120,18 @@ public class GqlSearchResultNode {
 
     public void setParentContainerPath(String parentContainerPath) {
         this.parentContainerPath = parentContainerPath;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("The publication status of the item in the language of the search, as the publication status filter "
+            + "reads it. Null for a status that no value names, such as a page that cannot be published for a missing "
+            + "mandatory property.")
+    public GqlPublicationStatus getPublicationStatus() {
+        return publicationStatus;
+    }
+
+    public void setPublicationStatus(GqlPublicationStatus publicationStatus) {
+        this.publicationStatus = publicationStatus;
     }
 
     @GraphQLField

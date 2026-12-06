@@ -52,6 +52,7 @@
     "path": "Chemin",
     "openParent": "Ouvrir le parent : {{path}}",
     "created": "Créé",
+    "currentStatus": "Statut actuel",
     "modified": "Modifié",
     "match": "Correspondance",
     "matchingProperties": "Propriétés Correspondantes",
