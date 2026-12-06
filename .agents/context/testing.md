@@ -70,6 +70,9 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   can be replaced; a page with no row to replace; the Replace button before and after a preview, and
   Cancel; the strings in French; and a search cut at 200 items, all selected and replaced in one request.
   A system name with a digit, such as `quoll-1`, is one word for the index: a search for "quoll" misses it.
+- `ui-filter-dropdown-spacing.spec.ts`: the gaps of the Content type and Publication status selectors,
+  read on the drawn checkbox squares: 14 px between two items, and from the search field to the first
+  item, before and after a search in the list.
 - `ui-publication-status.spec.ts`: the publication status filter, with one item per status of jContent,
   a never published item marked for deletion, and an item changed in English only, read in English and
   in French.

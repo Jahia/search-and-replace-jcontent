@@ -32,6 +32,9 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   closes it and runs the search (Jahia/search-and-replace-jcontent#62). With no results, Clear filters empties
   the bar and runs the search again. The bar is a copy of the Moonstone `CollectionBar`, which no Moonstone release
   has yet.
+- In the Content type and Publication status selectors, two checkboxes sit 14 px apart instead of 19,
+  and the first content type sits 14 px below the search field instead of 9.5, so it no longer touches
+  the field (Jahia/search-and-replace-jcontent#97).
 - New path filter: the results keep the item at a path and the items below it, such as
   `/sites/digitall/home/news`. A typed path or the jContent picker sets it.
 - The button that opens the replace dialog sits above the results table, at its right edge; it was the
