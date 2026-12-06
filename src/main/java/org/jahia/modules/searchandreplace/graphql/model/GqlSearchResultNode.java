@@ -1,5 +1,6 @@
 package org.jahia.modules.searchandreplace.graphql.model;
 
+import graphql.annotations.annotationTypes.GraphQLDescription;
 import graphql.annotations.annotationTypes.GraphQLField;
 import graphql.annotations.annotationTypes.GraphQLName;
 import java.util.List;
@@ -20,6 +21,7 @@ public class GqlSearchResultNode {
     private String lastModified;
     private String parentPath;
     private String parentContainerPath;
+    private GqlPublicationStatus publicationStatus;
     private List<GqlPropertyMatch> matchingProperties;
 
     public GqlSearchResultNode() {
@@ -81,6 +83,8 @@ public class GqlSearchResultNode {
 
     // nosemgrep: jahia-graphql-admin-no-permission - read-only field of a result; searchNodes checks the searchAndReplace permission
     @GraphQLField
+    @GraphQLDescription("When the item, or its translation in the language of the search, was created: an ISO 8601 instant in UTC, "
+            + "such as 2026-12-05T13:52:18Z")
     public String getCreated() {
         return created;
     }
@@ -90,6 +94,8 @@ public class GqlSearchResultNode {
     }
 
     @GraphQLField
+    @GraphQLDescription("The last modification of the item in the language of the search: the later of the item's own and its "
+            + "translation's, as jContent shows it. An ISO 8601 instant in UTC, such as 2026-12-05T13:52:18Z")
     public String getLastModified() {
         return lastModified;
     }
@@ -117,6 +123,20 @@ public class GqlSearchResultNode {
     }
 
     @GraphQLField
+    @GraphQLDescription("The publication status of the item in the language of the search, as the publication status filter "
+            + "reads it. Null for a status that no value names, such as a page that cannot be published for a missing "
+            + "mandatory property.")
+    public GqlPublicationStatus getPublicationStatus() {
+        return publicationStatus;
+    }
+
+    public void setPublicationStatus(GqlPublicationStatus publicationStatus) {
+        this.publicationStatus = publicationStatus;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("The properties of this item whose text, or whose reference target, holds the term, one match "
+            + "per property. previewReplace and replaceInNodes take this item's uuid with a property name.")
     public List<GqlPropertyMatch> getMatchingProperties() {
         return matchingProperties;
     }
