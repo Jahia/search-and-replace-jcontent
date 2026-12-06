@@ -85,10 +85,10 @@ export function assertRefusedByField(body: GqlBody, field: string): void {
 }
 
 export const SEARCH = `query Search($siteKey: String!, $term: String!, $language: String!, $limit: Int, $offset: Int,
-        $deepSearch: Boolean, $matchCase: Boolean, $filters: InputSearchAndReplaceSearchFiltersInput) {
+        $deepSearch: Boolean, $matchCase: Boolean, $wholeWord: Boolean, $filters: InputSearchAndReplaceSearchFiltersInput) {
     searchAndReplace {
         searchNodes(termToSearch: $term, siteKey: $siteKey, language: $language, limit: $limit, offset: $offset,
-                deepSearch: $deepSearch, matchCase: $matchCase, filters: $filters) {
+                deepSearch: $deepSearch, matchCase: $matchCase, wholeWord: $wholeWord, filters: $filters) {
             totalCount truncated
             nodes { uuid path matchingProperties { name label value replaceable notReplaceableReason } }
         }
@@ -116,20 +116,20 @@ export function props(nodeUuid: string, ...names: string[]): PropertyRef[] {
 }
 
 export const REPLACE = `mutation Replace($siteKey: String!, $properties: [InputSearchAndReplacePropertyRef!]!, $term: String!,
-        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE) {
+        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE, $wholeWord: Boolean) {
     searchAndReplace {
         replaceInNodes(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
-                language: $language, searchMode: $mode) {
+                language: $language, searchMode: $mode, wholeWord: $wholeWord) {
             successfulNodes unchangedNodes failedNodes totalPropertiesUpdated errors { nodeUuid nodePath message reason property propertyLabel maxLength }
         }
     }
 }`;
 
 export const PREVIEW = `query Preview($siteKey: String!, $properties: [InputSearchAndReplacePropertyRef!]!, $term: String!,
-        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE) {
+        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE, $wholeWord: Boolean) {
     searchAndReplace {
         previewReplace(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
-                language: $language, searchMode: $mode) {
+                language: $language, searchMode: $mode, wholeWord: $wholeWord) {
             nodeUuid nodePath error failure { message reason property propertyLabel maxLength }
             propertyPreviews { name label currentValue newValue }
         }
@@ -137,10 +137,10 @@ export const PREVIEW = `query Preview($siteKey: String!, $properties: [InputSear
 }`;
 
 export const PREVIEW_SUMMARY = `query PreviewSummary($siteKey: String!, $properties: [InputSearchAndReplacePropertyRef!]!, $term: String!,
-        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE) {
+        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE, $wholeWord: Boolean) {
     searchAndReplace {
         previewReplaceSummary(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
-                language: $language, searchMode: $mode) {
+                language: $language, searchMode: $mode, wholeWord: $wholeWord) {
             occurrences properties items failedItems
         }
     }

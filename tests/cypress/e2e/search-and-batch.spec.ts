@@ -29,6 +29,7 @@ describe('Search and replace - search bounds and batches', () => {
     const admin: TestUser = {username: 'snr-batch-admin', password: 'snrAdmin1234'};
 
     const text = (name: string, value: string) => ({name, primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value}]});
+    const rich = (name: string, value: string) => ({name, primaryNodeType: 'jnt:bigText', properties: [{name: 'text', language: 'en', value}]});
 
     before(() => {
         createTestSite(siteKey);
@@ -50,7 +51,12 @@ describe('Search and replace - search bounds and batches', () => {
                 text('sprocket', 'Named after the term'),
                 text('stamp', 'Lindon stamp'),
                 ...[1, 2, 3, 4, 5].map(i => text(`slow${i}`, slowText)),
-                text('quick-late', 'xaab')
+                text('quick-late', 'xaab'),
+                text('gn-words', 'Gnome, gnome and GNOME'),
+                text('gn-inside', 'Gnomes gnomish'),
+                rich('gn-rich', '<p>Gnome, GNOME and gnome in the gnomery</p>'),
+                text('tr-words', 'Troll, troll and TROLL'),
+                rich('tr-rich', '<p>Trolls fear the Troll</p>')
             ]
         });
         addNodeTree(`/sites/${siteKey}/home`, {
@@ -63,6 +69,10 @@ describe('Search and replace - search bounds and batches', () => {
         });
         createTestUser(admin, `/sites/${siteKey}`, ['site-administrator']);
     });
+
+    const uuidsOf = (...names: string[]): Cypress.Chainable<string[]> =>
+        gqlOk(asRoot(), 'query U($paths: [String!]!) { jcr { nodesByPath(paths: $paths) { uuid } } }', {paths: names.map(name => `${folder}/${name}`)})
+            .then(data => data.jcr.nodesByPath.map((node: {uuid: string}) => node.uuid));
 
     after(() => {
         deleteUser(admin.username);
@@ -146,6 +156,55 @@ describe('Search and replace - search bounds and batches', () => {
                 .its('searchAndReplace.replaceInNodes.successfulNodes').should('deep.eq', [uuid]);
         });
         readProperty(`${folder}/case-both`, 'text', 'en').its('value').should('eq', 'Initech and ACME');
+    });
+
+    it('lists, previews and replaces whole words only when wholeWord is sent, in the case of each hit, in plain and rich text', () => {
+        const pathsOf = (wholeWord?: boolean) => gqlOk(admin, SEARCH, {siteKey, term: 'gnome', language: 'en', wholeWord})
+            .its('searchAndReplace.searchNodes.nodes')
+            .then((nodes: SearchNode[]) => nodes.filter(node => node.matchingProperties.some(match => match.replaceable)).map(node => node.path).sort());
+        pathsOf().should('deep.eq', [`${folder}/gn-inside`, `${folder}/gn-rich`, `${folder}/gn-words`]);
+        pathsOf(true).should('deep.eq', [`${folder}/gn-rich`, `${folder}/gn-words`]);
+        uuidsOf('gn-words', 'gn-inside', 'gn-rich').then(([words, inside, richText]) => {
+            const variables = {siteKey, properties: [...props(words, 'text'), ...props(inside, 'text'), ...props(richText, 'text')],
+                term: 'gnome', replacement: 'elf', language: 'en', wholeWord: true};
+            gqlOk(admin, PREVIEW, {...variables, wholeWord: false}).its('searchAndReplace.previewReplace.1.propertyPreviews.0.newValue')
+                .should('eq', 'Elfs gnomish');
+            gqlOk(admin, PREVIEW, variables).its('searchAndReplace.previewReplace').should(previews => {
+                expect(previews.map((preview: any) => preview.propertyPreviews.map((property: any) => property.newValue))).to.deep.eq([
+                    ['Elf, elf and ELF'], [], ['<p>Elf, ELF and elf in the gnomery</p>']
+                ]);
+            });
+            gqlOk(admin, PREVIEW_SUMMARY, variables).its('searchAndReplace.previewReplaceSummary')
+                .should('deep.eq', {occurrences: 6, properties: 2, items: 2, failedItems: 0});
+            gqlOk(admin, REPLACE, variables).its('searchAndReplace.replaceInNodes').should(result => {
+                expect(result.successfulNodes).to.have.members([words, richText]);
+                expect(result.unchangedNodes).to.deep.eq([inside]);
+                expect(result.totalPropertiesUpdated).to.eq(2);
+            });
+        });
+        readProperty(`${folder}/gn-words`, 'text', 'en').its('value').should('eq', 'Elf, elf and ELF');
+        readProperty(`${folder}/gn-inside`, 'text', 'en').its('value').should('eq', 'Gnomes gnomish');
+        readProperty(`${folder}/gn-rich`, 'text', 'en').its('value').should('eq', '<p>Elf, ELF and elf in the gnomery</p>');
+    });
+
+    it('replaces the whole words in the case of the term only when matchCase and wholeWord are both asked', () => {
+        gqlOk(admin, SEARCH, {siteKey, term: 'Troll', language: 'en', matchCase: true, wholeWord: true}).its('searchAndReplace.searchNodes.nodes')
+            .then((nodes: SearchNode[]) => nodes.map(node => node.path).sort())
+            .should('deep.eq', [`${folder}/tr-rich`, `${folder}/tr-words`]);
+        uuidsOf('tr-words', 'tr-rich').then(([words, richText]) => {
+            const variables = {siteKey, properties: [...props(words, 'text'), ...props(richText, 'text')],
+                term: 'Troll', replacement: 'Ogre', language: 'en', mode: 'EXACT_MATCH', wholeWord: true};
+            gqlOk(admin, PREVIEW, {...variables, wholeWord: false}).its('searchAndReplace.previewReplace.1.propertyPreviews.0.newValue')
+                .should('eq', '<p>Ogres fear the Ogre</p>');
+            gqlOk(admin, PREVIEW_SUMMARY, variables).its('searchAndReplace.previewReplaceSummary')
+                .should('deep.eq', {occurrences: 2, properties: 2, items: 2, failedItems: 0});
+            gqlOk(admin, REPLACE, variables).its('searchAndReplace.replaceInNodes').should(result => {
+                expect(result.successfulNodes).to.have.members([words, richText]);
+                expect(result.totalPropertiesUpdated).to.eq(2);
+            });
+        });
+        readProperty(`${folder}/tr-words`, 'text', 'en').its('value').should('eq', 'Ogre, troll and TROLL');
+        readProperty(`${folder}/tr-rich`, 'text', 'en').its('value').should('eq', '<p>Trolls fear the Ogre</p>');
     });
 
     it('applies the content type and date filters on the server, to i18n matches too', () => {

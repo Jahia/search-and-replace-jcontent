@@ -17,6 +17,7 @@ import {
     uuidOf
 } from '../support/snr';
 import {Snapshot, edited, expectChanges, publishAll, snapshot} from '../support/snapshot';
+import {search} from '../support/ui';
 
 /**
  * A replacement in a rich text changes the text an editor reads, never its links to pages or its images of the
@@ -42,6 +43,10 @@ describe('Search and replace - a rich text keeps its links and images', () => {
     const missingText = `<p>Our <a href="${pageLink('closed')}">closed shop</a> was a kiosk.</p>`
         + `<p><img alt="kiosk" src="${imageSource('gone.png')}" /></p>`;
     const regexText = `<p>Visit <a href="${pageLink('offices')}">our offices</a> in Grenoble.</p>`;
+    // A link to a page, to a document, to a content item, and an image whose alternative text holds the term
+    const contentLink = (name: string) => `/cms/{mode}/{lang}${contents}/${name}.html`;
+    const uiText = `<p>The <a href="${pageLink('offices')}">offices</a> guide, a <a href="${imageSource('price-list.pdf')}">guide file</a>`
+        + ` and a <a href="${contentLink('target-note')}">guide item</a>.</p><p><img alt="guide map" src="${imageSource('offices.png')}" /></p>`;
 
     const page = (name: string, title: string) => ({
         name, type: 'jnt:page', props: [{name: 'j:templateName', value: 'simple'}, {name: 'jcr:title', language: 'en', value: title}]
@@ -62,17 +67,23 @@ describe('Search and replace - a rich text keeps its links and images', () => {
         }`, {parent: home});
         uploadFile('snr-image.png', files, 'offices.png', 'image/png');
         uploadFile('snr-image.png', files, 'gone.png', 'image/png');
+        uploadFile('snr-document.pdf', files, 'price-list.pdf', 'application/pdf');
+        addNodeTree(contents, {name: 'target-note', type: 'jnt:text', props: [{name: 'text', language: 'en', value: 'Target note'}]});
         // Jahia resolves the links of a value as it saves it: the targets exist first
         addNodeTree(contents, bigText('rich-links', linksText));
         addNodeTree(contents, bigText('rich-restricted', restrictedText));
         addNodeTree(contents, bigText('rich-missing', missingText));
         addNodeTree(contents, bigText('rich-regex', regexText));
+        addNodeTree(contents, bigText('rich-ui', uiText));
         gqlOk(asRoot(), `mutation Gone($page: String!, $image: String!) {
             jcr { page: deleteNode(pathOrId: $page) image: deleteNode(pathOrId: $image) }
         }`, {page: `${home}/closed`, image: `${files}/gone.png`});
         createTestUser(editor, sitePath, ['site-administrator']);
         publishAll(sitePath, tree);
     });
+
+    // A back-office login holds a licence seat until its session expires (60 min): sign out.
+    afterEach(() => cy.logout());
 
     after(() => {
         deleteUser(editor.username);
@@ -173,6 +184,45 @@ describe('Search and replace - a rich text keeps its links and images', () => {
                 expect(result.errors[0].message).to.match(/would change a link or an image/);
             });
             snapshot(tree).then(after => expectChanges(before, after, {}));
+        });
+    });
+
+    it('greys out in the jContent app the row of a rich text whose link and image no longer exist, and says why', () => {
+        search(editor, siteKey, 'kiosk');
+        cy.get('table tbody tr').should('have.length', 1).as('row');
+        cy.get('@row').should('have.attr', 'data-snr-replaceable', 'false');
+        cy.get('@row').contains('a link or an image of this text points to an item that no longer exists, and a replacement would remove it').should('be.visible');
+        cy.get('@row').find('input[type=checkbox]').should('have.css', 'pointer-events', 'none').and('not.be.checked');
+        cy.get('table thead input[type=checkbox]').should('be.disabled');
+        cy.get('[data-snr-role="selected-count"]').should('not.exist');
+    });
+
+    it('replaces in the jContent app the text of a rich text that links to a page, a document and a content item and shows an image, and keeps them', () => {
+        const LINKS = `query Links($path: String!) { jcr { nodeByPath(path: $path) {
+            children { nodes { name property(name: "j:reference") { refNode { path } } } }
+        } } }`;
+        gqlOk(asRoot(), LINKS, {path: rich('rich-ui')}).its('jcr.nodeByPath.children.nodes').should((nodes: Array<{name: string; property: {refNode: {path: string}} | null}>) => {
+            const targets = nodes.filter(node => node.name.startsWith('j:referenceInField')).map(node => node.property?.refNode?.path).sort();
+            expect(targets, 'Jahia stores the four links as references').to.deep.eq([
+                `${contents}/target-note`, `${files}/offices.png`, `${files}/price-list.pdf`, `${home}/offices`
+            ]);
+        });
+        snapshot(tree).then((before: Snapshot) => {
+            search(editor, siteKey, 'guide');
+            cy.get('table tbody tr').should('have.length', 1).as('row');
+            cy.get('@row').should('not.have.attr', 'data-snr-replaceable');
+            cy.get('@row').find('input[type=checkbox]').click();
+            cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
+            cy.get('[data-snr-role="replace"]').click();
+            cy.get('input[placeholder="Enter replacement text..."]').type('manual');
+            cy.get('[data-snr-role="preview"]').click();
+            cy.get('[data-snr-role="preview-summary"]').should('have.text', '3 occurrences in 1 property in 1 content item');
+            cy.get('[data-snr-role="run-replace"]').should('have.text', 'Replace in 1 item').click();
+            cy.get('[role=dialog]').contains('Replace completed successfully!').should('be.visible');
+            const key = edited('en', rich('rich-ui'), 'text');
+            const expected = JSON.parse(before[key]).replace('guide,', 'manual,').replace('>guide file<', '>manual file<').replace('>guide item<', '>manual item<');
+            expect(expected, 'the alternative text of the image is not text of the value').to.contain('alt="guide map"');
+            snapshot(tree).then(after => expectChanges(before, after, {[key]: expected}, [rich('rich-ui')]));
         });
     });
 });

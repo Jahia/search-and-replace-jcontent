@@ -523,7 +523,10 @@ from a fork runs it too. The suite also runs locally (below).
 - Cypress (`tests/`, against a running Jahia with the module deployed): who may search and replace
   (site administrator allowed; an editor without the permission, another site's administrator and a
   write sent as a query refused, each checked past the API filter), one match per property, the
-  selected properties only, text fields, rich text, languages, and the primary flow in the jContent app.
+  selected properties only, text fields, rich text and its links, apostrophes and accents, case and
+  whole words, locked items, languages, and the primary flow in the jContent app. One suite checks
+  every count the app shows, from the selection to the result of a replacement, against the values
+  written.
   Three suites read every value of the site before and after a replacement, in both workspaces and
   languages: no property other than a text field changes, and nothing but the selected pairs, whether
   they are sent to the API or selected in the jContent app across pages, sorts, filters and languages.

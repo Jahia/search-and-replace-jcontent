@@ -1,5 +1,5 @@
 import {deleteUser} from '@jahia/cypress';
-import {REPLACE, TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, gqlOk, props, uuidOf} from '../support/snr';
+import {PREVIEW_SUMMARY, REPLACE, TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, gqlOk, props, uuidOf} from '../support/snr';
 import {ALL_KINDS_TYPE, installTestDefinitions, uninstallTestDefinitions} from '../support/testDefinitions';
 import {edited, expectChanges, publishAll, snapshot} from '../support/snapshot';
 
@@ -118,6 +118,20 @@ describe('Search and replace - the named pairs only', () => {
                     expect(result.totalPropertiesUpdated).to.eq(0);
                 });
             snapshot(tree).then(after => expectChanges(before, after, {}));
+        });
+    });
+
+    it('changes a field that every language shares from a request in French too, in every language, and counts it once', () => {
+        snapshot(tree).then(before => {
+            const value = JSON.parse(before[edited('fr', kindsPath, 'areaText')]);
+            expect(value, 'the same value in English').to.eq(JSON.parse(before[edited('en', kindsPath, 'areaText')]));
+            uuidOf(kindsPath).then(uuid => gqlOk(admin, PREVIEW_SUMMARY, {siteKey, properties: props(uuid, 'areaText'), term: 'area', replacement: 'zone', language: 'fr'}))
+                .its('searchAndReplace.previewReplaceSummary').should('deep.eq', {occurrences: 1, properties: 1, items: 1, failedItems: 0});
+            replace([{path: kindsPath, names: ['areaText']}], 'area', 'zone', 'fr').its('totalPropertiesUpdated').should('eq', 1);
+            snapshot(tree).then(after => expectChanges(before, after, {
+                [edited('en', kindsPath, 'areaText')]: value.replace('area', 'zone'),
+                [edited('fr', kindsPath, 'areaText')]: value.replace('area', 'zone')
+            }, [kindsPath]));
         });
     });
 });

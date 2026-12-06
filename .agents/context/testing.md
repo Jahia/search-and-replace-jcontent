@@ -36,6 +36,16 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
 
 - `authorization.spec.ts`, `replace-scope.spec.ts`, `search-and-batch.spec.ts`: the API, run as the
   users they create; each refusal is asserted on the field's error path (past the API filter).
+  `search-and-batch.spec.ts` also sends `wholeWord`, alone and with `matchCase`, and reads the values
+  written, in plain and rich text.
+- `replace-special-characters.spec.ts`: a term and a replacement with a straight apostrophe, a
+  typographic apostrophe or an accent are written as typed and read back, in plain and rich text. A
+  typed apostrophe or accent against the character reference that the rich text editor stores
+  (`&#39;`, `&rsquo;`, `&eacute;`) is a different spelling and is not replaced.
+- `replace-locked-items.spec.ts`: the lock types as reasons, in the search, the preview, the summary
+  and the replacement; an item the caller locked is replaced and keeps its lock; in the jContent app
+  (French), a lock taken after the search shows at the preview, and a lock taken after the preview
+  shows after Replace.
 - `replace-text-fields.spec.ts`: each kind of property that is not a text field (system name, system
   property, list value, constraint, picker, colour, hidden, protected, residual, URL, number, date,
   Boolean, reference) holds the term, is named on its own, and stays as it was.
@@ -45,7 +55,10 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
 - `replace-rich-text-links.spec.ts`: a rich text with a link to a page and an image of the media library,
   with a `>` in an attribute, keeps both after a replacement, and they open once published; a link to a
   page the editor may not read is kept too; a rich text whose link and image no longer exist is refused,
-  as is a replacement that adds a link. Its image is the fixture `cypress/fixtures/snr-image.png`.
+  as is a replacement that adds a link. Its image is the fixture `cypress/fixtures/snr-image.png`. In
+  the jContent app, the row of the rich text with missing targets is greyed with its reason, and a
+  replacement in a rich text that links to a page, a document (`cypress/fixtures/snr-document.pdf`)
+  and a content item and shows an image keeps the four references.
 - These three specs and `ui-replace-safety.spec.ts` read every value of their part of the site before and
   after, in both workspaces and languages, with `support/snapshot.ts`, and compare. All but
   `replace-rich-text-links.spec.ts` take their types from a test module that `support/testDefinitions.ts`
@@ -70,6 +83,12 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   can be replaced; a page with no row to replace; the Replace button before and after a preview, and
   Cancel; the strings in French; and a search cut at 200 items, all selected and replaced in one request.
   A system name with a digit, such as `quoll-1`, is one word for the index: a search for "quoll" misses it.
+- `ui-counts.spec.ts`: every count the editor reads, each in its own unit, against what the replacement
+  writes. 105 items with two matching properties, 3 system names and a locked item give 217 rows on
+  three pages: the results heading, the chip, the selection line, the dialog heading, the preview
+  totals and pages, the Replace button, the properties sent, the result chips and the stored values of
+  both workspaces. A replacement that only changes the case is written as typed, and the row it leaves
+  as it was is counted as Unchanged.
 - `ui-publication-status.spec.ts`: the publication status filter, with one item per status of jContent,
   a never published item marked for deletion, and an item changed in English only, read in English and
   in French.

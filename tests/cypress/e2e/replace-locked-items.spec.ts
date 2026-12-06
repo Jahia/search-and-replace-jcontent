@@ -26,7 +26,8 @@ describe('Search and replace - locked items and the messages of a failed item', 
     // A French UI: the messages it shows come from its own strings, not from the server
     const admin: TestUser = {username: 'snr-locks-admin', password: 'snrAdmin1234'};
     const editor: TestUser = {username: 'snr-locks-editor', password: 'snrEditor1234'};
-    const locked = ['by-editor', 'by-admin', 'deleted', 'workflow'];
+    const locked = ['by-editor', 'by-admin', 'deleted', 'workflow', 'late-two', 'late-three'];
+    const lockedMessage = 'Un autre utilisateur a verrouillé ce contenu : remplacez une fois qu\'il est déverrouillé.';
     const longText = 'Heron walks. '.repeat(100);
     // 100 matches of 120 characters: more than the 10,240 characters of a short text
     const longReplacement = 'Egret '.repeat(20);
@@ -38,6 +39,9 @@ describe('Search and replace - locked items and the messages of a failed item', 
         gqlOk(asRoot(), 'query U($paths: [String!]!) { jcr { nodesByPath(paths: $paths) { uuid } } }', {paths: names.map(item)})
             .then(data => data.jcr.nodesByPath.map((node: {uuid: string}) => node.uuid));
     const matchOf = (nodes: SearchNode[], name: string) => matchesOf(nodes, item(name))[0];
+
+    const LOCK = 'mutation Lock($path: String!) { jcr { mutateNode(pathOrId: $path) { lock } } }';
+    const resultChips = () => cy.get('[role=dialog] .moonstone-chip').then($chips => [...$chips].map(chip => chip.textContent));
 
     const searchInFrench = (term: string) => {
         cy.login(admin.username, admin.password);
@@ -56,14 +60,17 @@ describe('Search and replace - locked items and the messages of a failed item', 
                 text('by-admin', 'Heron locked by the admin'),
                 text('deleted', 'Heron marked for deletion'),
                 text('workflow', 'Heron waiting for approval'),
-                text('long', longText)
+                text('long', longText),
+                // Locked between the search and the preview, between the preview and Replace
+                text('late-one', 'Ibis late one'),
+                text('late-two', 'Ibis late two'),
+                text('late-three', 'Ibis late three')
             ]
         });
         createTestUser(admin, `/sites/${siteKey}`, ['site-administrator'], [{name: 'preferredLanguage', value: 'fr'}]);
         createTestUser(editor, `/sites/${siteKey}`, ['editor']);
-        const lock = 'mutation Lock($path: String!) { jcr { mutateNode(pathOrId: $path) { lock } } }';
-        gqlOk(editor, lock, {path: item('by-editor')});
-        gqlOk(admin, lock, {path: item('by-admin')});
+        gqlOk(editor, LOCK, {path: item('by-editor')});
+        gqlOk(admin, LOCK, {path: item('by-admin')});
         gqlOk(asRoot(), 'mutation Mark($path: String!) { jcr { mutateNode(pathOrId: $path) { markForDeletion(comment: "snr") } } }', {path: item('deleted')});
         gqlOk(asRoot(), 'mutation Start($path: String!) { jcr { mutateNode(pathOrId: $path) { startWorkflow(definition: "jBPM:1-step-publication", language: "en") } } }',
             {path: item('workflow')});
@@ -178,5 +185,63 @@ describe('Search and replace - locked items and the messages of a failed item', 
                 cy.get('[data-snr-role="replace-failure"]').should($failure => expect(plain($failure.text())).to.eq(plain(`${item('long')}: ${message}`)));
             });
         readProperty(item('long'), 'text', 'en').its('value').should('eq', longText);
+    });
+
+    it('previews and replaces an item that the caller locked, and keeps the lock', () => {
+        const lockOwner = () => readProperty(item('by-admin'), 'jcr:lockOwner').its('value');
+        lockOwner().should('eq', admin.username);
+        uuidOf(item('by-admin')).then(uuid => {
+            const variables = {siteKey, properties: textOf(uuid), term: 'admin', replacement: 'owner', language: 'en'};
+            gqlOk(admin, PREVIEW, variables).its('searchAndReplace.previewReplace.0').should(preview => {
+                expect(preview.failure).to.be.null;
+                expect(preview.propertyPreviews[0].newValue).to.eq('Heron locked by the owner');
+            });
+            gqlOk(admin, PREVIEW_SUMMARY, variables).its('searchAndReplace.previewReplaceSummary')
+                .should('deep.eq', {occurrences: 1, properties: 1, items: 1, failedItems: 0});
+            gqlOk(admin, REPLACE, variables).its('searchAndReplace.replaceInNodes').should(result => {
+                expect(result.successfulNodes).to.deep.eq([uuid]);
+                expect(result.failedNodes).to.be.empty;
+            });
+        });
+        readProperty(item('by-admin'), 'text', 'en').its('value').should('eq', 'Heron locked by the owner');
+        lockOwner().should('eq', admin.username);
+    });
+
+    it('says at the preview that an item was locked since the search, then replaces the other item and names the locked one', () => {
+        searchInFrench('ibis');
+        cy.contains('table tbody tr', 'Ibis late one').find('input[type=checkbox]').click();
+        cy.contains('table tbody tr', 'Ibis late two').find('input[type=checkbox]').click();
+        cy.get('[data-snr-role="selected-count"]').should('have.text', '2 sélectionnés');
+        gqlOk(editor, LOCK, {path: item('late-two')});
+        cy.get('[data-snr-role="replace"]').click();
+        cy.get('input[placeholder="Entrez le texte de remplacement..."]').type('Spoonbill');
+        cy.get('[data-snr-role="preview"]').click();
+        cy.get('[data-snr-role="preview-summary"]').should('have.text', '1 occurrence dans 1 propriété de 1 contenu');
+        cy.get('[data-snr-role="preview-summary-failed"]').should($failed => expect(plain($failed.text()))
+            .to.eq(plain('1 contenu sélectionné n\'a pas pu être prévisualisé : le remplacement peut y échouer')));
+        cy.get('[data-snr-role="preview-failure"]').should($failure => expect(plain($failure.text())).to.eq(plain(lockedMessage)));
+        cy.get('[data-snr-role="run-replace"]').should('be.enabled').and('have.text', 'Remplacer dans 1 contenu').click();
+        cy.get('[role=dialog]').contains('Remplacement terminé avec quelques erreurs').should('be.visible');
+        resultChips().should('deep.eq', ['1 Réussi', '1 Propriétés Mises à Jour', '1 Échoué']);
+        cy.get('[data-snr-role="replace-failure"]').should($failure => expect(plain($failure.text())).to.eq(plain(`${item('late-two')}: ${lockedMessage}`)));
+        readProperty(item('late-one'), 'text', 'en').its('value').should('eq', 'Spoonbill late one');
+        readProperty(item('late-two'), 'text', 'en').its('value').should('eq', 'Ibis late two');
+    });
+
+    it('says after Replace that the only item was locked since the preview, and changes nothing', () => {
+        searchInFrench('ibis');
+        cy.contains('table tbody tr', 'Ibis late two').should('have.attr', 'data-snr-replaceable', 'false');
+        cy.contains('table tbody tr', 'Ibis late three').find('input[type=checkbox]').click();
+        cy.get('[data-snr-role="replace"]').click();
+        cy.get('input[placeholder="Entrez le texte de remplacement..."]').type('Spoonbill');
+        cy.get('[data-snr-role="preview"]').click();
+        cy.get('[data-snr-role="preview-summary"]').should('have.text', '1 occurrence dans 1 propriété de 1 contenu');
+        cy.get('[data-snr-role="run-replace"]').should('be.enabled').and('have.text', 'Remplacer dans 1 contenu')
+            .then(() => gqlOk(editor, LOCK, {path: item('late-three')}));
+        cy.get('[data-snr-role="run-replace"]').click();
+        cy.get('[role=dialog]').contains('Échec du remplacement').should('be.visible');
+        resultChips().should('deep.eq', ['0 Réussi', '0 Propriétés Mises à Jour', '1 Échoué']);
+        cy.get('[data-snr-role="replace-failure"]').should($failure => expect(plain($failure.text())).to.eq(plain(`${item('late-three')}: ${lockedMessage}`)));
+        readProperty(item('late-three'), 'text', 'en').its('value').should('eq', 'Ibis late three');
     });
 });
