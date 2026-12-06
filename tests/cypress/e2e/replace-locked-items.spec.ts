@@ -49,6 +49,9 @@ describe('Search and replace - locked items and the messages of a failed item', 
         cy.get('input[placeholder="Entrez le texte à rechercher..."]').should('be.visible').type(`${term}{enter}`);
     };
 
+    // A back-office login holds a licence seat until its session expires (60 min): sign out.
+    afterEach(() => cy.logout());
+
     before(() => {
         createTestSite(siteKey);
         addNodeTree(`/sites/${siteKey}/contents`, {
