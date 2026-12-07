@@ -103,16 +103,16 @@ describe('Search and replace - search bounds and batches', () => {
         });
     });
 
-    it('scans for parts of words only when deepSearch is asked', () => {
+    it('scans for parts of words only with PART_OF_WORD', () => {
         gqlOk(admin, SEARCH, {siteKey, term: 'zorblax', language: 'en'})
             .its('searchAndReplace.searchNodes.nodes').should('have.length', 0);
-        gqlOk(admin, SEARCH, {siteKey, term: 'zorblax', language: 'en', deepSearch: true})
+        gqlOk(admin, SEARCH, {siteKey, term: 'zorblax', language: 'en', wordMatch: 'PART_OF_WORD'})
             .its('searchAndReplace.searchNodes.nodes')
             .should(nodes => expect(nodes.map((n: {path: string}) => n.path)).to.deep.eq([`${folder}/partial`]));
     });
 
     it('scans for parts of words in the items of the content type filter, which read their own translation', () => {
-        const pathsOf = (nodeTypes: string[]) => gqlOk(admin, SEARCH, {siteKey, term: 'zorblax', language: 'en', deepSearch: true, filters: {nodeTypes}})
+        const pathsOf = (nodeTypes: string[]) => gqlOk(admin, SEARCH, {siteKey, term: 'zorblax', language: 'en', wordMatch: 'PART_OF_WORD', filters: {nodeTypes}})
             .its('searchAndReplace.searchNodes.nodes').then(nodes => nodes.map((n: {path: string}) => n.path));
         pathsOf(['jnt:text']).should('deep.eq', [`${folder}/partial`]);
         pathsOf(['jnt:bigText']).should('deep.eq', []);
@@ -158,16 +158,17 @@ describe('Search and replace - search bounds and batches', () => {
         readProperty(`${folder}/case-both`, 'text', 'en').its('value').should('eq', 'Initech and ACME');
     });
 
-    it('lists, previews and replaces whole words only when wholeWord is sent, in the case of each hit, in plain and rich text', () => {
-        const pathsOf = (wholeWord?: boolean) => gqlOk(admin, SEARCH, {siteKey, term: 'gnome', language: 'en', wholeWord})
+    it('lists, previews and replaces whole words by default and with WHOLE_WORD, in the case of each hit, in plain and rich text', () => {
+        const pathsOf = (wordMatch?: string) => gqlOk(admin, SEARCH, {siteKey, term: 'gnome', language: 'en', wordMatch})
             .its('searchAndReplace.searchNodes.nodes')
             .then((nodes: SearchNode[]) => nodes.filter(node => node.matchingProperties.some(match => match.replaceable)).map(node => node.path).sort());
-        pathsOf().should('deep.eq', [`${folder}/gn-inside`, `${folder}/gn-rich`, `${folder}/gn-words`]);
-        pathsOf(true).should('deep.eq', [`${folder}/gn-rich`, `${folder}/gn-words`]);
+        pathsOf('PART_OF_WORD').should('deep.eq', [`${folder}/gn-inside`, `${folder}/gn-rich`, `${folder}/gn-words`]);
+        pathsOf().should('deep.eq', [`${folder}/gn-rich`, `${folder}/gn-words`]);
+        pathsOf('WHOLE_WORD').should('deep.eq', [`${folder}/gn-rich`, `${folder}/gn-words`]);
         uuidsOf('gn-words', 'gn-inside', 'gn-rich').then(([words, inside, richText]) => {
             const variables = {siteKey, properties: [...props(words, 'text'), ...props(inside, 'text'), ...props(richText, 'text')],
-                term: 'gnome', replacement: 'elf', language: 'en', wholeWord: true};
-            gqlOk(admin, PREVIEW, {...variables, wholeWord: false}).its('searchAndReplace.previewReplace.1.propertyPreviews.0.newValue')
+                term: 'gnome', replacement: 'elf', language: 'en', wordMatch: 'WHOLE_WORD'};
+            gqlOk(admin, PREVIEW, {...variables, wordMatch: 'PART_OF_WORD'}).its('searchAndReplace.previewReplace.1.propertyPreviews.0.newValue')
                 .should('eq', 'Elfs gnomish');
             gqlOk(admin, PREVIEW, variables).its('searchAndReplace.previewReplace').should(previews => {
                 expect(previews.map((preview: any) => preview.propertyPreviews.map((property: any) => property.newValue))).to.deep.eq([
@@ -187,14 +188,14 @@ describe('Search and replace - search bounds and batches', () => {
         readProperty(`${folder}/gn-rich`, 'text', 'en').its('value').should('eq', '<p>Elf, ELF and elf in the gnomery</p>');
     });
 
-    it('replaces the whole words in the case of the term only when matchCase and wholeWord are both asked', () => {
-        gqlOk(admin, SEARCH, {siteKey, term: 'Troll', language: 'en', matchCase: true, wholeWord: true}).its('searchAndReplace.searchNodes.nodes')
+    it('replaces the whole words in the case of the term only when matchCase and WHOLE_WORD are both asked', () => {
+        gqlOk(admin, SEARCH, {siteKey, term: 'Troll', language: 'en', matchCase: true, wordMatch: 'WHOLE_WORD'}).its('searchAndReplace.searchNodes.nodes')
             .then((nodes: SearchNode[]) => nodes.map(node => node.path).sort())
             .should('deep.eq', [`${folder}/tr-rich`, `${folder}/tr-words`]);
         uuidsOf('tr-words', 'tr-rich').then(([words, richText]) => {
             const variables = {siteKey, properties: [...props(words, 'text'), ...props(richText, 'text')],
-                term: 'Troll', replacement: 'Ogre', language: 'en', mode: 'EXACT_MATCH', wholeWord: true};
-            gqlOk(admin, PREVIEW, {...variables, wholeWord: false}).its('searchAndReplace.previewReplace.1.propertyPreviews.0.newValue')
+                term: 'Troll', replacement: 'Ogre', language: 'en', mode: 'EXACT_MATCH', wordMatch: 'WHOLE_WORD'};
+            gqlOk(admin, PREVIEW, {...variables, wordMatch: 'PART_OF_WORD'}).its('searchAndReplace.previewReplace.1.propertyPreviews.0.newValue')
                 .should('eq', '<p>Ogres fear the Ogre</p>');
             gqlOk(admin, PREVIEW_SUMMARY, variables).its('searchAndReplace.previewReplaceSummary')
                 .should('deep.eq', {occurrences: 2, properties: 2, items: 2, failedItems: 0});
@@ -311,7 +312,7 @@ describe('Search and replace - search bounds and batches', () => {
                 uuidOf(`${folder}/nomatch`).then(noMatchUuid => {
                     const started = Date.now();
                     gqlOk(admin, REPLACE, {
-                        siteKey, term: slowRegex, replacement: 'z', language: 'en', mode: 'REGEX',
+                        siteKey, term: slowRegex, replacement: 'z', language: 'en', mode: 'REGEX', wordMatch: 'PART_OF_WORD',
                         properties: [...props(pageUuid, 'jcr:title', 'jcr:description'), ...props(quickUuid, 'text'), ...props(noMatchUuid, 'text')]
                     }).its('searchAndReplace.replaceInNodes').should(result => {
                         expect(result.failedNodes).to.deep.eq([pageUuid]);
@@ -335,7 +336,7 @@ describe('Search and replace - search bounds and batches', () => {
         cy.then(() => {
             const properties = uuids.flatMap(uuid => props(uuid, 'text'));
             const started = Date.now();
-            gqlOk(admin, PREVIEW, {siteKey, properties, term: slowRegex, replacement: 'z', language: 'en', mode: 'REGEX'})
+            gqlOk(admin, PREVIEW, {siteKey, properties, term: slowRegex, replacement: 'z', language: 'en', mode: 'REGEX', wordMatch: 'PART_OF_WORD'})
                 .its('searchAndReplace.previewReplace').should(previews => {
                     expect(previews).to.have.length(6);
                     expect(previews[0].error).to.contain('2000 ms on one value');
@@ -347,7 +348,7 @@ describe('Search and replace - search bounds and batches', () => {
         });
         // A call of its own has its own time
         uuidOf(`${folder}/quick-late`).then(uuid => {
-            gqlOk(admin, PREVIEW, {siteKey, properties: props(uuid, 'text'), term: slowRegex, replacement: 'z', language: 'en', mode: 'REGEX'})
+            gqlOk(admin, PREVIEW, {siteKey, properties: props(uuid, 'text'), term: slowRegex, replacement: 'z', language: 'en', mode: 'REGEX', wordMatch: 'PART_OF_WORD'})
                 .its('searchAndReplace.previewReplace.0.propertyPreviews.0.newValue').should('eq', 'xz');
         });
     });

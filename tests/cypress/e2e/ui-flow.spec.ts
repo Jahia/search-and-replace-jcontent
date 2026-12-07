@@ -23,6 +23,7 @@ describe('Search and replace - jContent app', () => {
     const deepPath = `/sites/${siteKey}/contents/${deepFolders.join('/')}/monotreme`;
     const admin: TestUser = {username: 'snr-ui-admin', password: 'snrAdmin1234'};
     const editor: TestUser = {username: 'snr-ui-editor', password: 'snrEditor1234'};
+    const frenchAdmin: TestUser = {username: 'snr-ui-admin-fr', password: 'snrAdmin1234'};
     const bareSiteKey = 'snr-ui-bare';
     const lizardPath = (number: string) => `/sites/${siteKey}/contents/snr/lizard-${number}`;
     const marsupialPath = `/sites/${siteKey}/home/snr-marsupial`;
@@ -89,7 +90,12 @@ describe('Search and replace - jContent app', () => {
                 {name: 'late-match', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: `${'Red sand covers the plain. '.repeat(8)}A dunnart hides under a rock.`}]},
                 {name: 'lizard-1', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Gecko one'}]},
                 {name: 'lizard-2', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Gecko two'}]},
-                {name: 'den', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Quoll den'}]}
+                {name: 'den', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'Quoll den'}]},
+                {name: 'finish', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'A lux finish'}]},
+                {name: 'villa', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'A luxe villa'}]},
+                {name: 'manor', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'A luxury manor'}]},
+                {name: 'room', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'A deluxe room'}]},
+                {name: 'lamp', primaryNodeType: 'jnt:text', properties: [{name: 'text', language: 'en', value: 'A lux lamp, a luxe shade'}]}
             ]
         });
         addNodeTree(`/sites/${siteKey}/contents`, {
@@ -124,6 +130,7 @@ describe('Search and replace - jContent app', () => {
         });
         createTestUser(admin, `/sites/${siteKey}`, ['site-administrator']);
         createTestUser(editor, `/sites/${siteKey}`, ['editor']);
+        createTestUser(frenchAdmin, `/sites/${siteKey}`, ['site-administrator'], [{name: 'preferredLanguage', value: 'fr'}]);
         deleteTestSite(bareSiteKey);
         createSite(bareSiteKey, {templateSet: TEMPLATE_SET, serverName: 'localhost', locale: 'en'});
     });
@@ -134,6 +141,7 @@ describe('Search and replace - jContent app', () => {
     after(() => {
         deleteUser(admin.username);
         deleteUser(editor.username);
+        deleteUser(frenchAdmin.username);
         deleteTestSite(siteKey);
         deleteTestSite(bareSiteKey);
     });
@@ -282,8 +290,8 @@ describe('Search and replace - jContent app', () => {
             expect(items[0].right, 'the language list at the left').to.be.at.most(items[1].left);
             expect(items[1].width, 'the field takes the free width').to.be.closeTo(row.width - items[0].width - gap, 2);
         });
-        cy.contains('label', 'Match case').next('label').should('contain.text', 'Whole word')
-            .next('label').find('#search-and-replace-deep-search-label').should('exist');
+        cy.contains('label', 'Match case').next('[data-snr-role="word-match"]')
+            .should('have.attr', 'aria-label', 'Find the term as').and('have.text', 'Whole word');
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible').type('Quasar{enter}');
         cy.get('table tbody tr').should('have.length', 2);
         cy.contains('label', 'Match case').find('input[type=checkbox]').should('not.be.checked').click();
@@ -335,18 +343,18 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-snr-role="search-pending"]').should('not.exist');
         cy.get('input[placeholder="Enter text to search for..."]').clear().type('ebul{enter}');
         cy.contains('No Matches Found').should('be.visible');
-        cy.contains('label', 'Also find parts of words').find('input[type=checkbox]').click();
+        getComponentByAttr(Dropdown, 'data-snr-role', 'word-match').select('Part of a word (slower)');
         cy.get('[data-snr-role="search-pending"]').should('be.visible');
         cy.contains('No Matches Found').should('be.visible');
         cy.get('[data-snr-role="search"]').click();
         cy.get('table tbody tr').should('have.length', 2);
         cy.get('[data-snr-role="search-pending"]').should('not.exist');
         cy.wrap(searches).should(list => {
-            expect(list.map(variables => [variables?.termToSearch, variables?.matchCase, variables?.deepSearch])).to.deep.equal([
-                ['Nebula', false, false],
-                ['Nebula', true, false],
-                ['ebul', true, false],
-                ['ebul', true, true]
+            expect(list.map(variables => [variables?.termToSearch, variables?.matchCase, variables?.wordMatch])).to.deep.equal([
+                ['Nebula', false, 'WHOLE_WORD'],
+                ['Nebula', true, 'WHOLE_WORD'],
+                ['ebul', true, 'WHOLE_WORD'],
+                ['ebul', true, 'PART_OF_WORD']
             ]);
         });
     });
@@ -378,7 +386,7 @@ describe('Search and replace - jContent app', () => {
         readProperty(`/sites/${siteKey}/contents/snr/option-lower`, 'text', 'en').its('value').should('eq', 'a nebula of gas');
     });
 
-    it('says in the row of a hit inside a longer word that it is part of a longer word, and lists and replaces whole words only once Whole word is checked', () => {
+    it('lists whole words by default, marks the hits inside a longer word with Part of a word, and replaces with the value of the search shown', () => {
         const operations: Array<GraphqlOperation['variables'] & {operationName?: string}> = [];
         cy.intercept('POST', '**/modules/graphql', req => {
             ['SearchNodesQuery', 'PreviewReplaceQuery', 'PreviewReplaceSummaryQuery', 'ReplaceInNodesMutation'].forEach(name => {
@@ -389,6 +397,13 @@ describe('Search and replace - jContent app', () => {
             });
         });
         search(admin, siteKey, 'dwarve');
+        cy.get('table tbody tr').should('have.length', 2);
+        cy.contains('tr', 'The Dwarves of Erebor').should('not.exist');
+        cy.get('[data-snr-role="inside-word"]').should('not.exist');
+
+        getComponentByAttr(Dropdown, 'data-snr-role', 'word-match').select('Part of a word (slower)');
+        cy.get('[data-snr-role="search-pending"]').should('be.visible');
+        cy.get('[data-snr-role="search"]').click();
         cy.get('table tbody tr').should('have.length', 3);
         cy.contains('tr', 'The Dwarves of Erebor').find('[data-snr-role="inside-word"]').should('be.visible').and('have.text', 'part of a longer word');
         cy.contains('tr', 'A dwarve among the Dwarves').find('[data-snr-role="inside-word"]').should('be.visible');
@@ -397,8 +412,9 @@ describe('Search and replace - jContent app', () => {
         cy.contains('tr', 'The Dwarves of Erebor').find('input[type=checkbox]').click();
         cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
 
-        cy.contains('label', 'Whole word').find('input[type=checkbox]').should('not.be.checked').click();
+        getComponentByAttr(Dropdown, 'data-snr-role', 'word-match').select('Whole word');
         cy.get('[data-snr-role="search-pending"]').should('be.visible');
+        cy.get('table tbody tr').should('have.length', 3);
         cy.get('[data-snr-role="search"]').click();
         cy.get('table tbody tr').should('have.length', 2);
         cy.contains('tr', 'The Dwarves of Erebor').should('not.exist');
@@ -417,14 +433,94 @@ describe('Search and replace - jContent app', () => {
         readProperty(`/sites/${siteKey}/contents/snr/word-plural`, 'text', 'en').its('value').should('eq', 'The Dwarves of Erebor');
         readProperty(`/sites/${siteKey}/contents/snr/word-alone`, 'text', 'en').its('value').should('eq', 'a dwarve alone');
         cy.wrap(operations).should(list => {
-            const searches = list.filter(variables => variables.operationName === 'SearchNodesQuery').map(variables => variables.wholeWord);
-            expect(searches.slice(0, 2), 'the two searches').to.deep.equal([false, true]);
+            const searches = list.filter(variables => variables.operationName === 'SearchNodesQuery').map(variables => variables.wordMatch);
+            expect(searches.slice(0, 3), 'the three searches').to.deep.equal(['WHOLE_WORD', 'PART_OF_WORD', 'WHOLE_WORD']);
             ['PreviewReplaceQuery', 'PreviewReplaceSummaryQuery', 'ReplaceInNodesMutation'].forEach(name => {
                 const sent = list.filter(variables => variables.operationName === name);
                 expect(sent, name).to.have.length.at.least(1);
-                sent.forEach(variables => expect(variables.wholeWord, name).to.eq(true));
+                sent.forEach(variables => expect(variables.wordMatch, name).to.eq('WHOLE_WORD'));
             });
         });
+    });
+
+    it('finds "lux", "luxe", "luxury" and "deluxe" as whole words by default and inside longer words with Part of a word, and names the value and the term in the heading', () => {
+        const rowsOf = (term: string, texts: string[]) => {
+            cy.get('input[placeholder="Enter text to search for..."]').clear().type(`${term}{enter}`);
+            cy.get('#snr-results-heading').should('contain.text', `"${term}"`);
+            cy.get('table tbody tr').should('have.length', texts.length);
+            texts.forEach(text => cy.contains('table tbody tr', text).should('exist'));
+        };
+        search(admin, siteKey, 'lux');
+        cy.get('[data-snr-role="word-match"]').should('have.text', 'Whole word');
+        cy.get('#snr-results-heading').should('have.text', '2 results: texts with the whole word "lux"');
+        cy.get('[data-snr-role="inside-word"]').should('not.exist');
+        rowsOf('lux', ['A lux finish', 'A lux lamp, a luxe shade']);
+        rowsOf('luxe', ['A luxe villa', 'A lux lamp, a luxe shade']);
+        rowsOf('luxury', ['A luxury manor']);
+        cy.get('#snr-results-heading').should('have.text', '1 result: a text with the whole word "luxury"');
+        rowsOf('deluxe', ['A deluxe room']);
+        cy.get('input[placeholder="Enter text to search for..."]').clear().type('lumen{enter}');
+        cy.contains('No Matches Found').should('be.visible');
+        cy.contains('No text holds the whole word "lumen". Choose Part of a word to find it inside longer words, or adjust your search or filters.')
+            .should('be.visible');
+
+        getComponentByAttr(Dropdown, 'data-snr-role', 'word-match').select('Part of a word (slower)');
+        cy.get('[data-snr-role="word-match"]').should('have.text', 'Part of a word (slower)');
+        rowsOf('lux', ['A lux finish', 'A luxe villa', 'A luxury manor', 'A deluxe room', 'A lux lamp, a luxe shade']);
+        cy.get('#snr-results-heading').should('have.text', '5 results: texts containing "lux"');
+        ['A luxe villa', 'A luxury manor', 'A deluxe room', 'A lux lamp, a luxe shade'].forEach(text => {
+            cy.contains('tr', text).find('[data-snr-role="inside-word"]').should('have.text', 'part of a longer word');
+        });
+        cy.contains('tr', 'A lux finish').find('[data-snr-role="inside-word"]').should('not.exist');
+        rowsOf('luxe', ['A luxe villa', 'A deluxe room', 'A lux lamp, a luxe shade']);
+        rowsOf('luxury', ['A luxury manor']);
+        cy.get('#snr-results-heading').should('have.text', '1 result: a text containing "luxury"');
+        rowsOf('deluxe', ['A deluxe room']);
+    });
+
+    it('replaces "lux" as a whole word, then inside longer words, as the search shown lists it', () => {
+        const lampPath = `/sites/${siteKey}/contents/snr/lamp`;
+        const replaceLamp = (summary: string, newValue: string) => {
+            cy.contains('table tbody tr', 'lamp').find('input[type=checkbox]').click();
+            cy.get('[data-snr-role="replace"]').click();
+            cy.get('input[placeholder="Enter replacement text..."]').type('glow');
+            cy.get('[data-snr-role="preview"]').click();
+            cy.get('[data-snr-role="preview-summary"]').should('have.text', summary);
+            cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'lamp').click();
+            cy.get('[role=dialog]').contains(newValue).should('be.visible');
+            cy.get('[data-snr-role="run-replace"]').click();
+            cy.contains('Replace completed successfully!').should('be.visible');
+            cy.get('[role=dialog]').contains('button', 'Close').click();
+            cy.get('[role=dialog]').should('not.exist');
+            readProperty(lampPath, 'text', 'en').its('value').should('eq', newValue);
+        };
+        search(admin, siteKey, 'lux');
+        cy.get('table tbody tr').should('have.length', 2);
+        replaceLamp('1 occurrence in 1 property in 1 content item', 'A glow lamp, a luxe shade');
+
+        getComponentByAttr(Dropdown, 'data-snr-role', 'word-match').select('Part of a word (slower)');
+        cy.get('[data-snr-role="search"]').click();
+        cy.get('table tbody tr').should('have.length', 5);
+        replaceLamp('1 occurrence in 1 property in 1 content item', 'A glow lamp, a glowe shade');
+        readProperty(`/sites/${siteKey}/contents/snr/finish`, 'text', 'en').its('value').should('eq', 'A lux finish');
+        readProperty(`/sites/${siteKey}/contents/snr/villa`, 'text', 'en').its('value').should('eq', 'A luxe villa');
+    });
+
+    it('says the values of the list, the heading and the empty result in French', () => {
+        cy.login(frenchAdmin.username, frenchAdmin.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+        cy.get('[data-snr-role="word-match"]').should('have.attr', 'aria-label', 'Trouver le terme en tant que').and('have.text', 'Mot entier');
+        cy.get('[data-snr-role="word-match"] [role=listbox]').click();
+        cy.get('.moonstone-menuItem').should($items => expect([...$items].map(item => item.textContent)).to.deep.eq(['Mot entier', 'Partie de mot (plus lent)']));
+        cy.contains('.moonstone-menuItem', 'Mot entier').click();
+        cy.get('input[placeholder="Entrez le texte à rechercher..."]').type('luxury{enter}');
+        cy.get('#snr-results-heading').should('have.text', '1 résultat : un texte avec le mot entier "luxury"');
+        cy.get('input[placeholder="Entrez le texte à rechercher..."]').clear().type('xury{enter}');
+        cy.contains('Aucun texte ne contient le mot entier "xury". Choisissez Partie de mot pour le trouver dans des mots plus longs, ou ajustez votre recherche ou vos filtres.')
+            .should('be.visible');
+        getComponentByAttr(Dropdown, 'data-snr-role', 'word-match').select('Partie de mot (plus lent)');
+        cy.get('[data-snr-role="search"]').click();
+        cy.get('#snr-results-heading').should('have.text', '1 résultat : un texte contenant "xury"');
     });
 
     it('keeps the case of each hit when Match case is off', () => {
@@ -825,8 +921,8 @@ describe('Search and replace - jContent app', () => {
         cy.get('input[placeholder="Enter text to search for..."]').should('be.visible');
         cy.get('section[aria-labelledby="snr-search-heading"] [data-snr-role="filter-bar"]').should('be.visible').then($bar => {
             const bar = $bar[0].getBoundingClientRect();
-            cy.get('#search-and-replace-deep-search-label').closest('label').should($option => {
-                expect(bar.top, 'below the option').to.be.at.least($option[0].getBoundingClientRect().bottom);
+            cy.get('[data-snr-role="word-match"]').should($option => {
+                expect(bar.top, 'below the options').to.be.at.least($option[0].getBoundingClientRect().bottom);
             });
         });
         cy.contains('button', /^Filters/).should('not.exist');

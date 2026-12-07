@@ -22,7 +22,10 @@
     "emptyStateDescription": "Enter a search term and press Search to begin",
     "enterSearchTerm": "Enter a search term to begin",
     "noResultsTitle": "No Matches Found",
-    "noResultsDescription": "No content found matching \"{{term}}\". Try adjusting your search or filters.",
+    "noResultsDescription": {
+      "WHOLE_WORD": "No text holds the whole word \"{{term}}\". Choose Part of a word to find it inside longer words, or adjust your search or filters.",
+      "PART_OF_WORD": "No text holds \"{{term}}\". Try adjusting your search or filters."
+    },
     "noResults": "No results found",
     "matchesFound": "Matches Found",
     "selected": "{{count}} selected",
@@ -44,6 +47,16 @@
     "resultsFound": "Found {{count}} items containing \"{{term}}\"",
     "resultsTruncated": "Only the matches of the first 200 items are shown: refine the search or the filters to see the others",
     "resultsTable": "Search Results",
+    "resultsHeading": {
+      "WHOLE_WORD": {
+        "one": "1 result: a text with the whole word \"{{term}}\"",
+        "many": "{{count}} results: texts with the whole word \"{{term}}\""
+      },
+      "PART_OF_WORD": {
+        "one": "1 result: a text containing \"{{term}}\"",
+        "many": "{{count}} results: texts containing \"{{term}}\""
+      }
+    },
     "name": "Name",
     "property": "Property",
     "internationalized": "Internationalized",
@@ -103,9 +116,12 @@
     "failed": "Failed",
     "errors": "Errors",
     "noPermission": "You do not have permission to use Search & Replace on this site. Ask a site administrator for the \"searchAndReplace\" permission.",
-    "deepSearch": "Also find parts of words (slower: reads every content of the site, or of the path filter, when the index finds nothing)",
     "matchCase": "Match case",
-    "wholeWord": "Whole word",
+    "wordMatchLabel": "Find the term as",
+    "wordMatch": {
+      "WHOLE_WORD": "Whole word",
+      "PART_OF_WORD": "Part of a word (slower)"
+    },
     "applyOnSearch": "Click Search to apply the changes",
     "previewNothing": "Nothing will change: the term only appears in places that are not replaced (read-only properties, other accents, or words split by formatting).",
     "unchanged": "Unchanged",
@@ -114,8 +130,6 @@
     "replaceInOneProperty": "Replace in 1 property",
     "replaceInItems": "Replace in {{count}} items",
     "replaceInOneItem": "Replace in 1 item",
-    "oneResult": "1 result",
-    "resultCount": "{{count}} results",
     "itemsPerPage": "Rows per page",
     "of": "of",
     "reasonNotATextField": "not a text field (system property, link, list value)",

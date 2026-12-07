@@ -63,11 +63,24 @@ public class SearchAndReplaceQueriesTest {
 
     @Test
     public void searchesTheIndexForEachApostropheAndWithoutAccents() {
-        assertEquals("\"Durin's\" OR \"Durin\u2019s\"", SearchAndReplaceQueries.buildFullTextSearchExpression("Durin's"));
-        assertEquals("\"Durin\u2019s\" OR \"Durin's\"", SearchAndReplaceQueries.buildFullTextSearchExpression(" Durin\u2019s "));
-        assertEquals("\"Caf\u00e9\" OR \"Cafe\"", SearchAndReplaceQueries.buildFullTextSearchExpression("Caf\u00e9"));
-        assertEquals("\"dwarf\"", SearchAndReplaceQueries.buildFullTextSearchExpression("dwarf"));
-        assertEquals("\"say \\\"hi\\\" \\\\o/\"", SearchAndReplaceQueries.buildFullTextSearchExpression("say \"hi\" \\o/"));
+        assertTrue(SearchAndReplaceQueries.buildFullTextSearchExpression("Durin's").startsWith("\"Durin's\" OR \"Durin\u2019s\" OR \"c'Durin's\""));
+        assertTrue(SearchAndReplaceQueries.buildFullTextSearchExpression(" Durin\u2019s ").startsWith("\"Durin\u2019s\" OR \"Durin's\" OR \"c'Durin's\""));
+        assertTrue(SearchAndReplaceQueries.buildFullTextSearchExpression("Caf\u00e9").startsWith("\"Caf\u00e9\" OR \"Cafe\" OR \"c'Caf\u00e9\""));
+        assertEquals("\"42 dwarves\"", SearchAndReplaceQueries.buildFullTextSearchExpression("42 dwarves"));
+        assertEquals("\"\\\"hi\\\" \\\\o/\"", SearchAndReplaceQueries.buildFullTextSearchExpression("\"hi\" \\o/"));
+    }
+
+    @Test
+    public void alsoSearchesTheIndexForTheTermAfterAnElidedWord() {
+        String expression = SearchAndReplaceQueries.buildFullTextSearchExpression("agence");
+        assertTrue(expression.startsWith("\"agence\" OR \"c'agence\" OR \"d'agence\""));
+        assertTrue(expression.contains(" OR \"lorsqu'agence\" OR "));
+        assertTrue(expression.contains(" OR \"dell'agence\" OR "));
+        assertTrue(expression.endsWith(" OR \"o'agence\""));
+        assertEquals(40, expression.split(" OR ").length);
+        String accented = SearchAndReplaceQueries.buildFullTextSearchExpression("\u00e9t\u00e9");
+        assertTrue(accented.contains(" OR \"d'\u00e9t\u00e9\" OR "));
+        assertTrue(accented.contains(" OR \"d'ete\" OR "));
     }
 
     @Test

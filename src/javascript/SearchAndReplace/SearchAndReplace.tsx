@@ -14,7 +14,7 @@ import {
     Loader
 } from '@jahia/moonstone';
 import {GET_SITE_LANGUAGES_QUERY, GET_SITE_NODE_TYPES_QUERY, SEARCH_NODES_QUERY} from './SearchAndReplace.gql-queries.ts';
-import type {ResultRow, SearchFiltersValue, SearchNode, SearchNodesData, SearchOptions, SiteLanguagesData, SiteNodeTypesData} from './SearchAndReplace.types.ts';
+import type {ResultRow, SearchFiltersValue, SearchNode, SearchNodesData, SearchOptions, SiteLanguagesData, SiteNodeTypesData, WordMatch} from './SearchAndReplace.types.ts';
 import {isReplaceableRow, toResultRows} from './utils/rows.utils.ts';
 import {sameFilters} from './utils/filters.utils.ts';
 import {Button as ButtonWithRef} from '../vendor/moonstone/Button.tsx';
@@ -26,7 +26,8 @@ import {ResultSidePanel, useResultSidePanel} from './components/ResultSidePanel.
 import styles from './SearchAndReplace.module.scss';
 
 const SEARCH_RESULT_LIMIT = 200;
-const DEFAULT_OPTIONS: SearchOptions = {matchCase: false, wholeWord: false, deepSearch: false};
+const DEFAULT_OPTIONS: SearchOptions = {matchCase: false, wordMatch: 'WHOLE_WORD'};
+const WORD_MATCHES: WordMatch[] = ['WHOLE_WORD', 'PART_OF_WORD'];
 
 interface SearchAndReplaceProps {
     readonly siteKey: string;
@@ -99,6 +100,10 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
 
         return `${displayName} (${lowerCaseCode})`;
     }, [languageDisplayNames]);
+    const wordMatchDropdownData = useMemo(() => WORD_MATCHES.map(wordMatch => ({
+        label: t(`label.wordMatch.${wordMatch}`),
+        value: wordMatch
+    })), [t]);
     const languageDropdownData = useMemo(() => {
         return languageOptions.map(language => ({
             label: getLanguageLabel(language),
@@ -220,7 +225,9 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
 
     let resultsHeading = t('label.resultsTable');
     if (hasResults) {
-        resultsHeading = resultRows.length === 1 ? t('label.oneResult') : t('label.resultCount', {count: resultRows.length});
+        const headingKey = resultRows.length === 1 ? 'one' : 'many';
+        resultsHeading = t(`label.resultsHeading.${appliedOptions.wordMatch}.${headingKey}`,
+            {count: resultRows.length, term: currentSearchTerm, interpolation: {escapeValue: false}});
     }
 
     const cardClassName = sidePanel.isFullScreen ? `${styles.card} ${styles.hidden}` : styles.card;
@@ -274,21 +281,19 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 checked={searchOptions.matchCase}
                                 onChange={(_event: unknown, _value: unknown, checked: boolean) => setSearchOptions(current => ({...current, matchCase: checked}))}
                             />
-                            <CheckboxItem
-                                id="search-and-replace-whole-word"
-                                className={styles.wholeWord}
-                                value="wholeWord"
-                                label={t('label.wholeWord')}
-                                checked={searchOptions.wholeWord}
-                                onChange={(_event: unknown, _value: unknown, checked: boolean) => setSearchOptions(current => ({...current, wholeWord: checked}))}
-                            />
-                            <CheckboxItem
-                                id="search-and-replace-deep-search"
-                                className={styles.deepSearch}
-                                value="deepSearch"
-                                label={t('label.deepSearch')}
-                                checked={searchOptions.deepSearch}
-                                onChange={(_event: unknown, _value: unknown, checked: boolean) => setSearchOptions(current => ({...current, deepSearch: checked}))}
+                            <Dropdown
+                                className={styles.wordMatchDropdown}
+                                aria-label={t('label.wordMatchLabel')}
+                                data-snr-role="word-match"
+                                data={wordMatchDropdownData}
+                                value={searchOptions.wordMatch}
+                                size="medium"
+                                variant="outlined"
+                                onChange={(event, item) => {
+                                    if (item?.value) {
+                                        setSearchOptions(current => ({...current, wordMatch: item.value as WordMatch}));
+                                    }
+                                }}
                             />
                         </div>
                         <div className={styles.filterLine}>
@@ -375,7 +380,9 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                     {!loading && !error && !hasResults && (
                                         <div className={styles.state} role="status">
                                             <Typography variant="subheading">{t('label.noResultsTitle')}</Typography>
-                                            <Typography variant="body">{t('label.noResultsDescription', {term: currentSearchTerm})}</Typography>
+                                            <Typography variant="body">
+                                                {t(`label.noResultsDescription.${appliedOptions.wordMatch}`, {term: currentSearchTerm, interpolation: {escapeValue: false}})}
+                                            </Typography>
                                             {appliedFilterCount > 0 && (
                                                 <Button
                                                     label={t('label.clearFilters')}

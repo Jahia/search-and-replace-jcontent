@@ -40,9 +40,11 @@ It provides:
   - Accent/diacritics tolerant matching.
   - Apostrophe tolerant matching: the straight apostrophe, the typographic ones (’ ‘) and the modifier
     letter apostrophe (ʼ) count as one, so `Durin's` also finds "Durin’s".
-  - Whole words when `wholeWord` is set (the "Whole word" box, off by default): no letter, digit or
-    underscore may touch a hit, on a side where the term starts or ends with one. "dwarve" then finds
-    "a dwarve" and not "Dwarves"; "Durin" still finds "Durin's".
+  - Whole words by default (`wordMatch` `WHOLE_WORD`, the "Whole word" value of the list beside Match
+    case): no letter, digit or underscore may touch a hit, on a side where the term starts or ends with
+    one. "dwarve" then finds "a dwarve" and not "Dwarves"; "Durin" still finds "Durin's".
+  - Parts of words with `wordMatch` `PART_OF_WORD` (the "Part of a word (slower)" value): "lux" finds
+    "luxe", "luxury" and "deluxe".
   - HTML-aware text normalization (richtext content is searchable).
 - Property types scanned:
   - `STRING`
@@ -63,7 +65,7 @@ It provides:
     Example: an item published in English and French, then changed in English, is `MODIFIED` in a
     search in English and `PUBLISHED` in a search in French.
   - `properties` (optional property-name whitelist)
-- Results: through the full-text index, at most `limit` items (default 200, maximum 1000) after
+- Results: at most `limit` items (default 200, maximum 1000) after
   `offset` items (at most 10,000); `truncated` tells that more exist. Each item lists its own matching properties, one
   match per property; the matching values of a multiple property make one match. Each item has its
   `publicationStatus` in the language of the search, one of the values of the `publicationStatuses`
@@ -81,10 +83,18 @@ It provides:
   `agence-paris` with its system name, and a content reference to it with its `j:node`. The search reads
   the references of at most 1,000 such items, and with a path filter at most 5,000 hits of the site to
   find them; past either bound, `truncated` is true.
-- **Deep search** (`deepSearch`, the "Also find parts of words" box): when the index finds nothing,
-  scan every node of the site, or of the path of the filter when one is set. With a content type
-  filter, it reads the items of those types only. It finds parts of words; it is slow on large sites,
-  so it runs only on request.
+- **Whole word** asks the full-text index, then keeps the whole words. The index matches a word by its
+  root ("lux" finds "luxe"), so the search checks each hit. The index keeps a word after an elided word
+  with a straight apostrophe as one word ("d'agence"), so the search also asks for the term after each
+  of the elided words of French, Italian and Catalan, and the `O'` of Irish names. When the index finds
+  no item, as for a word it skips ("the") or a term the site does not hold, the search scans every node
+  of the site, or of the path of the filter, as Part of a word does.
+- **Part of a word** always scans every node of the site, or of the path of the filter when one is set.
+  With a content type filter, it reads the items of those types only. It finds parts of words; it is
+  slow on large sites.
+- Known gap: the index keeps an email address, such as "name@luxe.com", and a code with a digit, such as
+  "quoll-1", as one word. Whole word misses "luxe" or "quoll" there when the index finds the term in
+  another item.
 - A match is **replaceable** when it is a text field and the replacement would change it. Other matches
   carry `notReplaceableReason`: `NOT_A_TEXT_FIELD` (system property, link, list value),
   `DIFFERENT_SPELLING` (only inside markup, with other accents, "cafe" for "Café", with the other
@@ -97,7 +107,7 @@ It provides:
   jContent shows it with a lock. An item that the caller locked stays replaceable.
 - A replaceable match carries `insideWord` true when the replacement changes a hit inside a longer word,
   such as "dwarve" in "Dwarves". The UI then says "part of a longer word" in the row, which stays
-  selectable. It is always false with `wholeWord`.
+  selectable. It is always false with `WHOLE_WORD`.
 - A match carries `sharedByAllLanguages`, true when the property is not translated: it holds one value
   for every language of the item, so a replacement changes it in every language. It is true for the
   system name. The Internationalized column of the UI shows it.
@@ -105,8 +115,8 @@ It provides:
 ### Replace
 - Supports `EXACT_MATCH`, `CASE_INSENSITIVE`, and `REGEX`. The UI sends `EXACT_MATCH` when Match case
   is checked and `CASE_INSENSITIVE` otherwise, so the preview and the replacement keep the case of the
-  search. It also sends the `wholeWord` of the search, so a whole-word search never replaces a hit inside
-  a longer word.
+  search. It also sends the `wordMatch` of the search, so a whole-word search never replaces a hit
+  inside a longer word.
 - `CASE_INSENSITIVE` writes the replacement in the case of each hit: in capitals for a hit in capitals,
   with a capital first letter for a hit that has one, as typed otherwise. Replacing "dwarf" with "dwarve"
   turns "Dwarf, DWARF and dwarf" into "Dwarve, DWARVE and dwarve". A replacement that differs from the
@@ -159,7 +169,7 @@ It provides:
   language applies to the next search, as the options and the filters.
 - The Search button sits at the right end of the last line of the search card, the line of the filter
   bar. Enter in the search field also starts the search.
-- A filter bar in the search card, below the option to find parts of words, a copy of the Moonstone
+- A filter bar in the search card, below the search options, a copy of the Moonstone
   `CollectionBar` (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). It shows
   before the first search, so a path or a content type can be set first. Content type, path and
   publication status are always in the bar, as empty chips until the editor picks a value. Add filter
@@ -170,8 +180,10 @@ It provides:
   on Search closes it and runs the search. While Search can run and the language, the bar or the options
   differ from the ones of the results shown, a line beside the Search button says "Click Search to apply the
   changes". With no results, Clear filters empties the bar and runs the search again.
-- The Match case, Whole word and "Also find parts of words" options apply to the next search too: checking or
-  unchecking one leaves the results and the selection as they are. The results shown, their highlight,
+- Under the search field, the Match case box and the list of "Whole word" (the default) and "Part of a
+  word (slower)" apply to the next search too: changing one leaves the results and the selection as they
+  are. The results heading names the value of the list and the term, such as `2 results: texts with the
+  whole word "lux"` or `5 results: texts containing "lux"`. An empty result names them too. The results shown, their highlight,
   their edit links and the replacement keep the language and the options of the search that found them.
   - Content type: one or more of the editorial types of the site and of the types of the results, with
     a search above a long list.
@@ -302,10 +314,10 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
 `nodeTypeProperties`.
 
 ### Query operations
-- `searchNodes(termToSearch, siteKey, language, filters, limit, offset, deepSearch, matchCase, wholeWord)`
+- `searchNodes(termToSearch, siteKey, language, filters, limit, offset, matchCase, wordMatch)`
 - `nodeTypes(siteKey)`
 - `nodeTypeProperties(siteKey, nodeType)`
-- `previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wholeWord)`:
+- `previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wordMatch)`:
   one preview per item, in the order of `properties`, with each of its properties that
   `replaceInNodes` would change, without writing; an item that cannot be read or would fail gets an
   `error` instead of failing the call, and a `failure` with the same fields as the errors of
@@ -317,17 +329,20 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
   the property is not translated: the replacement changes it in every language of the item. The
   replace dialog shows this preview, one page of items at a time: it sends the properties of the items
   of the page shown only.
-- `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wholeWord)`:
+- `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wordMatch)`:
   the same arguments, rules and limits as `previewReplace`, summed up: `occurrences`, `properties` and
   `items` that the replacement changes. An item that cannot be previewed, a locked item included, counts in `failedItems` only,
   and the dialog then names how many items may fail. It counts without building the new values. The
   replace dialog sends it the properties of the whole selection, once per preview.
 
 ### Mutation operations
-- `replaceInNodes(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wholeWord)`
+- `replaceInNodes(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wordMatch)`
 
 ### Input/Enums
 - `InputSearchAndReplaceSearchFiltersInput` (generated from `SearchAndReplaceSearchFiltersInput`)
+- `SearchAndReplaceWordMatch`: `WHOLE_WORD`, the default when `wordMatch` is absent, or `PART_OF_WORD`.
+  Send the `wordMatch` of the search to the preview and the replacement. `WHOLE_WORD` applies to a
+  `REGEX` match too: send `PART_OF_WORD` to change "aab" in "xaab" with `(a+)+b`.
   - `nodeType`
   - `nodeTypes`
   - `createdBefore`
@@ -454,8 +469,9 @@ only.
 
 ## 6. Performance Notes
 
-- Search runs the indexed full-text query; the traversal of every node of the search scope, the site or
-  the path of the filter, runs only with `deepSearch` and only when the index found nothing.
+- Whole word runs the indexed full-text query; the traversal of every node of the search scope, the site
+  or the path of the filter, runs only when the index finds no item, such as for a typo. Part of a word
+  always runs the traversal.
 - Each result reads its node and its translation node, never its children.
 - Result processing is deduplicated per resolved content node.
 - Guardrails:

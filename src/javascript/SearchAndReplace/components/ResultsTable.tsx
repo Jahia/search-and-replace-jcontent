@@ -15,7 +15,7 @@ import {selectionCountsOf, selectionLineOf} from '../utils/selection.utils.ts';
 import {SelectionLine} from './SelectionLine.tsx';
 import {PublicationStatusBadge} from './PublicationStatusBadge.tsx';
 import type {ResultSortKey} from '../utils/sort.utils.ts';
-import type {MatchOptions, NotReplaceableReason, ResultRow} from '../SearchAndReplace.types.ts';
+import type {NotReplaceableReason, ResultRow, SearchOptions} from '../SearchAndReplace.types.ts';
 
 const DEFAULT_ITEMS_PER_PAGE = 100;
 const ITEMS_PER_PAGE_OPTIONS = [25, 50, 100, 200];
@@ -106,7 +106,7 @@ const useScrollMode = (minimumWidth: number) => {
 interface MatchValueProps {
     readonly value?: string | null;
     readonly searchTerm: string;
-    readonly options: MatchOptions;
+    readonly options: SearchOptions;
 }
 
 const MatchValue = ({value, searchTerm, options}: MatchValueProps) => {
@@ -158,7 +158,7 @@ const OpenInSidePanelButton = ({onClick}: OpenInSidePanelButtonProps) => {
 interface MatchCellProps {
     readonly row: ResultRow;
     readonly searchTerm: string;
-    readonly options: MatchOptions;
+    readonly options: SearchOptions;
 }
 
 const MatchCell = ({row, searchTerm, options}: MatchCellProps) => {
@@ -190,7 +190,7 @@ const MatchCell = ({row, searchTerm, options}: MatchCellProps) => {
 interface ResultsTableProps {
     readonly rows: ResultRow[];
     readonly searchTerm: string;
-    readonly options: MatchOptions;
+    readonly options: SearchOptions;
     readonly selectedLanguage?: string;
     readonly siteKey?: string;
     readonly selectedRows: string[];

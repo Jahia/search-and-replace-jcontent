@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import type {MatchOptions} from '../SearchAndReplace.types.ts';
+import type {SearchOptions} from '../SearchAndReplace.types.ts';
 
 export const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -61,17 +61,18 @@ const WORD_CHARACTER = '[\\p{L}\\p{M}\\p{N}_]';
 const WORD_CHARACTER_ONLY = new RegExp(`^${WORD_CHARACTER}$`, 'u');
 
 /**
- * The occurrences of the term, in any case unless matchCase. With wholeWord, as the server matches whole words: no
- * letter, digit or underscore next to an occurrence, on a side where the term starts or ends with one.
+ * The occurrences of the term, in any case unless matchCase. With the word match WHOLE_WORD, as the server matches whole
+ * words: no letter, digit or underscore next to an occurrence, on a side where the term starts or ends with one.
  */
-export const termPattern = (term: string, {matchCase, wholeWord}: Partial<MatchOptions> = {}) => {
+export const termPattern = (term: string, {matchCase, wordMatch}: Partial<SearchOptions> = {}) => {
+    const wholeWord = wordMatch === 'WHOLE_WORD';
     const characters = [...term];
     const before = wholeWord && WORD_CHARACTER_ONLY.test(characters[0] || '') ? `(?<!${WORD_CHARACTER})` : '';
     const after = wholeWord && WORD_CHARACTER_ONLY.test(characters.at(-1) || '') ? `(?!${WORD_CHARACTER})` : '';
     return new RegExp(`${before}(${escapeRegExp(term)})${after}`, matchCase ? 'gu' : 'giu');
 };
 
-export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, term: string | null | undefined, highlightClassName: string, options: Partial<MatchOptions> = {}) => {
+export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, term: string | null | undefined, highlightClassName: string, options: Partial<SearchOptions> = {}) => {
     if (!rawHtml || typeof window === 'undefined') {
         return '';
     }
@@ -145,7 +146,7 @@ export const htmlToText = (html: string | null | undefined) => {
 const EXCERPT_LEAD = 30;
 const EXCERPT_LENGTH = 160;
 
-export const excerptAround = (text: string, term: string | null | undefined, options: Partial<MatchOptions> = {}) => {
+export const excerptAround = (text: string, term: string | null | undefined, options: Partial<SearchOptions> = {}) => {
     const value = text.replace(/\s+/g, ' ').trim();
     const index = term?.trim() ? value.search(termPattern(term.trim(), options)) : -1;
     const start = index > EXCERPT_LEAD ? index - EXCERPT_LEAD : 0;
@@ -154,7 +155,7 @@ export const excerptAround = (text: string, term: string | null | undefined, opt
     return `${start > 0 ? '…' : ''}${value.slice(start, end)}${end < value.length ? '…' : ''}`;
 };
 
-export const renderHighlightedText = (text: string | null | undefined, term: string | null | undefined, highlightClassName: string, options: Partial<MatchOptions> = {}) => {
+export const renderHighlightedText = (text: string | null | undefined, term: string | null | undefined, highlightClassName: string, options: Partial<SearchOptions> = {}) => {
     if (!text || !term) {
         return text;
     }

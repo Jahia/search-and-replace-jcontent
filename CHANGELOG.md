@@ -2,7 +2,7 @@
 
 ## 2.0.0 (unreleased)
 
-A major version: `previewReplace` and `replaceInNodes` take new arguments (Breaking, under API).
+A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new arguments (Breaking, under API).
 
 ### Interface
 
@@ -21,7 +21,7 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   little before the first match. The "Show all matches" button is gone.
 - The results table shows 100 rows per page by default instead of 25. The options 25, 50, 100 and 200
   stay.
-- The filters sit in a bar in the search card, below the option to find parts of words, as in
+- The filters sit in a bar in the search card, below the search options, as in
   browse-content-types and site-history. The bar shows before the first search, so an editor can set a
   path or a content type first. Content type and path are always in the bar, as empty chips until the
   editor picks a value, and Add filter offers created date and modified date. A chip changes or clears its filter. The Filters button
@@ -54,7 +54,7 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   property the replacement never changes shows its reason, and its row cannot be selected. A match in
   the content of a page's area is a row of that content, not of the page. The replace dialog no longer
   asks which properties to change.
-- A Match case box sits under the search field, before the option to find parts of words, off by
+- A Match case box sits under the search field, off by
   default. Checked, the search finds the term in its case only, and the preview and the replacement
   keep that case: "Acme" changes "Acme Corp" and leaves "ACME CORP" as it is. The search row keeps the
   language list and the field, so the field keeps its width.
@@ -63,11 +63,23 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   shown, their highlight and the replacement keep the options of the search that found them. The line
   beside the Search button now says "Click Search to apply the changes" ("Cliquez sur Rechercher pour
   appliquer les modifications"), for the options and the filters (Jahia/search-and-replace-jcontent#75).
-- A Whole word box ("Mot entier") sits between Match case and the option to find parts of words, off by
-  default. Checked, the search lists only the hits that no letter, digit or underscore touches, and the
-  preview and the replacement change no hit inside a longer word: "dwarve" finds "a dwarve" and leaves
-  "Dwarves" alone. Unchecked, the row of a hit inside a longer word says "part of a longer word" ("fait
-  partie d'un mot plus long") and stays selectable (Jahia/search-and-replace-jcontent#88).
+- A list beside Match case says how the term matches the words: "Whole word" ("Mot entier"), the
+  default, or "Part of a word (slower)" ("Partie de mot (plus lent)"). It replaces the Whole word box and
+  the "Also find parts of words" box (Jahia/search-and-replace-jcontent#88,
+  Jahia/search-and-replace-jcontent#106).
+  - Whole word lists the hits that no letter, digit or underscore touches. The preview and the
+    replacement change no hit inside a longer word. Example: "lux" finds "a lux finish", and leaves
+    "luxe", "luxury" and "deluxe" alone.
+  - Whole word also finds a word that the search index skips, such as "the", and a French or Italian word
+    after an elided word, such as "agence" in "frais d'agence".
+  - Part of a word reads every text of the site, or of the path filter, and finds the term inside longer
+    words too: "lux" finds "luxe", "luxury" and "deluxe". The row of a hit inside a longer word says
+    "part of a longer word" ("fait partie d'un mot plus long") and stays selectable.
+  - Before, the search found a word through its root in the index: "lux" found "luxe" and missed
+    "luxury". The box to find parts of words read the site only when the index found nothing.
+  - The results heading names the value and the term, such as `5 results: texts containing "lux"`
+    (`5 résultats : textes contenant "lux"`). An empty result names them too, and suggests Part of a
+    word after a whole-word search.
 - With Match case off, the replacement keeps the case of each hit: replacing "dwarf" with "dwarve" turns
   "Dwarf, DWARF and dwarf" into "Dwarve, DWARVE and dwarve". It wrote "dwarve" three times. A replacement
   that only changes the case, such as "Deathless" to "deathless", is still written as typed
@@ -218,10 +230,15 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   system name has a match of its own, named `j:nodename`. The limit still counts items.
 - `searchNodes` takes `matchCase`, off by default: on, a value matches only when it holds the term in
   its case. Accents and markup still fold.
-- `searchNodes`, `previewReplace`, `previewReplaceSummary` and `replaceInNodes` take `wholeWord`, off by
-  default: on, a hit that a letter, a digit or an underscore touches is left out. A match of
-  `searchNodes` has `insideWord`, true when the replacement changes a hit inside a longer word
-  (Jahia/search-and-replace-jcontent#88).
+- `searchNodes`, `previewReplace`, `previewReplaceSummary` and `replaceInNodes` take `wordMatch`, a
+  `SearchAndReplaceWordMatch`: `WHOLE_WORD`, the default, or `PART_OF_WORD`. `WHOLE_WORD` leaves out a
+  hit that a letter, a digit or an underscore touches. A match of `searchNodes` has `insideWord`, true
+  when the replacement changes a hit inside a longer word (Jahia/search-and-replace-jcontent#88,
+  Jahia/search-and-replace-jcontent#106).
+- With `WHOLE_WORD`, `searchNodes` asks the index for the term, and for the term after an elided word,
+  such as `d'`, `lorsqu'`, `dell'`, `un'` or the `O'` of Irish names: the index keeps "d'agence" as one
+  word. When the index finds no item, as for a word it skips ("the"), the search reads every node of
+  the scope. With `PART_OF_WORD`, it always reads every node of the scope, the site or the path filter.
 - `searchNodes` treats the straight apostrophe, the typographic ones (’ ‘) and the modifier letter
   apostrophe (ʼ) as one, and asks the index for each of the straight and the typographic spellings: the
   index found "Durin’s" for `Durin's`, not the other way. A match with the other apostrophe is
@@ -276,7 +293,7 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
   count nothing else.
 - The `label` of a match of `searchNodes` is the label of its definition, as in `previewReplace`.
 - `nodeUuid` and `name` of `InputSearchAndReplacePropertyRef` are required (`String!`).
-- With a content type filter, the scan of `deepSearch` reads the items of those types only.
+- With a content type filter, the scan of `PART_OF_WORD` reads the items of those types only.
 - `created` and `lastModified` of `searchNodes` are ISO 8601 instants in UTC, such as
   `2026-12-05T13:52:18Z`; they had no time zone. `lastModified` and the modified date filters take the
   later of the item's own date and its translation's (Jahia/search-and-replace-jcontent#85).
@@ -328,6 +345,12 @@ A major version: `previewReplace` and `replaceInNodes` take new arguments (Break
 
 ### Breaking
 
+- `searchNodes` takes `wordMatch` instead of `deepSearch` and `wholeWord`. `previewReplace`,
+  `previewReplaceSummary` and `replaceInNodes` take it instead of `wholeWord`. A call that sends
+  `deepSearch` or `wholeWord` fails validation. A call that sends no `wordMatch` matches whole words:
+  `searchNodes` found the term through its root in the index, and the preview and the replacement
+  changed hits inside longer words (Jahia/search-and-replace-jcontent#106). A `REGEX` call that
+  changes a match inside a longer word sends `PART_OF_WORD`.
 - `nodeTypeProperties` takes a `siteKey`, as `nodeTypes` does, and requires the searchAndReplace
   permission on that site, as the other fields do. A call without `siteKey` fails validation.
 - `CASE_INSENSITIVE` writes the replacement in the case of each hit: in capitals for "DWARF", with a

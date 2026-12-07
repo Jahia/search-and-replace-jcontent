@@ -66,7 +66,7 @@
   batches, preview), then P2 (Moonstone UI, wording, toolchain). See `CHANGELOG.md`.
 - Search stays accent- and markup-insensitive while replace is not: such matches are shown read-only
   rather than replaced with a guess.
-- The full scan of a site runs only on request (`deepSearch`).
+- The full scan of a site runs with Part of a word, and in Whole word only when the index finds no item.
 - 2026-12-03: Match case (Jahia/search-and-replace-jcontent#16) is a `matchCase` flag of `searchNodes`,
   not a `searchMode`: the search still folds accents and markup and has no regular expression. The UI
   maps it to `EXACT_MATCH` for the preview and the replacement, so a row shown is a row replaced.
@@ -94,6 +94,17 @@
   into the straight one, as it folds accents, and the index query adds the straight and the typographic
   spellings: on Jahia 8.2, `"Durin's"` found both apostrophes and `"Durin’s"` only its own. The
   replacement does not fold them, so the other apostrophe is a `DIFFERENT_SPELLING` row.
+- 2026-12-07: one list of how the term matches the words replaces the Whole word and the "Also find parts
+  of words" boxes (Jahia/search-and-replace-jcontent#106). The developer's rule: the editor must know what
+  the search looked for, so each value finds exactly what its name says. `wordMatch` is an enum argument,
+  `WHOLE_WORD` by default, of the search, the preview and the replacement. Measured on Jahia 8.2: the
+  index finds a word by its root ("lux" finds "luxe"), skips common words ("the" finds nothing in
+  English), and keeps a word after a straight-apostrophe elision as one word ("d'agence", "lorsqu'agence",
+  "dell'agenzia"). Whole word therefore checks each hit with `Words`, adds the term after each elided word
+  to the index query (about 1 ms on a lab; 5 to 65 ms on a test server whose query takes 30 to 90 ms),
+  and scans when the index finds no item. A typo costs a scan. A scan whenever no hit stands as a whole
+  word would only add a term inside an email address or a code ("name@luxe.com", "quoll-1"), which the
+  index keeps as one word, so the scan waits for an empty index answer. Part of a word always scans.
 - 2026-12-05: the content language applies at the next search too (Jahia/search-and-replace-jcontent#80).
   The list and jContent's switcher edit `selectedLanguage`, and Search copies it to `appliedLanguage`.
   The results table and the replace dialog read `appliedLanguage`, so a replacement writes the language

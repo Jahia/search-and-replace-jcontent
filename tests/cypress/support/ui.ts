@@ -8,8 +8,7 @@ export type GraphqlOperation = {
         language?: string;
         termToSearch?: string;
         matchCase?: boolean;
-        wholeWord?: boolean;
-        deepSearch?: boolean;
+        wordMatch?: string;
         searchMode?: string;
     };
 };

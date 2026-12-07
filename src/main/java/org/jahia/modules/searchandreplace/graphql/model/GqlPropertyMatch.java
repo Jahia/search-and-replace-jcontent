@@ -89,7 +89,7 @@ public class GqlPropertyMatch {
 
     @GraphQLField
     @GraphQLDescription("Whether the replacement changes an occurrence of the term inside a longer word, such as \"dwarve\" "
-            + "in \"Dwarves\". Always false for a match that is not replaceable, and with wholeWord true")
+            + "in \"Dwarves\". Always false for a match that is not replaceable, and with the wordMatch WHOLE_WORD")
     public boolean isInsideWord() {
         return insideWord;
     }

@@ -20,7 +20,6 @@ import {
 } from '@jahia/moonstone';
 import {PREVIEW_REPLACE_QUERY, PREVIEW_REPLACE_SUMMARY_QUERY, REPLACE_IN_NODES_MUTATION} from '../SearchAndReplace.gql-queries.ts';
 import type {
-    MatchOptions,
     NodePreview,
     PreviewReplaceData,
     PreviewReplaceSummaryData,
@@ -28,7 +27,8 @@ import type {
     ReplaceInNodesData,
     ReplaceResult,
     ReplaceSummary,
-    ReplaceableRow
+    ReplaceableRow,
+    SearchOptions
 } from '../SearchAndReplace.types.ts';
 import {groupByItem, toPropertyRefs} from '../utils/rows.utils.ts';
 import {failureMessage} from '../utils/failures.utils.ts';
@@ -59,7 +59,7 @@ interface ReplaceModalProps {
     readonly selectedLanguage: string;
     readonly selectedRows: ReplaceableRow[];
     readonly searchTerm: string;
-    readonly options: MatchOptions;
+    readonly options: SearchOptions;
     readonly isSiteMultilingual: boolean;
     readonly onReplaceComplete: () => void;
 }
@@ -116,7 +116,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
         termToReplace: searchTerm,
         language: selectedLanguage,
         searchMode: options.matchCase ? 'EXACT_MATCH' : 'CASE_INSENSITIVE',
-        wholeWord: options.wholeWord
+        wordMatch: options.wordMatch
     }), [siteKey, properties, searchTerm, selectedLanguage, options]);
 
     const handleExecuteReplace = useCallback(() => {

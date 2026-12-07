@@ -60,21 +60,31 @@ public class SearchAndReplaceQueries {
     /** The right and left single quotation marks and the modifier letter apostrophe, which editors type for an apostrophe. */
     private static final Pattern OTHER_APOSTROPHES = Pattern.compile("[\\u2019\\u2018\\u02BC]");
     private static final char TYPOGRAPHIC_APOSTROPHE = '\u2019';
+    /**
+     * The words that French, Italian and Catalan elide before a word, and the O of Irish names: the index keeps "d'agence"
+     * or "dell'agenzia", with a straight apostrophe, as one word, which a query for "agence" or "agenzia" misses.
+     */
+    private static final List<String> ELIDED_WORDS = Collections.unmodifiableList(Arrays.asList(
+            "c", "d", "j", "l", "m", "n", "s", "t", "v", "qu", "jusqu", "lorsqu", "puisqu", "quoiqu", "presqu", "quelqu",
+            "un", "all", "dall", "dell", "nell", "sull", "coll", "pell", "quell", "quest", "bell", "sant", "buon", "nessun",
+            "ciascun", "tutt", "anch", "com", "dov", "cos", "ch", "gl", "o"));
     private static final DateTimeFormatter DAY_MONTH_YEAR_SLASH_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DAY_MONTH_YEAR_DASH_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     private static final DateTimeFormatter MONTH_DAY_YEAR_SLASH_FORMAT = DateTimeFormatter.ofPattern("MM/dd/yyyy");
 
     @GraphQLField
-    @GraphQLDescription("Search for nodes containing a specific term, through the full-text index. "
+    @GraphQLDescription("Search for nodes containing a specific term. "
             + "Returns at most `limit` items (default 200, maximum 1000) after skipping `offset` items (maximum 10000), each "
-            + "with its matching properties; `truncated` tells that more items exist. `deepSearch` also scans every node of "
-            + "the search scope, the site or the path filter, when the index finds nothing (finds parts of words, slow on "
-            + "large scopes). `matchCase` keeps only the matches in the case of the term (default false: any case). "
+            + "with its matching properties; `truncated` tells that more items exist. `wordMatch` WHOLE_WORD, the default, "
+            + "keeps the matches that no letter, digit or underscore touches, such as \"Durin\" in \"Durin's\" and not "
+            + "\"dwarve\" in \"Dwarves\": it asks the full-text index, and reads every node of the search scope, the site or "
+            + "the path filter, when the index finds no item, as for a word the index skips (\"the\"). PART_OF_WORD finds the "
+            + "term inside longer words too, and always reads every node of the search scope (slow on large scopes); with a "
+            + "content type filter, the nodes of those types only. Send the same `wordMatch` to previewReplace and "
+            + "replaceInNodes. `matchCase` keeps only the matches in the case of the term (default false: any case). "
             + "`matchCase` true pairs with the searchMode EXACT_MATCH of previewReplace and replaceInNodes, and false "
             + "with CASE_INSENSITIVE: the replacement then changes the matches that the search finds replaceable. "
-            + "`wholeWord` keeps only the matches that no letter, digit or underscore touches, such as \"Durin\" in "
-            + "\"Durin's\" and not \"dwarve\" in \"Dwarves\" (default false); send the same value to previewReplace and "
-            + "replaceInNodes. The search treats the straight and the typographic apostrophe as one; a match with the other "
+            + "The search treats the straight and the typographic apostrophe as one; a match with the other "
             + "apostrophe is not replaceable (DIFFERENT_SPELLING). "
             + "Requires the searchAndReplace permission on the site.")
     public GqlSearchNodesResult searchNodes(
@@ -84,9 +94,8 @@ public class SearchAndReplaceQueries {
             @GraphQLName("filters") GqlSearchFiltersInput filters,
             @GraphQLName("limit") Integer limit,
             @GraphQLName("offset") Integer offset,
-            @GraphQLName("deepSearch") Boolean deepSearch,
             @GraphQLName("matchCase") Boolean matchCase,
-            @GraphQLName("wholeWord") Boolean wholeWord
+            @GraphQLName("wordMatch") GqlWordMatch wordMatch
     ) throws RepositoryException {
         String normalizedSearchTerm = InputValidation.normalizeSearchTerm(termToSearch);
         String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
@@ -110,41 +119,16 @@ public class SearchAndReplaceQueries {
         }
 
         QueryManager qm = session.getWorkspace().getQueryManager();
-        Query indexedQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, scopePath, safeFilters, "nt:base", true);
-
-        QueryResult queryResult;
-        try {
-            logger.debug("Executing indexed search query: {}", indexedQuery.getStatement());
-            queryResult = indexedQuery.execute();
-        } catch (RepositoryException e) {
-            logger.error("Search query failed for siteKey={} term='{}': {}", validatedSiteKey, normalizedSearchTerm, e.getMessage(), e);
-            throw e;
-        }
-
-        SearchRun run = new SearchRun(session, normalizedSearchTerm, mode, Boolean.TRUE.equals(wholeWord), safeFilters, normalizedLanguage,
+        SearchRun run = new SearchRun(session, normalizedSearchTerm, mode, GqlWordMatch.isWholeWord(wordMatch), safeFilters, normalizedLanguage,
                 scopePath, maxResults, skip);
-        boolean truncated = collectResults(run, queryResult.getNodes());
-
-        // The scan reads every node of the search scope, the site or the path filter: only on request, and only when the
-        // index found nothing. One scan per type of the filter loads no node of another type.
-        if (run.resultNodes.isEmpty() && run.processedNodeIds.isEmpty() && Boolean.TRUE.equals(deepSearch)) {
-            List<String> scanTypes = safeFilters != null && safeFilters.getNodeTypes() != null
-                    ? safeFilters.getNodeTypes() : Collections.singletonList("nt:base");
-            for (String scanType : scanTypes) {
-                Query fallbackQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, scopePath, safeFilters, scanType, false);
-                QueryResult fallbackResult;
-                try {
-                    logger.debug("Indexed query returned no results, running fallback scan query: {}", fallbackQuery.getStatement());
-                    fallbackResult = fallbackQuery.execute();
-                } catch (RepositoryException e) {
-                    logger.error("Fallback scan query failed for siteKey={} term='{}': {}", validatedSiteKey, normalizedSearchTerm, e.getMessage(), e);
-                    throw e;
-                }
-                truncated = collectResults(run, fallbackResult.getNodes()) || truncated;
-                if (truncated) {
-                    break;
-                }
-            }
+        boolean truncated;
+        if (run.wholeWord) {
+            Query indexedQuery = buildSearchQuery(qm, session.getValueFactory(), normalizedSearchTerm, scopePath, safeFilters, "nt:base", true);
+            NodeIterator hits = execute(indexedQuery, validatedSiteKey, normalizedSearchTerm).getNodes();
+            // The index skips common words, such as "the", and finds no item for them
+            truncated = hits.hasNext() ? collectResults(run, hits) : scanScope(run, qm, scopePath, validatedSiteKey);
+        } else {
+            truncated = scanScope(run, qm, scopePath, validatedSiteKey);
         }
 
         // The items that refer to a hit come after the hits, so an offset still pages through both.
@@ -220,7 +204,8 @@ public class SearchAndReplaceQueries {
             + "holds an error and a failure instead of changes when the item is missing, unreadable, outside the site, a "
             + "translation node or locked against the user, or when a value cannot be read or replaced. "
             + "`searchMode` defaults to CASE_INSENSITIVE; send EXACT_MATCH after a searchNodes call with `matchCase` true. "
-            + "`wholeWord` true leaves an occurrence inside a longer word as it is; send the `wholeWord` of the searchNodes call. "
+            + "`wordMatch` WHOLE_WORD, the default, leaves an occurrence inside a longer word as it is, a REGEX match too; send "
+            + "the `wordMatch` of the searchNodes call. "
             + "Requires the searchAndReplace permission on the site.")
     public List<GqlReplacePreview> previewReplace(
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
@@ -229,9 +214,9 @@ public class SearchAndReplaceQueries {
             @GraphQLName("replacementTerm") @GraphQLNonNull String replacementTerm,
             @GraphQLName("language") @GraphQLNonNull String language,
             @GraphQLName("searchMode") GqlSearchMode searchMode,
-            @GraphQLName("wholeWord") Boolean wholeWord
+            @GraphQLName("wordMatch") GqlWordMatch wordMatch
     ) throws RepositoryException {
-        PreviewCall call = openPreview(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wholeWord);
+        PreviewCall call = openPreview(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wordMatch);
         List<GqlReplacePreview> previews = new ArrayList<>();
         for (Map.Entry<String, Set<String>> entry : call.propertiesByNode.entrySet()) {
             String uuid = entry.getKey();
@@ -268,9 +253,9 @@ public class SearchAndReplaceQueries {
             @GraphQLName("replacementTerm") @GraphQLNonNull String replacementTerm,
             @GraphQLName("language") @GraphQLNonNull String language,
             @GraphQLName("searchMode") GqlSearchMode searchMode,
-            @GraphQLName("wholeWord") Boolean wholeWord
+            @GraphQLName("wordMatch") GqlWordMatch wordMatch
     ) throws RepositoryException {
-        PreviewCall call = openPreview(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wholeWord);
+        PreviewCall call = openPreview(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wordMatch);
         int occurrences = 0;
         int changedProperties = 0;
         int items = 0;
@@ -312,7 +297,7 @@ public class SearchAndReplaceQueries {
 
     /** Checks the arguments of a preview, opens the caller's session and requires the permission on the site. */
     private static PreviewCall openPreview(String siteKey, List<GqlPropertyRefInput> properties, String termToReplace,
-                                           String replacementTerm, String language, GqlSearchMode searchMode, Boolean wholeWord)
+                                           String replacementTerm, String language, GqlSearchMode searchMode, GqlWordMatch wordMatch)
             throws RepositoryException {
         String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
         String normalizedLanguage = InputValidation.normalizeLanguage(language);
@@ -322,7 +307,7 @@ public class SearchAndReplaceQueries {
         }
         Map<String, Set<String>> propertiesByNode = InputValidation.groupProperties(properties);
         ReplaceEngine.Request request = new ReplaceEngine.Request(normalizedTerm, replacementTerm,
-                InputValidation.toMode(searchMode, normalizedTerm), Boolean.TRUE.equals(wholeWord));
+                InputValidation.toMode(searchMode, normalizedTerm), GqlWordMatch.isWholeWord(wordMatch));
 
         JCRSessionWrapper session = SiteAccess.openEditSession(normalizedLanguage);
         SiteAccess.requirePermission(session, validatedSiteKey);
@@ -411,6 +396,32 @@ public class SearchAndReplaceQueries {
         private boolean inScope(String path) {
             return path.startsWith(scopePath + "/") || (filters != null && filters.getPath() != null && path.equals(scopePath));
         }
+    }
+
+    private static QueryResult execute(Query query, String siteKey, String term) throws RepositoryException {
+        try {
+            logger.debug("Executing search query: {}", query.getStatement());
+            return query.execute();
+        } catch (RepositoryException e) {
+            logger.error("Search query failed for siteKey={} term='{}': {}", siteKey, term, e.getMessage(), e);
+            throw e;
+        }
+    }
+
+    /**
+     * Reads every node of the search scope, the site or the path filter, and keeps the items that hold the term. One scan
+     * per type of the filter loads no node of another type. Returns whether nodes were left over at the limit.
+     */
+    private boolean scanScope(SearchRun run, QueryManager qm, String scopePath, String siteKey) throws RepositoryException {
+        List<String> scanTypes = run.filters != null && run.filters.getNodeTypes() != null
+                ? run.filters.getNodeTypes() : Collections.singletonList("nt:base");
+        for (String scanType : scanTypes) {
+            Query scan = buildSearchQuery(qm, run.session.getValueFactory(), run.term, scopePath, run.filters, scanType, false);
+            if (collectResults(run, execute(scan, siteKey, run.term).getNodes())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Turns query hits into result rows until the limit; returns whether hits were left over. */
@@ -598,15 +609,26 @@ public class SearchAndReplaceQueries {
 
     /**
      * The full-text expression of the term: the term, the term without accents, and each of them with straight and with
-     * typographic apostrophes, as phrases joined with OR. The index finds "Durin’s" for "Durin's", not the other way.
+     * typographic apostrophes, then each spelling that starts with a letter after an elided word ({@link #ELIDED_WORDS}),
+     * as phrases joined with OR. The index finds "Durin’s" for "Durin's", not the other way.
      */
     static String buildFullTextSearchExpression(String rawTerm) {
         String normalized = rawTerm == null ? "" : rawTerm.trim();
         Map<String, String> variants = new LinkedHashMap<>();
+        List<String> straightSpellings = new ArrayList<>();
         for (String spelling : new String[]{normalized, stripDiacritics(normalized)}) {
             String straight = foldApostrophes(spelling);
+            straightSpellings.add(straight);
             for (String variant : new String[]{spelling, straight, straight.replace('\'', TYPOGRAPHIC_APOSTROPHE)}) {
                 if (!variant.isEmpty()) {
+                    variants.putIfAbsent(variant.toLowerCase(Locale.ROOT), variant);
+                }
+            }
+        }
+        for (String straight : straightSpellings) {
+            if (!straight.isEmpty() && Character.isLetter(straight.codePointAt(0))) {
+                for (String elided : ELIDED_WORDS) {
+                    String variant = elided + "'" + straight;
                     variants.putIfAbsent(variant.toLowerCase(Locale.ROOT), variant);
                 }
             }

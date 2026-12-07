@@ -8,6 +8,7 @@ import org.jahia.api.Constants;
 import org.jahia.modules.searchandreplace.graphql.model.GqlPropertyRefInput;
 import org.jahia.modules.searchandreplace.graphql.model.GqlReplaceResult;
 import org.jahia.modules.searchandreplace.graphql.model.GqlSearchMode;
+import org.jahia.modules.searchandreplace.graphql.model.GqlWordMatch;
 import org.jahia.modules.searchandreplace.service.ReplaceEngine;
 import org.jahia.services.content.JCRNodeWrapper;
 import org.jahia.services.content.JCRSessionWrapper;
@@ -47,8 +48,8 @@ public class SearchAndReplaceMutations {
             + "`searchMode` defaults to CASE_INSENSITIVE; send EXACT_MATCH after a searchNodes call with `matchCase` true. "
             + "CASE_INSENSITIVE writes the replacement in the case of each occurrence: in capitals for \"DWARF\", with a capital "
             + "first letter for \"Dwarf\", as typed otherwise, or as typed everywhere when it differs from the term only by "
-            + "its case. `wholeWord` true leaves an occurrence inside a longer word as it is; send the `wholeWord` of the "
-            + "searchNodes call. "
+            + "its case. `wordMatch` WHOLE_WORD, the default, leaves an occurrence inside a longer word as it is, a REGEX "
+            + "match too; send the `wordMatch` of the searchNodes call. "
             + "Requires the searchAndReplace permission on the site.")
     public GqlReplaceResult replaceInNodes(
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
@@ -57,13 +58,13 @@ public class SearchAndReplaceMutations {
             @GraphQLName("replacementTerm") @GraphQLNonNull String replacementTerm,
             @GraphQLName("language") @GraphQLNonNull String language,
             @GraphQLName("searchMode") GqlSearchMode searchMode,
-            @GraphQLName("wholeWord") Boolean wholeWord
+            @GraphQLName("wordMatch") GqlWordMatch wordMatch
     ) throws RepositoryException {
         String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
         String normalizedLanguage = InputValidation.normalizeLanguage(language);
         String normalizedTerm = InputValidation.normalizeSearchTerm(termToReplace);
         ReplaceEngine.Request request = new ReplaceEngine.Request(normalizedTerm, replacementTerm,
-                InputValidation.toMode(searchMode, normalizedTerm), Boolean.TRUE.equals(wholeWord));
+                InputValidation.toMode(searchMode, normalizedTerm), GqlWordMatch.isWholeWord(wordMatch));
         Map<String, Set<String>> propertiesByNode = InputValidation.groupProperties(properties);
 
         JCRSessionWrapper session = SiteAccess.openEditSession(normalizedLanguage);

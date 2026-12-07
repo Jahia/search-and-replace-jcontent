@@ -36,7 +36,7 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
 
 - `authorization.spec.ts`, `replace-scope.spec.ts`, `search-and-batch.spec.ts`: the API, run as the
   users they create; each refusal is asserted on the field's error path (past the API filter).
-  `search-and-batch.spec.ts` also sends `wholeWord`, alone and with `matchCase`, and reads the values
+  `search-and-batch.spec.ts` also sends `wordMatch`, alone and with `matchCase`, and reads the values
   written, in plain and rich text.
 - `replace-special-characters.spec.ts`: a term and a replacement with a straight apostrophe, a
   typographic apostrophe or an accent are written as typed and read back, in plain and rich text. A
@@ -67,6 +67,10 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
 - `publishAll` waits until no publication job is queued or running. `publishAndWaitJobEnding` of
   `@jahia/cypress` waits for a running job only: after a deploy the job waits its turn, then stamps
   `jcr:baseVersion` and `j:fullpath` while the first cases run.
+- `search-word-match.spec.ts`: `lux`, `luxe`, `luxury` and `deluxe` in each `wordMatch`, whole words by
+  default; `the`, which the index skips, and French `agence` after `d'` and `Lorsqu'`, as whole words; a
+  term only inside a longer word; the path and content type filters of `PART_OF_WORD`; a preview and a
+  replacement in each value, with the values written.
 - `ui-flow.spec.ts`: the jContent flow. `ui-replace-safety.spec.ts`: the selection of the jContent app,
   across two pages and a sort, after a filter change and the next search, after a language change, and
   with the header checkbox, then

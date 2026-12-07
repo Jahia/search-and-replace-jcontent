@@ -227,7 +227,7 @@ describe('Search and replace - selected properties and text fields', () => {
     it('never replaces a part of a character reference of rich text', () => {
         readProperty(agesPath, 'text', 'en').its('value').should('eq', agesEn);
         // A match inside "&nbsp;" only is listed, but not replaceable
-        gqlOk(admin, SEARCH, {siteKey, term: 'nbsp', language: 'en', deepSearch: true}).then(data => {
+        gqlOk(admin, SEARCH, {siteKey, term: 'nbsp', language: 'en', wordMatch: 'PART_OF_WORD'}).then(data => {
             const ages = data.searchAndReplace.searchNodes.nodes.find((n: {path: string}) => n.path === agesPath);
             expect(ages.matchingProperties[0].notReplaceableReason).to.eq('DIFFERENT_SPELLING');
         });

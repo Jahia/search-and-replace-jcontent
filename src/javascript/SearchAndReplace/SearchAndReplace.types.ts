@@ -46,14 +46,14 @@ export interface ResultRow {
     internationalized: Internationalized;
 }
 
-export interface SearchOptions {
-    matchCase: boolean;
-    wholeWord: boolean;
-    deepSearch: boolean;
-}
+/** How the term matches the words of a text: as a whole word, or anywhere, inside a longer word too. */
+export type WordMatch = 'WHOLE_WORD' | 'PART_OF_WORD';
 
 /** How the term of a search matches: in its case or any case, as a whole word or anywhere. */
-export type MatchOptions = Pick<SearchOptions, 'matchCase' | 'wholeWord'>;
+export interface SearchOptions {
+    matchCase: boolean;
+    wordMatch: WordMatch;
+}
 
 export interface ReplaceableRow extends ResultRow {
     replaceable: true;
