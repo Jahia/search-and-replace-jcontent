@@ -71,26 +71,45 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
     // A part of a cell that ellipsis or overflow cuts is narrower than its content
     const isCut = (cell: Element) => [cell, ...cell.querySelectorAll('*')].some(part => part.clientWidth > 0 && part.scrollWidth > part.clientWidth);
 
-    // Every column at its minimum or wider, the short ones whole, and only the box of the table scrolls sideways
+    // Every column at its minimum or wider, the short ones whole, and only the box of the table scrolls sideways.
+    // One assertion lists every cell out of bounds: an assertion per cell made CI take minutes per window.
     const expectColumnsAtLeastTheirMinimum = (language: 'en' | 'fr', label: string) => {
         cy.get('table').should($table => {
             const headers = [...$table.find('thead th')];
             const names = headers.map(header => header.textContent?.trim());
+            const rows = [...$table.find('tbody tr')];
+            const problems: string[] = [];
             MINIMUMS[language].forEach(([name, minimum]) => {
                 const index = names.indexOf(name);
-                expect(index, `${name} at ${label}`).to.be.greaterThan(-1);
-                expect(width(headers[index]), `${name} at ${label}`).to.be.at.least(minimum - 0.5);
-                $table.find('tbody tr').each((row, element) => {
-                    expect(width(element.children[index]), `${name} of row ${row + 1} at ${label}`).to.be.closeTo(width(headers[index]), 0.5);
+                if (index < 0) {
+                    problems.push(`${name}: no header`);
+                    return;
+                }
+
+                const headerWidth = width(headers[index]);
+                if (headerWidth < minimum - 0.5) {
+                    problems.push(`${name}: ${headerWidth} px, under ${minimum} px`);
+                }
+
+                rows.forEach((row, rowIndex) => {
+                    const cellWidth = width(row.children[index]);
+                    if (Math.abs(cellWidth - headerWidth) > 0.5) {
+                        problems.push(`${name} of row ${rowIndex + 1}: ${cellWidth} px, not ${headerWidth} px as its header`);
+                    }
                 });
+                if (SHORT_COLUMNS[language].includes(name)) {
+                    if (isCut(headers[index])) {
+                        problems.push(`the header ${name} is cut`);
+                    }
+
+                    rows.forEach((row, rowIndex) => {
+                        if (isCut(row.children[index])) {
+                            problems.push(`${name} of row ${rowIndex + 1} is cut`);
+                        }
+                    });
+                }
             });
-            SHORT_COLUMNS[language].forEach(name => {
-                const index = names.indexOf(name);
-                expect(isCut(headers[index]), `the header ${name} at ${label}`).to.eq(false);
-                $table.find('tbody tr').each((row, element) => {
-                    expect(isCut(element.children[index]), `${name} of row ${row + 1} at ${label}`).to.eq(false);
-                });
-            });
+            expect(problems, `columns at their minimum at ${label}`).to.deep.equal([]);
         });
     };
 
