@@ -21,6 +21,8 @@ import {Button as ButtonWithRef} from '../vendor/moonstone/Button.tsx';
 import {FilterBar, useClickThroughSelectorOverlay} from './components/FilterBar.tsx';
 import type {NodeTypeOption} from './components/FilterBar.tsx';
 import {ResultsTable} from './components/ResultsTable.tsx';
+import {ColumnChooser} from './components/ColumnChooser.tsx';
+import {useShownColumns} from './utils/columns.utils.ts';
 import {ReplaceModal} from './components/ReplaceModal.tsx';
 import {ResultSidePanel, useResultSidePanel} from './components/ResultSidePanel.tsx';
 import styles from './SearchAndReplace.module.scss';
@@ -46,6 +48,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     const [appliedFilters, setAppliedFilters] = useState<SearchFiltersValue>({});
     const [selectedRows, setSelectedRows] = useState<string[]>([]);
     const [replaceModalOpen, setReplaceModalOpen] = useState(false);
+    const {shownColumns, toggleColumn} = useShownColumns();
     const [selectedLanguage, setSelectedLanguage] = useState(editedLanguage || uiLanguage.split('-')[0]);
     const [appliedLanguage, setAppliedLanguage] = useState(selectedLanguage);
     const [searchOptions, setSearchOptions] = useState<SearchOptions>(DEFAULT_OPTIONS);
@@ -352,6 +355,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                     )}
                                     {!loading && !error && hasResults && (
                                         <div className={styles.tableToolbar}>
+                                            <ColumnChooser shownColumns={shownColumns} onToggle={toggleColumn}/>
                                             <Button
                                                 label={t('label.replaceWith')}
                                                 color="accent"
@@ -397,6 +401,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                     {!loading && !error && hasResults && (
                                         <ResultsTable
                                             rows={resultRows}
+                                            shownColumns={shownColumns}
                                             selectedLanguage={appliedLanguage}
                                             siteKey={siteKey}
                                             searchTerm={currentSearchTerm}

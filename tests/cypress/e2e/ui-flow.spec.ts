@@ -1,7 +1,7 @@
 import {Dropdown, createSite, deleteUser, getComponentByAttr} from '@jahia/cypress';
 import {TEMPLATE_SET, TestUser, addNodeTree, asRoot, createTestSite, createTestUser, deleteTestSite, gqlOk, readProperty, uuidOf} from '../support/snr';
 import {clickWithPointer, movePointerAway, movePointerOver} from '../support/pointer';
-import {answerWithError, GraphqlOperation, numbers, operationOf, pagination, resultsBox, search} from '../support/ui';
+import {answerWithError, GraphqlOperation, numbers, operationOf, pagination, resultsBox, search, showColumns} from '../support/ui';
 
 // Rich text an editor could save: a handler, a javascript: link inside SVG, a style attribute
 const HOSTILE_HTML = '<p style="position:fixed;inset:0">Quokka <img src="x" onerror="window.snrXss=1">'
@@ -859,6 +859,7 @@ describe('Search and replace - jContent app', () => {
             addMixins(mixins: ["jmix:tagged"]) mutateProperty(name: "j:tagList") { setValues(values: ["snr-tag"]) } } } }`, {path: zebraPath});
         readProperty(zebraPath, 'jcr:lastModified').its('value').then((modified: string) => {
             search(admin, siteKey, 'zebra');
+            showColumns('Modified');
             cy.contains('table thead th', 'Modified').invoke('index').then(column => {
                 cy.contains('table tbody tr', 'Zebra wombat').find('td').eq(column).should('have.text', local(new Date(modified)));
             });
@@ -899,6 +900,7 @@ describe('Search and replace - jContent app', () => {
         cy.contains('table thead th', 'Name').click();
         cy.contains('table thead th', 'Name').should('have.attr', 'aria-sort', 'descending');
         cy.get('table tbody tr').first().should('contain.text', 'Zebra wombat');
+        showColumns('Modified');
         cy.contains('table thead th', 'Modified').click();
         cy.contains('table thead th', 'Modified').should('have.attr', 'aria-sort', 'ascending');
         cy.contains('table thead th', 'Name').should('not.have.attr', 'aria-sort');

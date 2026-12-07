@@ -1,6 +1,7 @@
 import {abortAllWorkflows, deleteUser, publishAndWaitJobEnding} from '@jahia/cypress';
 import {SEARCH, SearchNode, TestUser, addNodeTree, asRoot, createTestSite, createTestUser, deleteTestSite, gql, gqlOk, matchesOf, readProperty} from '../support/snr';
 import {waitForPublications} from '../support/snapshot';
+import {showColumns} from '../support/ui';
 
 describe('Search and replace - the lock and work in progress filters and columns, and the Created column', () => {
     const siteKey = 'snr-ui-lock-wip';
@@ -156,6 +157,7 @@ describe('Search and replace - the lock and work in progress filters and columns
 
     it('shows Lock, Work in progress and Created between Current status and Modified, with the chips of jContent and whole at 1600, 1280 and 880 px', () => {
         searchIn(admin, 'en', ENGLISH);
+        showColumns('Created', 'Modified');
         expectHeadersAfterTheStatus(['Current status', 'Lock', 'Work in progress', 'Created', 'Modified']);
         expectBadges('Lock', 'lock-status', {
             'by-admin': ['LOCKED_BY_ME', 'Locked by me', `Locked by ${admin.username}`, 'default'],
@@ -173,6 +175,7 @@ describe('Search and replace - the lock and work in progress filters and columns
 
     it('names the columns, the chips and their titles in French, with the whole chips at 1600, 1280 and 880 px', () => {
         searchIn(frenchAdmin, 'en', FRENCH);
+        showColumns('Créé', 'Modifié');
         expectHeadersAfterTheStatus(['Statut actuel', 'Verrouillage', 'Travail en cours', 'Créé', 'Modifié']);
         expectBadges('Verrouillage', 'lock-status', {
             'by-admin': ['LOCKED', 'Verrouillé', `Verrouillé par ${admin.username}`, 'default'],
@@ -202,6 +205,7 @@ describe('Search and replace - the lock and work in progress filters and columns
         const pad = (value: number) => String(value).padStart(2, '0');
         const local = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
         searchIn(admin, 'en', ENGLISH);
+        showColumns('Created');
         cy.contains('table thead th', 'Created').invoke('index').then(column => {
             ['free', 'never'].forEach(name => readProperty(item(name), 'jcr:created').its('value').then((created: string) => {
                 cy.contains('table tbody tr', `/states/${name}`).find('td').eq(Number(column)).should('have.text', local(new Date(created)));
@@ -219,6 +223,7 @@ describe('Search and replace - the lock and work in progress filters and columns
         const locks = [...Array(6).fill('NOT_LOCKED'), 'LOCKED_BY_ME', 'LOCKED', 'LOCKED', 'LOCKED'];
         const progress = [...Array(7).fill('OFF'), 'LANGUAGE', 'LANGUAGE', 'ALL_CONTENT'];
         searchIn(admin, 'en', ENGLISH);
+        showColumns('Created');
         sortBy('Lock', 'ascending');
         expectValues('lock-status', 'data-snr-lock', 'NOT_LOCKED', locks);
         sortBy('Lock', 'descending');

@@ -65,6 +65,8 @@
     "path": "Chemin",
     "openParent": "Ouvrir le parent : {{path}}",
     "created": "Créé",
+    "columns": "Colonnes",
+    "columnAlwaysShown": "Toujours visible",
     "currentStatus": "Statut actuel",
     "lock": "Verrouillage",
     "workInProgress": "Travail en cours",

@@ -1,0 +1,242 @@
+import {deleteUser} from '@jahia/cypress';
+import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite} from '../support/snr';
+import {clickWithPointer, movePointerAway, movePointerOver, wheelSideways} from '../support/pointer';
+import {columnChooser, columnItem, resultsBox} from '../support/ui';
+
+describe('Search and replace - the editor chooses the columns of the results, and the Path column shows the end of each path', () => {
+    const siteKey = 'snr-ui-columns';
+    const admin: TestUser = {username: 'snr-ui-columns-admin', password: 'snrAdmin1234'};
+    const frenchAdmin: TestUser = {username: 'snr-ui-columns-fr', password: 'snrAdmin1234'};
+    const deepFolder = `/sites/${siteKey}/contents/middle-earth/chronicles-of-the-third-age/the-war-of-the-ring/news-from-the-shire-and-beyond`;
+    const deepPath = `${deepFolder}/the-ring-returns-to-the-shire-after-many-long-years`;
+    const shortPath = `/sites/${siteKey}/contents/short-item`;
+    const text = (name: string) => ({name, primaryNodeType: 'jnt:text', properties: [
+        {name: 'text', language: 'en', value: `Quokka ${name}`},
+        {name: 'text', language: 'fr', value: `Quokka ${name} fr`}
+    ]});
+    const folder = (name: string, children: Array<Record<string, unknown>>) => ({name, primaryNodeType: 'jnt:contentFolder', children});
+
+    const DEFAULT_HEADERS = ['', 'Name', 'Property', 'Internationalized', 'Content Type', 'Path', 'Current status', 'Lock', 'Work in progress', 'Match', ''];
+    const MENU = [
+        ['Name', 'true', 'true'], ['Property', 'true', 'false'], ['Internationalized', 'true', 'false'], ['Content Type', 'true', 'false'],
+        ['Path', 'true', 'false'], ['Current status', 'true', 'false'], ['Lock', 'true', 'false'], ['Work in progress', 'true', 'false'],
+        ['Created', 'false', 'false'], ['Modified', 'false', 'false'], ['Match', 'true', 'true']
+    ];
+
+    before(() => {
+        createTestSite(siteKey);
+        addNodeTree(`/sites/${siteKey}/contents`, {name: 'short-item', type: 'jnt:text', props: text('short').properties});
+        addNodeTree(`/sites/${siteKey}/contents`, {name: 'middle-earth', type: 'jnt:contentFolder', children: [
+            folder('chronicles-of-the-third-age', [folder('the-war-of-the-ring', [folder('news-from-the-shire-and-beyond', [
+                text('the-ring-returns-to-the-shire-after-many-long-years')
+            ])])])
+        ]});
+        createTestUser(admin, `/sites/${siteKey}`, ['site-administrator']);
+        createTestUser(frenchAdmin, `/sites/${siteKey}`, ['site-administrator'], [{name: 'preferredLanguage', value: 'fr'}]);
+    });
+
+    // A back-office login holds a licence seat until its session expires (60 min): sign out.
+    afterEach(() => cy.logout());
+
+    after(() => {
+        deleteUser(admin.username);
+        deleteUser(frenchAdmin.username);
+        deleteTestSite(siteKey);
+    });
+
+    const ENGLISH = 'Enter text to search for...';
+    const FRENCH = 'Entrez le texte à rechercher...';
+    const visitAs = (user: TestUser) => {
+        cy.login(user.username, user.password);
+        cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
+    };
+
+    const searchQuokka = (placeholder: string) => {
+        cy.get(`input[placeholder="${placeholder}"]`).should('be.visible').clear().type('quokka{enter}');
+        cy.get('table tbody tr').should('have.length', 2);
+    };
+
+    const expectHeaders = (headers: string[]) =>
+        cy.get('table thead th').should($headers => expect([...$headers].map(header => header.textContent?.trim())).to.deep.eq(headers));
+
+    // Each item of the Columns menu: [label, checked, disabled]
+    const expectMenu = (items: string[][]) => cy.get('[data-snr-role="column-menu"] [role="menuitemcheckbox"]').should($items => {
+        expect([...$items].map(item => [item.querySelector('.moonstone-typography')?.textContent?.trim() ?? item.textContent, item.getAttribute('aria-checked'),
+            item.getAttribute('aria-disabled')])).to.deep.eq(items);
+    });
+
+    it('shows every column but Created and Modified by default, and lists every column in the Columns menu, Name and Match always shown', () => {
+        visitAs(admin);
+        searchQuokka(ENGLISH);
+        expectHeaders(DEFAULT_HEADERS);
+        columnChooser().should('have.text', 'Columns').and('have.attr', 'aria-expanded', 'false').click();
+        columnChooser().should('have.attr', 'aria-expanded', 'true');
+        cy.get('[data-snr-role="column-menu"]').should('be.visible').and('have.attr', 'role', 'menu').and('have.attr', 'aria-label', 'Columns');
+        expectMenu(MENU);
+        columnItem('Name').should('contain.text', 'Always shown');
+        columnItem('Match').should('contain.text', 'Always shown');
+        // A column that is always shown does not respond
+        columnItem('Name').click();
+        expectHeaders(DEFAULT_HEADERS);
+    });
+
+    it('hides and shows columns with the mouse and the keyboard, and keeps the choice at the next search and after a reload', () => {
+        const chosen = ['', 'Name', 'Internationalized', 'Content Type', 'Path', 'Current status', 'Lock', 'Work in progress', 'Modified', 'Match', ''];
+        visitAs(admin);
+        searchQuokka(ENGLISH);
+        columnChooser().click();
+        // The menu opens on the first column the editor can hide
+        cy.focused().should('have.attr', 'data-snr-column', 'property');
+        cy.focused().type(' ');
+        columnItem('Property').should('have.attr', 'aria-checked', 'false');
+        cy.focused().type('{enter}');
+        columnItem('Property').should('have.attr', 'aria-checked', 'true');
+        columnItem('Property').click();
+        columnItem('Modified').click();
+        // The menu stays open while the editor chooses
+        expectHeaders(chosen);
+        cy.focused().type('{esc}');
+        cy.get('[data-snr-role="column-menu"]').should('not.exist');
+        columnChooser().should('have.focus').and('have.attr', 'aria-expanded', 'false');
+
+        cy.get('input[placeholder="Enter text to search for..."]').clear().type('wombat{enter}');
+        cy.get('[data-snr-role="results-scroll-box"]').should('not.exist');
+        searchQuokka(ENGLISH);
+        expectHeaders(chosen);
+
+        cy.reload();
+        searchQuokka(ENGLISH);
+        expectHeaders(chosen);
+        // A click outside, on the overlay of the menu, closes it
+        columnChooser().click();
+        expectMenu(MENU.map(([label, checked, disabled]) => [label, label === 'Property' ? 'false' : label === 'Modified' ? 'true' : checked, disabled]));
+        cy.get('.moonstone-menu_overlay').click('topLeft');
+        cy.get('[data-snr-role="column-menu"]').should('not.exist');
+    });
+
+    it('goes back to the order by name when the editor hides the column that sorts the rows', () => {
+        visitAs(admin);
+        searchQuokka(ENGLISH);
+        cy.get('table tbody tr').first().should('contain.text', 'Quokka short');
+        cy.contains('table thead th', 'Path').click();
+        cy.contains('table thead th', 'Path').should('have.attr', 'aria-sort', 'ascending');
+        cy.get('table tbody tr').first().should('contain.text', 'the-ring-returns');
+        columnChooser().click();
+        columnItem('Path').click();
+        cy.contains('table thead th', 'Name').should('have.attr', 'aria-sort', 'ascending');
+        cy.get('table tbody tr').first().should('contain.text', 'Quokka short');
+    });
+
+    const pathCell = (path: string) => cy.contains('table tbody tr', path).find('td[data-snr-column="path"]');
+    const rectOf = (node: Text, start: number, end: number) => {
+        const range = node.ownerDocument.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, end);
+        return range.getBoundingClientRect();
+    };
+    // The visible part of a Path cell: its box, inside its padding
+    const innerOf = (cell: HTMLElement) => {
+        const box = cell.getBoundingClientRect();
+        const style = getComputedStyle(cell);
+        return {left: box.left + parseFloat(style.paddingLeft), right: box.right - parseFloat(style.paddingRight)};
+    };
+    // Whether the first and the last ten characters of the path show in its cell. Scrolled to its start, the path reaches the
+    // left edge of the cell, over its padding
+    const endsShown = (cell: HTMLElement) => {
+        const node = cell.querySelector('span')?.firstChild as Text;
+        const box = cell.getBoundingClientRect();
+        const isShown = (rect: DOMRect) => rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5;
+        return {start: isShown(rectOf(node, 0, 10)), end: isShown(rectOf(node, node.length - 10, node.length))};
+    };
+
+    // One assertion per window: the Path column at 280 px or wider, the end of the deep path shown and its start hidden,
+    // the short path whole from the left edge of its cell, and each full path in the tooltip of its cell
+    const expectPathCells = (label: string) => cy.get('table').should($table => {
+        const problems: string[] = [];
+        const header = [...$table.find('thead th')].find(th => th.textContent?.trim() === 'Path' || th.textContent?.trim() === 'Chemin') as HTMLElement;
+        if (header.getBoundingClientRect().width < 279.5) {
+            problems.push(`Path is ${header.getBoundingClientRect().width} px wide`);
+        }
+
+        [...$table.find('tbody td[data-snr-column="path"]')].forEach(cell => {
+            const path = cell.textContent as string;
+            const shown = endsShown(cell);
+            const node = cell.querySelector('span')?.firstChild as Text;
+            if (cell.querySelector('[title]')?.getAttribute('title') !== path) {
+                problems.push(`no tooltip with the path ${path}`);
+            }
+
+            if (path === deepPath && (shown.start || !shown.end)) {
+                problems.push(`the deep path shows its start ${shown.start} and its end ${shown.end}`);
+            }
+
+            if (path === shortPath && (!shown.start || !shown.end || Math.abs(rectOf(node, 0, 1).left - innerOf(cell).left) > 1)) {
+                problems.push(`the short path is not whole from the left edge: ${JSON.stringify(shown)}`);
+            }
+        });
+        expect(problems, `the Path cells at ${label}`).to.deep.eq([]);
+    });
+
+    // The cell scrolls on hover: turns of the wheel to the left show the start of the path. Past it, the wheel scrolls the table,
+    // as over a Match cell
+    const scrollToTheStart = (label: string) => {
+        pathCell(deepPath).scrollIntoView().then(movePointerOver);
+        pathCell(deepPath).should($cell => expect(getComputedStyle($cell[0]).overflowX, `the cell scrolls on hover at ${label}`).to.eq('auto'));
+        // A turn scrolls a few hundred pixels at most
+        [1, 2, 3, 4].forEach(() => pathCell(deepPath).then($cell => wheelSideways($cell, -1000)));
+        pathCell(deepPath).should($cell => {
+            expect($cell[0].scrollLeft, `the cell scrolled to the left at ${label}`).to.be.lessThan(0);
+            expect(endsShown($cell[0]), `the start of the deep path after the wheel at ${label}`).to.deep.eq({start: true, end: false});
+        });
+        movePointerAway();
+    };
+
+    const openSidePanelOnFirstRow = () => {
+        cy.get('table tbody tr').first().find('[data-snr-role="open-in-side-panel"]').then(clickWithPointer);
+        cy.get('[data-sel-role="side-panel"]').should('be.visible');
+        movePointerAway();
+    };
+
+    it('shows the end of a long path in a Path column of 280 px, scrolls the cell to its start on hover, at 880 and 1600 px with the side panel closed and open', () => {
+        visitAs(admin);
+        searchQuokka(ENGLISH);
+        [880, 1600].forEach(windowWidth => {
+            cy.viewport(windowWidth, 900);
+            pathCell(deepPath).scrollIntoView();
+            expectPathCells(`${windowWidth} px, side panel closed`);
+        });
+        scrollToTheStart('1600 px');
+        openSidePanelOnFirstRow();
+        [1600, 880].forEach(windowWidth => {
+            cy.viewport(windowWidth, 900);
+            pathCell(deepPath).scrollIntoView();
+            expectPathCells(`${windowWidth} px, side panel open`);
+        });
+    });
+
+    it('starts a short path at the left edge of a wide Path cell, in a window wide enough for every column', () => {
+        visitAs(admin);
+        searchQuokka(ENGLISH);
+        cy.viewport(2560, 900);
+        resultsBox().should('have.attr', 'data-snr-scroll-mode', 'fits');
+        expectPathCells('2560 px');
+    });
+
+    it('names the Columns menu and its columns in French, and shows the end of a long path in French', () => {
+        visitAs(frenchAdmin);
+        searchQuokka(FRENCH);
+        expectHeaders(['', 'Nom', 'Propriété', 'Internationalisé', 'Type de contenu', 'Chemin', 'Statut actuel', 'Verrouillage', 'Travail en cours', 'Correspondance', '']);
+        columnChooser().should('have.text', 'Colonnes').click();
+        cy.get('[data-snr-role="column-menu"]').should('have.attr', 'aria-label', 'Colonnes');
+        expectMenu([
+            ['Nom', 'true', 'true'], ['Propriété', 'true', 'false'], ['Internationalisé', 'true', 'false'], ['Type de contenu', 'true', 'false'],
+            ['Chemin', 'true', 'false'], ['Statut actuel', 'true', 'false'], ['Verrouillage', 'true', 'false'], ['Travail en cours', 'true', 'false'],
+            ['Créé', 'false', 'false'], ['Modifié', 'false', 'false'], ['Correspondance', 'true', 'true']
+        ]);
+        columnItem('Nom').should('contain.text', 'Toujours visible');
+        cy.focused().type('{esc}');
+        cy.viewport(1280, 900);
+        pathCell(deepPath).scrollIntoView();
+        expectPathCells('1280 px, in French');
+    });
+});

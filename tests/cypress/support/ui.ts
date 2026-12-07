@@ -42,3 +42,21 @@ export const resultsBox = (): Cypress.Chainable<JQuery<HTMLElement>> => cy.get('
 
 // The Moonstone pagination, under the box of the table
 export const pagination = (): Cypress.Chainable<JQuery<HTMLElement>> => resultsBox().next();
+
+// The Columns button above the results table, and its menu
+export const columnChooser = (): Cypress.Chainable<JQuery<HTMLElement>> => cy.get('[data-snr-role="column-chooser"]');
+export const columnItem = (label: string): Cypress.Chainable<JQuery<HTMLElement>> =>
+    cy.contains('[data-snr-role="column-menu"] [role="menuitemcheckbox"]', new RegExp(`^${label}`));
+
+// Shows hidden columns through the Columns menu, as an editor does, then closes the menu: Created and Modified are hidden by default
+export const showColumns = (...labels: string[]): void => {
+    columnChooser().click();
+    labels.forEach(label => columnItem(label).then($item => {
+        if ($item.attr('aria-checked') === 'false') {
+            cy.wrap($item).click();
+        }
+    }));
+    labels.forEach(label => columnItem(label).should('have.attr', 'aria-checked', 'true'));
+    cy.focused().type('{esc}');
+    cy.get('[data-snr-role="column-menu"]').should('not.exist');
+};

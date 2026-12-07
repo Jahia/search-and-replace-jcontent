@@ -164,8 +164,10 @@
     gap: $spacing-unit * 2;
 }
 
-// The Replace button above the table, at its right edge
+// The Columns button and the Replace button above the table, at its right edge
 .tableToolbar {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
+    gap: $spacing-unit;
 }

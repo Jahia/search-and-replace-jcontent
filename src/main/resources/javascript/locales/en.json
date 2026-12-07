@@ -65,6 +65,8 @@
     "path": "Path",
     "openParent": "Open parent: {{path}}",
     "created": "Created",
+    "columns": "Columns",
+    "columnAlwaysShown": "Always shown",
     "currentStatus": "Current status",
     "lock": "Lock",
     "workInProgress": "Work in progress",

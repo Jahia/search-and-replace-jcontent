@@ -1,7 +1,7 @@
 import {deleteUser, grantRoles} from '@jahia/cypress';
 import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, readProperty} from '../support/snr';
 import {ALL_KINDS_TYPE, installTestDefinitions, uninstallTestDefinitions} from '../support/testDefinitions';
-import {search} from '../support/ui';
+import {search, showColumns} from '../support/ui';
 
 describe('Search and replace - the results and the preview say which fields every language shares', () => {
     const siteKey = 'snr-ui-shared';
@@ -87,11 +87,12 @@ describe('Search and replace - the results and the preview say which fields ever
     // Below the width the columns need, the table scrolls sideways instead of narrowing a column under its minimum
     it('shows the values and the headers of Property, Internationalized, Content type, Current status and Modified whole, and keeps Name, Path and Match at their minimum, from 1600 to 1280 px', () => {
         const shortColumns = ['Property', 'Internationalized', 'Content Type', 'Current status', 'Modified'];
-        const longColumns: Array<[string, number]> = [['Name', 168], ['Path', 147], ['Match', 210]];
+        const longColumns: Array<[string, number]> = [['Name', 168], ['Path', 280], ['Match', 210]];
         // A part of a cell that ellipsis or overflow cuts is narrower than its content
         const isCut = (cell: Element) => [cell, ...cell.querySelectorAll('*')].some(part => part.clientWidth > 0 && part.scrollWidth > part.clientWidth);
         search(admin, siteKey, 'wombat');
         cy.get('table tbody tr').should('have.length', 5);
+        showColumns('Modified');
         [1600, 1440, 1280].forEach(windowWidth => {
             cy.viewport(windowWidth, 900);
             cy.get('table').should($table => {

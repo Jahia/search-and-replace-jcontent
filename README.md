@@ -209,6 +209,14 @@ It provides:
 - Result table, the Moonstone DataTable as in jContent's tables, one row per matching property:
   - Name of the item, property, content type, full path, current status, lock, work in progress, creation
     date, modification date, and the matching text.
+  - A Columns button ("Colonnes"), left of Replace with…, opens the list of the columns, each with a
+    checkbox. A click, Enter or Space shows or hides a column, and Escape closes the list. Name and Match
+    always stay shown. Created and Modified are hidden by default. The browser keeps the choice in its
+    local storage, under `search-and-replace-columns`, for every site and every account that signs in to
+    it. Hiding the column that sorts the table sorts it by name.
+  - The Path column shows the end of the path, which names the item, and cuts its start with an
+    ellipsis. A path that fits shows whole, from the left edge. The cell scrolls sideways on hover to
+    show the start, and its tooltip holds the whole path.
   - Three dots at the end of the row, as in browse-content-types, open a menu of three actions: Edit
     opens the item in Content Editor, in the language of the search; Open parent in jContent opens its
     parent page, content folder or media folder in a new tab, and is absent on the home page; Open in side
@@ -259,12 +267,13 @@ It provides:
     are as wide as their headers, with the sort arrow, and their values, such as "replacement", "Marked
     for deletion" or "2026-12-05 13:48". Current status holds the badge of its longest label: 168 px in
     English, 200 px in French. Lock holds "Locked by me" (144 px) or "Verrouillé par moi" (160 px), and
-    Work in progress its header (168 px). Name, Path and Match share the rest of the width, and keep about 20 characters: 168, 147 and
-    210 px.
-  - When the columns need more width than the card has, about 1870 px (1920 px in French), the table
-    scrolls sideways, its header with its rows, and the page does not. It then fits in the part of the
-    page in view, with its header and its scrollbar, and the eye and the three dots stay at its right
-    edge. Example: in a window 1280 px wide, scroll the table to the right to read Modified and Match.
+    Work in progress its header (168 px). Name, Path and Match share the rest of the width, in proportion
+    to their minimums: 168 px and 210 px, about 20 characters, for Name and Match, and 280 px for Path.
+  - When the shown columns need more width than the card has, the table scrolls sideways, its header with
+    its rows, and the page does not. The default columns need about 1730 px (1775 px in French), and
+    Created and Modified add 280 px. The table then fits in the part of the page in view, with its header
+    and its scrollbar, and the eye and the three dots stay at its right edge. Example: in a window 1280 px
+    wide, scroll the table to the right to read Match.
     Next to the side panel, the results keep half of the width.
   - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
 - A Replace with… button ("Remplacer par…") above the results table, at its right edge, whenever

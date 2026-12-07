@@ -199,6 +199,17 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
     Created sorts by date. Lock holds the whole chip "Locked by me" (144 px) or "Verrouillé par moi"
     (160 px), and Work in progress its whole header with its sort arrow (168 px). With the three columns,
     the table needs about 1870 px (1920 px in French).
+- The editor chooses the columns of the results table (Jahia/search-and-replace-jcontent#110). A Columns
+  button ("Colonnes"), left of Replace with…, opens the list of the columns, each with a checkbox. A
+  click, Enter or Space shows or hides a column, and Escape closes the list. Name and Match always stay
+  shown ("Always shown"). The browser keeps the choice across searches and reloads, for every site and
+  every account that signs in to it. Created and Modified are hidden by default. Only the shown columns
+  count in the width the table needs before it scrolls: about 1730 px with the default columns (1775 px
+  in French), 280 px more with Created and Modified. Hiding the column that sorts the table sorts it by
+  name.
+- The Path column keeps 280 px instead of 147 px. It shows the end of the path, which names the item, and
+  cuts its start with an ellipsis; a path that fits shows whole, from the left edge. The cell scrolls
+  sideways on hover, as the Match cell does, and its tooltip holds the whole path.
 
 - A row whose item is locked cannot be selected, and says why: the item waits for publication approval,
   it is marked for deletion, or another user locked it (Jahia/search-and-replace-jcontent#83). An item

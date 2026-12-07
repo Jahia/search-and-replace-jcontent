@@ -113,7 +113,14 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   side panel closed and open, at 1600 and 1280 px, the table that scrolls sideways while the page does
   not, the header above its columns on both edges, the layout of a 2560 px window (no scrollbar,
   header sticky to the page), the eye and the three dots pinned at the right edge of the box
-  from its first paint, and sort, eye, row menu, selection and pages while scrolled.
+  from its first paint, sort, eye, row menu, selection and pages while scrolled, and the width counted
+  from the shown columns only.
+- `ui-columns.spec.ts`: the Columns menu, the default columns and the two always shown, show and hide
+  with the mouse and the keyboard, the choice kept across a new search and a reload, the sort back to
+  Name when its column hides, and the Path cell of a deep and a short path at 880, 1280, 1600 and
+  2560 px, side panel closed and open, scrolled to its start with the wheel, in English and French.
+- A spec that reads Created or Modified shows them first with `showColumns` of `support/ui.ts`: test
+  isolation empties the local storage before each test, so each starts on the default columns.
 - Fixture sites use `dx-base-demo-templates`; set `CYPRESS_SNR_TEMPLATE_SET` on an instance without it.
 
 ## Performance test (`tests/performance/`)

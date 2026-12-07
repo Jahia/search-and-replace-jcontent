@@ -15,7 +15,9 @@ import {selectionCountsOf, selectionLineOf} from '../utils/selection.utils.ts';
 import {SelectionLine} from './SelectionLine.tsx';
 import {PublicationStatusBadge} from './PublicationStatusBadge.tsx';
 import {LockBadge, WorkInProgressBadge} from './ItemStateBadges.tsx';
+import {COLUMN_LABEL_KEYS} from '../utils/columns.utils.ts';
 import type {ResultSortKey} from '../utils/sort.utils.ts';
+import type {ResultColumn} from '../utils/columns.utils.ts';
 import type {NotReplaceableReason, ResultRow, SearchOptions} from '../SearchAndReplace.types.ts';
 
 const DEFAULT_ITEMS_PER_PAGE = 100;
@@ -35,18 +37,51 @@ const statusWidthOf = (language?: string) => (isFrench(language) ? 200 : 168);
 const lockWidthOf = (language?: string) => (isFrench(language) ? 160 : 144);
 // The header "Work in progress" with its sort arrow (164 px), wider than every badge and than "Travail en cours"
 const WORK_IN_PROGRESS_WIDTH = 168;
-const fixedWidthOf = (language?: string) =>
-    DATATABLE_SELECTION_WIDTH + ACTIONS_WIDTH + PROPERTY_WIDTH + INTERNATIONALIZED_WIDTH + CONTENT_TYPE_WIDTH + statusWidthOf(language) +
-    lockWidthOf(language) + WORK_IN_PROGRESS_WIDTH + CREATED_WIDTH + MODIFIED_WIDTH;
-// Name, Path and Match share what the other columns leave, and keep their share of 525 px: about 20 characters of a name
-const LONG_COLUMNS_MINIMUM = 525;
-const NAME_SHARE = 0.32;
-const PATH_SHARE = 0.28;
-const MATCH_SHARE = 0.4;
-// 100cqw is the width of the scroll box, which the rows may overflow: all three reach their minimum at the same width
-const longWidth = (language: string | undefined, share: number) =>
-    `max(${LONG_COLUMNS_MINIMUM * share}px, (100cqw - ${fixedWidthOf(language)}px) * ${share})`;
-const WIDEST_LONG_COLUMN = LONG_COLUMNS_MINIMUM * MATCH_SHARE;
+
+type LongColumn = 'displayName' | 'path' | 'value';
+type ShortColumn = Exclude<ResultColumn, LongColumn>;
+
+const SHORT_WIDTHS: Record<ShortColumn, (language?: string) => number> = {
+    property: () => PROPERTY_WIDTH,
+    internationalized: () => INTERNATIONALIZED_WIDTH,
+    nodeTypeLabel: () => CONTENT_TYPE_WIDTH,
+    publicationStatus: statusWidthOf,
+    lockStatus: lockWidthOf,
+    workInProgress: () => WORK_IN_PROGRESS_WIDTH,
+    created: () => CREATED_WIDTH,
+    lastModified: () => MODIFIED_WIDTH
+};
+
+// Name, Path and Match share what the other columns leave, each in proportion to its minimum: about 20 characters
+// of a name, the last 45 characters of a path, and a match with its context
+const LONG_MINIMUMS: Record<LongColumn, number> = {displayName: 168, path: 280, value: 210};
+const isLongColumn = (column: ResultColumn): column is LongColumn => column in LONG_MINIMUMS;
+
+interface ColumnWidths {
+    /** The width of the shown short columns, the checkbox and the row actions */
+    readonly fixed: number;
+    /** The width the shown long columns need */
+    readonly longMinimum: number;
+    /** The minimum of the widest shown long column */
+    readonly widestLong: number;
+}
+
+const columnWidthsOf = (shownColumns: ReadonlyArray<ResultColumn>, language?: string): ColumnWidths => {
+    const long = shownColumns.filter(isLongColumn).map(column => LONG_MINIMUMS[column]);
+    const short = shownColumns.filter((column): column is ShortColumn => !isLongColumn(column)).map(column => SHORT_WIDTHS[column](language));
+    return {
+        fixed: DATATABLE_SELECTION_WIDTH + ACTIONS_WIDTH + short.reduce((sum, width) => sum + width, 0),
+        longMinimum: long.reduce((sum, width) => sum + width, 0),
+        widestLong: Math.max(0, ...long)
+    };
+};
+
+// 100cqw is the width of the scroll box, which the rows may overflow: the long columns reach their minimum at the same width
+const longWidth = (widths: ColumnWidths, column: LongColumn) => {
+    const minimum = LONG_MINIMUMS[column];
+    return `max(${minimum}px, (100cqw - ${widths.fixed}px) * ${minimum / widths.longMinimum})`;
+};
+
 const px = (value: number) => `${value}px`;
 // A click in the actions cell, or in its menu, which React bubbles through the portal, does not select the row
 const stopRowClick = (event: MouseEvent) => event.stopPropagation();
@@ -81,7 +116,7 @@ type ScrollMode = 'fits' | 'scrolls' | 'scrolls-pinned';
  * sticks to the page. The actions stay pinned at its right edge only while the rest of the box still shows
  * the widest column.
  */
-const useScrollMode = (minimumWidth: number) => {
+const useScrollMode = (minimumWidth: number, widestLongColumn: number) => {
     const ref = useRef<HTMLDivElement>(null);
     const [mode, setMode] = useState<ScrollMode>('fits');
 
@@ -98,7 +133,7 @@ const useScrollMode = (minimumWidth: number) => {
             if (width >= minimumWidth) {
                 setMode('fits');
             } else {
-                setMode(width >= ACTIONS_WIDTH + WIDEST_LONG_COLUMN ? 'scrolls-pinned' : 'scrolls');
+                setMode(width >= ACTIONS_WIDTH + widestLongColumn ? 'scrolls-pinned' : 'scrolls');
             }
         };
 
@@ -106,7 +141,7 @@ const useScrollMode = (minimumWidth: number) => {
         const observer = new ResizeObserver(update);
         observer.observe(box);
         return () => observer.disconnect();
-    }, [minimumWidth]);
+    }, [minimumWidth, widestLongColumn]);
 
     return {ref, mode};
 };
@@ -197,6 +232,8 @@ const MatchCell = ({row, searchTerm, options}: MatchCellProps) => {
 
 interface ResultsTableProps {
     readonly rows: ResultRow[];
+    /** The columns to show, in the order of the table; Name and Match are always among them */
+    readonly shownColumns: ReadonlyArray<ResultColumn>;
     readonly searchTerm: string;
     readonly options: SearchOptions;
     readonly selectedLanguage?: string;
@@ -207,7 +244,7 @@ interface ResultsTableProps {
     readonly onOpenSidePanel?: (row: ResultRow) => void;
 }
 
-export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteKey, selectedRows, previewedRowId, onSelectionChange, onOpenSidePanel}: ResultsTableProps) => {
+export const ResultsTable = ({rows, shownColumns, searchTerm, options, selectedLanguage, siteKey, selectedRows, previewedRowId, onSelectionChange, onOpenSidePanel}: ResultsTableProps) => {
     const {t, i18n} = useTranslation('search-and-replace');
     const language = i18n.language;
     const [sortBy, setSortBy] = useState<ResultSortKey>('displayName');
@@ -223,12 +260,22 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
     const tableSelection = useMemo(() => pageSelectionOf(pageRows, selection), [pageRows, selection]);
     const counts = selectionCountsOf(rows, pageRows, selection, sortedRows.length <= itemsPerPage);
     const tableAreaRef = useRef<HTMLDivElement>(null);
-    const scrollBox = useScrollMode(fixedWidthOf(language) + LONG_COLUMNS_MINIMUM);
+    const widths = useMemo(() => columnWidthsOf(shownColumns, language), [shownColumns, language]);
+    const scrollBox = useScrollMode(widths.fixed + widths.longMinimum, widths.widestLong);
     const selectPageLabel = t('label.selection.selectPage');
 
     useEffect(() => {
         setCurrentPage(1);
     }, [rows]);
+
+    // A hidden column no longer sorts the rows: they go back to the order by name
+    useEffect(() => {
+        if (!shownColumns.includes(sortBy)) {
+            setSortBy('displayName');
+            setSortDirection('ascending');
+            setCurrentPage(1);
+        }
+    }, [shownColumns, sortBy]);
 
     const handleSortChange = useCallback((key: ResultSortKey, direction: SortDirection) => {
         setSortBy(key);
@@ -264,8 +311,8 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
     const columns = useMemo((): Array<DataTableColumn<ResultRow>> => [
         {
             key: 'displayName',
-            label: t('label.name'),
-            width: longWidth(language, NAME_SHARE),
+            label: t(COLUMN_LABEL_KEYS.displayName),
+            width: longWidth(widths, 'displayName'),
             isSortable: true,
             render: ({data}) => (
                 <Typography isNowrap variant="body" weight="bold" title={data.displayName || data.name}>
@@ -275,7 +322,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         },
         {
             key: 'property',
-            label: t('label.property'),
+            label: t(COLUMN_LABEL_KEYS.property),
             width: px(PROPERTY_WIDTH),
             isSortable: true,
             render: ({data}) => (
@@ -286,7 +333,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         },
         {
             key: 'internationalized',
-            label: t('label.internationalized'),
+            label: t(COLUMN_LABEL_KEYS.internationalized),
             width: px(INTERNATIONALIZED_WIDTH),
             isSortable: true,
             render: ({data}) => (
@@ -302,7 +349,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         },
         {
             key: 'nodeTypeLabel',
-            label: t('label.contentType'),
+            label: t(COLUMN_LABEL_KEYS.nodeTypeLabel),
             width: px(CONTENT_TYPE_WIDTH),
             isSortable: true,
             render: ({data}) => (
@@ -313,50 +360,56 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
         },
         {
             key: 'path',
-            label: t('label.path'),
-            width: longWidth(language, PATH_SHARE),
+            label: t(COLUMN_LABEL_KEYS.path),
+            width: longWidth(widths, 'path'),
             isSortable: true,
-            render: ({data}) => <Typography isNowrap variant="caption" title={data.path}>{data.path}</Typography>
+            isScrollable: true,
+            cellProps: {'data-snr-column': 'path'},
+            render: ({data}) => (
+                <Typography isNowrap variant="caption" className={styles.path} title={data.path}>
+                    <span className={styles.pathText}>{data.path}</span>
+                </Typography>
+            )
         },
         {
             key: 'publicationStatus',
-            label: t('label.currentStatus'),
+            label: t(COLUMN_LABEL_KEYS.publicationStatus),
             width: px(statusWidthOf(language)),
             isSortable: true,
             render: ({data}) => <PublicationStatusBadge status={data.publicationStatus}/>
         },
         {
             key: 'lockStatus',
-            label: t('label.lock'),
+            label: t(COLUMN_LABEL_KEYS.lockStatus),
             width: px(lockWidthOf(language)),
             isSortable: true,
             render: ({data}) => <LockBadge status={data.lockStatus} kind={data.lockKind} owners={data.lockOwners}/>
         },
         {
             key: 'workInProgress',
-            label: t('label.workInProgress'),
+            label: t(COLUMN_LABEL_KEYS.workInProgress),
             width: px(WORK_IN_PROGRESS_WIDTH),
             isSortable: true,
             render: ({data}) => <WorkInProgressBadge value={data.workInProgress} languages={data.workInProgressLanguages}/>
         },
         {
             key: 'created',
-            label: t('label.created'),
+            label: t(COLUMN_LABEL_KEYS.created),
             width: px(CREATED_WIDTH),
             isSortable: true,
             render: ({data}) => <Typography variant="caption">{formatDate(data.created)}</Typography>
         },
         {
             key: 'lastModified',
-            label: t('label.modified'),
+            label: t(COLUMN_LABEL_KEYS.lastModified),
             width: px(MODIFIED_WIDTH),
             isSortable: true,
             render: ({data}) => <Typography variant="caption">{formatDate(data.lastModified)}</Typography>
         },
         {
             key: 'value',
-            label: t('label.match'),
-            width: longWidth(language, MATCH_SHARE),
+            label: t(COLUMN_LABEL_KEYS.value),
+            width: longWidth(widths, 'value'),
             isScrollable: true,
             render: ({data}) => <MatchCell row={data} searchTerm={searchTerm} options={options}/>
         },
@@ -381,7 +434,13 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
                 </div>
             )
         }
-    ], [t, language, siteKey, selectedLanguage, searchTerm, options, onOpenSidePanel]);
+    ], [t, language, widths, siteKey, selectedLanguage, searchTerm, options, onOpenSidePanel]);
+
+    // The row actions have no column to choose: the id names the row
+    const shownTableColumns = useMemo(
+        () => columns.filter(column => column.key === 'id' || shownColumns.includes(column.key as ResultColumn)),
+        [columns, shownColumns]
+    );
 
     return (
         <>
@@ -412,7 +471,7 @@ export const ResultsTable = ({rows, searchTerm, options, selectedLanguage, siteK
                         aria-label={t('label.resultsTable')}
                         primaryKey="id"
                         data={pageRows}
-                        columns={columns}
+                        columns={shownTableColumns}
                         selection={tableSelection}
                         sortBy={sortBy}
                         sortDirection={sortDirection}

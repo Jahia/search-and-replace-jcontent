@@ -2,7 +2,7 @@ import {deleteUser, publishAndWaitJobEnding} from '@jahia/cypress';
 import {TestUser, addNodeTree, asRoot, createTestSite, createTestUser, deleteTestSite, gqlOk} from '../support/snr';
 import {waitForPublications} from '../support/snapshot';
 import {clickWithPointer, movePointerAway, movePointerOver} from '../support/pointer';
-import {numbers, pagination, resultsBox} from '../support/ui';
+import {numbers, pagination, resultsBox, showColumns} from '../support/ui';
 
 describe('Search and replace - the results table scrolls sideways and keeps a minimum width for each column', () => {
     const siteKey = 'snr-ui-table-scroll';
@@ -10,11 +10,13 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
     const admin: TestUser = {username: 'snr-ui-table-scroll-admin', password: 'snrAdmin1234'};
     const frenchAdmin: TestUser = {username: 'snr-ui-table-scroll-fr', password: 'snrAdmin1234'};
 
-    // The width of each column in px, padding included, under which it never goes
+    // The width of each column shown by default in px, padding included, under which it never goes
     const MINIMUMS: Record<'en' | 'fr', Array<[string, number]>> = {
-        en: [['Name', 168], ['Property', 120], ['Internationalized', 168], ['Content Type', 160], ['Path', 147], ['Current status', 168], ['Lock', 144], ['Work in progress', 168], ['Created', 140], ['Modified', 140], ['Match', 210]],
-        fr: [['Nom', 168], ['Propriété', 120], ['Internationalisé', 168], ['Type de contenu', 160], ['Chemin', 147], ['Statut actuel', 200], ['Verrouillage', 160], ['Travail en cours', 168], ['Créé', 140], ['Modifié', 140], ['Correspondance', 210]]
+        en: [['Name', 168], ['Property', 120], ['Internationalized', 168], ['Content Type', 160], ['Path', 280], ['Current status', 168], ['Lock', 144], ['Work in progress', 168], ['Match', 210]],
+        fr: [['Nom', 168], ['Propriété', 120], ['Internationalisé', 168], ['Type de contenu', 160], ['Chemin', 280], ['Statut actuel', 200], ['Verrouillage', 160], ['Travail en cours', 168], ['Correspondance', 210]]
     };
+    // Created and Modified, hidden by default
+    const DATES: Array<[string, number]> = [['Created', 140], ['Modified', 140]];
     // Columns whose values show whole at their minimum, and whose headers show whole with their sort arrow
     const SHORT_COLUMNS = {
         en: ['Property', 'Internationalized', 'Content Type', 'Current status', 'Lock', 'Work in progress', 'Created', 'Modified'],
@@ -73,13 +75,13 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
 
     // Every column at its minimum or wider, the short ones whole, and only the box of the table scrolls sideways.
     // One assertion lists every cell out of bounds: an assertion per cell made CI take minutes per window.
-    const expectColumnsAtLeastTheirMinimum = (language: 'en' | 'fr', label: string) => {
+    const expectColumnsAtLeastTheirMinimum = (language: 'en' | 'fr', label: string, shownToo: Array<[string, number]> = []) => {
         cy.get('table').should($table => {
             const headers = [...$table.find('thead th')];
             const names = headers.map(header => header.textContent?.trim());
             const rows = [...$table.find('tbody tr')];
             const problems: string[] = [];
-            MINIMUMS[language].forEach(([name, minimum]) => {
+            [...MINIMUMS[language], ...shownToo].forEach(([name, minimum]) => {
                 const index = names.indexOf(name);
                 if (index < 0) {
                     problems.push(`${name}: no header`);
@@ -135,11 +137,11 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
     };
 
     // The eye and the three dots stay at the right edge of the box while the rest scrolls, as long as the box
-    // still shows the widest column (210 px) beside them; a narrower box scrolls them with the rest
+    // still shows the widest column (Path, 280 px) beside them; a narrower box scrolls them with the rest
     const expectActionsAtTheRightEdge = (label: string) => {
         resultsBox().should($box => {
             const inner = $box[0].getBoundingClientRect().left + $box[0].clientLeft + $box[0].clientWidth;
-            const pinned = $box[0].getBoundingClientRect().width >= 92 + 210;
+            const pinned = $box[0].getBoundingClientRect().width >= 92 + 280;
             [$box.find('thead tr')[0], $box.find('tbody tr')[0]].forEach((row, index) => {
                 const right = (row.lastElementChild as HTMLElement).getBoundingClientRect().right;
                 const name = `the actions of ${index === 0 ? 'the header' : 'the first row'} at ${label}`;
@@ -196,7 +198,7 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
         checkWindow('en', 1280, 'open');
     });
 
-    // With every column shown, the table needs a box of 1873 px in English: more than a window 1920 px wide gives it
+    // With the default columns, the table needs a box of 1726 px in English: more than a window 1920 px wide gives it
     it('shows the table without a scrollbar in a window wide enough, with the columns growing to fill the width', () => {
         searchInEnglish();
         cy.viewport(2560, 900);
@@ -220,6 +222,20 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
             const top = area.getBoundingClientRect().top + parseFloat(getComputedStyle(area).paddingTop);
             expect($head[0].getBoundingClientRect().top, 'the header at the top of the page').to.be.closeTo(top, 1);
         });
+    });
+
+    // The default columns need a box of 1726 px, which a window 2200 px wide gives; Created and Modified add 280 px
+    it('counts only the shown columns in the width the table needs before it scrolls', () => {
+        searchInEnglish();
+        cy.viewport(2200, 900);
+        resultsBox().should($box => {
+            expect($box[0].getBoundingClientRect().width, 'the box').to.be.within(1726, 1726 + 280);
+            expect($box[0].scrollWidth, 'no scrollbar with the default columns').to.eq($box[0].clientWidth);
+        });
+        showColumns('Created', 'Modified');
+        resultsBox().scrollTo('topLeft');
+        expectColumnsAtLeastTheirMinimum('en', '2200 px, with Created and Modified', DATES);
+        expectOnlyTheTableScrolls('2200 px, with Created and Modified');
     });
 
     it('sorts, selects, opens the row menu and the side panel, pages, and keeps its header in view while the table is scrolled', () => {

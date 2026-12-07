@@ -93,3 +93,22 @@
         background-color: var(--color-gray_light, #dadada);
     }
 }
+
+// A path longer than its cell shows its end, after an ellipsis, and the cell scrolls from that end on hover, as
+// Match scrolls: the cell and the line run right to left, and the path in them left to right
+.resultsTable :global(td[data-snr-column='path']) {
+    direction: rtl;
+}
+
+// The whole width of the cell, so a short path starts at its left edge
+.path {
+    flex: 1 1 auto;
+    min-width: 0;
+    direction: rtl;
+    text-align: left;
+}
+
+.pathText {
+    direction: ltr;
+    unicode-bidi: isolate;
+}

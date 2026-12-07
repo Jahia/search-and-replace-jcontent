@@ -51,3 +51,12 @@ export const movePointerAway = (): Cypress.Chainable<unknown> => {
     Cypress.log({name: 'movePointerAway'});
     return movePointer({x: 0, y: 0});
 };
+
+// A turn of the wheel over the element, sideways: a negative deltaX scrolls to the left
+export const wheelSideways = (subject: JQuery<HTMLElement>, deltaX: number): Cypress.Chainable<JQuery<HTMLElement>> => {
+    Cypress.log({name: 'wheelSideways', $el: subject, message: String(deltaX)});
+    const {x, y} = centreInTopWindow(subject[0]);
+    return movePointer({x, y})
+        .then(() => Cypress.automation('remote:debugger:protocol', {command: 'Input.dispatchMouseEvent', params: {type: 'mouseWheel', x, y, deltaX, deltaY: 0}}))
+        .then(() => subject);
+};

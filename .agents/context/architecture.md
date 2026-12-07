@@ -18,7 +18,8 @@
 - UI: `AdminPanel` (permission and module gate, `key={siteKey}`), `SearchAndReplace` (LayoutContent +
   Header + cards), `FilterBar` (the filters, on the CollectionBar of `vendor/moonstone/`), `ResultsTable`
   (Moonstone DataTable and Pagination, one row per matching property from `utils/rows.utils.ts`, sorted
-  and paged on the client), `SelectionLine` (the line above the table, its rules in
+  and paged on the client, the columns of `utils/columns.utils.ts` that show), `ColumnChooser` (the
+  Columns button and its menu), `SelectionLine` (the line above the table, its rules in
   `utils/selection.utils.ts`), `ReplaceModal` (Moonstone Modal: the terms card above the
   preview card, server preview of the selected properties, one folded `PreviewItem` per item, one page
   of items at a time), `PreviewItem` (the
@@ -231,6 +232,18 @@
   last. Their cost on many results is not measured. Created is the existing `created` field: a translation
   holds no `jcr:created` on Jahia 8.2, so it shows the item's. With every column shown, the table needs
   1873 px (1921 px in French), more than a window 1920 px wide gives it.
+- 2026-12-07: the editor chooses the columns, and the Path cell shows the end of the path
+  (Jahia/search-and-replace-jcontent#110). jContent 3.9 has no column chooser to copy, and Moonstone's
+  DataTable no column visibility, so `ColumnChooser` is the vendored Button and Moonstone's `Menu`, drawn
+  as `CustomDropdown` draws its button: `CustomDropdown` adds a search field from 8 items and caps its
+  height. `ResultsTable` hands DataTable the shown columns only. `useShownColumns` stores the columns the
+  editor changed, not the list of the shown ones, in local storage (`search-and-replace-columns`), as
+  jContent keeps its view mode there, so a column that a later version adds takes its default. Only the
+  shown columns count in the widths: Name, Path and Match share `100cqw` minus the short columns that
+  show, in proportion to their minimums (168, 280 and 210 px), and the actions pin while the box shows
+  the widest of them. The Path cell is right to left around a text that is left to right and isolated:
+  the ellipsis falls on the start of the path, a path that fits starts at the left edge, and the scroll of
+  the cell starts at the end. Moonstone's `isScrollable` scrolls it on hover, as Match.
 - 2026-12-05: a selection line says what the selection holds beyond the page, and selects every result
   (Jahia/search-and-replace-jcontent#95). Its rules are `selectionLineOf`: the first that matches wins,
   and only the rows that can be replaced count. The header checkbox shows the page shown: Moonstone's
