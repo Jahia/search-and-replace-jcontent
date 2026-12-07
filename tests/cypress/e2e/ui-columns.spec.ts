@@ -107,10 +107,11 @@ describe('Search and replace - the editor chooses the columns of the results, an
         cy.reload();
         searchQuokka(ENGLISH);
         expectHeaders(chosen);
-        // A click outside, on the overlay of the menu, closes it
+        // A click outside, on the overlay of the menu, closes it: at its centre, over the results, as jContent's navigation
+        // covers its top-left corner
         columnChooser().click();
         expectMenu(MENU.map(([label, checked, disabled]) => [label, label === 'Property' ? 'false' : label === 'Modified' ? 'true' : checked, disabled]));
-        cy.get('.moonstone-menu_overlay').click('topLeft');
+        cy.get('.moonstone-menu_overlay').click('center');
         cy.get('[data-snr-role="column-menu"]').should('not.exist');
     });
 
@@ -141,11 +142,11 @@ describe('Search and replace - the editor chooses the columns of the results, an
         return {left: box.left + parseFloat(style.paddingLeft), right: box.right - parseFloat(style.paddingRight)};
     };
     // Whether the first and the last ten characters of the path show in its cell. Scrolled to its start, the path reaches the
-    // left edge of the cell, over its padding
+    // left edge of the cell, over its padding, within a pixel: Chrome scrolls by whole pixels
     const endsShown = (cell: HTMLElement) => {
         const node = cell.querySelector('span')?.firstChild as Text;
         const box = cell.getBoundingClientRect();
-        const isShown = (rect: DOMRect) => rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5;
+        const isShown = (rect: DOMRect) => rect.left >= box.left - 1 && rect.right <= box.right + 1;
         return {start: isShown(rectOf(node, 0, 10)), end: isShown(rectOf(node, node.length - 10, node.length))};
     };
 
@@ -177,13 +178,46 @@ describe('Search and replace - the editor chooses the columns of the results, an
         expect(problems, `the Path cells at ${label}`).to.deep.eq([]);
     });
 
+    // Resolves once the scroll of the cell holds still for five frames, as Chrome scrolls smoothly after a turn of the wheel
+    const settled = (cell: HTMLElement) => new Cypress.Promise<void>(resolve => {
+        const view = cell.ownerDocument.defaultView as Window;
+        let last = cell.scrollLeft;
+        let still = 0;
+        const tick = () => {
+            still = cell.scrollLeft === last ? still + 1 : 0;
+            last = cell.scrollLeft;
+            if (still >= 5) {
+                resolve();
+            } else {
+                view.requestAnimationFrame(tick);
+            }
+        };
+        view.requestAnimationFrame(tick);
+    });
+
+    // Turns of 200 px until the start of the path shows, ten at most, each judged once the cell holds still. Four turns of
+    // 1000 px did not show the start on the Linux runner of CI. A turn that starts at the end of the cell scrolls the table
+    // instead, the cell leaves the pointer, and it shows the end of the path again
+    const turnToTheStart = (turnsLeft: number): void => {
+        pathCell(deepPath).then($cell => {
+            const before = $cell[0].scrollLeft;
+            if (endsShown($cell[0]).start || turnsLeft === 0) {
+                return;
+            }
+
+            wheelSideways($cell, -200);
+            pathCell(deepPath).should($moved => expect($moved[0].scrollLeft, 'the cell scrolled with the turn').to.be.lessThan(before));
+            pathCell(deepPath).then($moved => settled($moved[0]));
+            turnToTheStart(turnsLeft - 1);
+        });
+    };
+
     // The cell scrolls on hover: turns of the wheel to the left show the start of the path. Past it, the wheel scrolls the table,
     // as over a Match cell
     const scrollToTheStart = (label: string) => {
         pathCell(deepPath).scrollIntoView().then(movePointerOver);
         pathCell(deepPath).should($cell => expect(getComputedStyle($cell[0]).overflowX, `the cell scrolls on hover at ${label}`).to.eq('auto'));
-        // A turn scrolls a few hundred pixels at most
-        [1, 2, 3, 4].forEach(() => pathCell(deepPath).then($cell => wheelSideways($cell, -1000)));
+        turnToTheStart(10);
         pathCell(deepPath).should($cell => {
             expect($cell[0].scrollLeft, `the cell scrolled to the left at ${label}`).to.be.lessThan(0);
             expect(endsShown($cell[0]), `the start of the deep path after the wheel at ${label}`).to.deep.eq({start: true, end: false});
