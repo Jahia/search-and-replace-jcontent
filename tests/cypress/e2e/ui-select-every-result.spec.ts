@@ -273,6 +273,13 @@ describe('Search and replace - the selection line says what the selection holds 
         cy.contains('.moonstone-chip', 'Only the matches of the first 200 items are shown').should('be.visible');
         header().click();
         chip().should('have.text', '100 selected');
+        // The warning sits under the header line, so the badge stays right after the count
+        cy.contains('.moonstone-chip', 'Only the matches of the first 200 items are shown').should($warning => {
+            const warning = $warning[0].getBoundingClientRect();
+            const replace = Cypress.$('[data-snr-role="replace"]')[0].getBoundingClientRect();
+            const heading = Cypress.$('#snr-results-heading')[0].getBoundingClientRect();
+            expect(warning.top >= Math.max(replace.bottom, heading.bottom), 'the warning under the header line').to.eq(true);
+        });
         expectLine('All 100 results on this page are selected.', {selectAll: 'Select all 200 results'});
         selectEveryResult().click();
         chip().should('have.text', '200 selected');

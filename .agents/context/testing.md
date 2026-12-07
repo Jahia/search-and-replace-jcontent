@@ -86,7 +86,8 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
 - `ui-select-every-result.spec.ts`: the selection line and the header checkbox over two pages of 25 rows,
   with greyed rows (system names), through a sort, a page size and a new search; the forms where every row
   can be replaced; a page with no row to replace; the Replace button before and after a preview, and
-  Cancel; the strings in French; and a search cut at 200 items, all selected and replaced in one request.
+  Cancel; the strings in French; and a search cut at 200 items, its warning under the header line, all
+  selected and replaced in one request.
   A system name with a digit, such as `quoll-1`, is one word for the index: a search for "quoll" misses it.
 - `ui-counts.spec.ts`: every count the editor reads, each in its own unit, against what the replacement
   writes. 105 items with two matching properties, 3 system names and a locked item give 217 rows on
@@ -119,6 +120,11 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   with the mouse and the keyboard, the choice kept across a new search and a reload, the sort back to
   Name when its column hides, and the Path cell of a deep and a short path at 880, 1280, 1600 and
   2560 px, side panel closed and open, scrolled to its start with the wheel, in English and French.
+- `ui-results-header.spec.ts`: the header line of the results over two pages of 25 rows: the count, the
+  badge right after it and the Columns and big Replace with… buttons on one line at 1600 and 1280 px,
+  then wrapped inside the card at 880 px, and at 1600, 1280 and 880 px beside the side panel, in English
+  and French; the badge count across pages, the selection line under the header line, and the Columns
+  menu from its narrow place. Each window takes one assertion that lists every position.
 - A spec that reads Created or Modified shows them first with `showColumns` of `support/ui.ts`: test
   isolation empties the local storage before each test, so each starts on the default columns.
 - Fixture sites use `dx-base-demo-templates`; set `CYPRESS_SNR_TEMPLATE_SET` on an instance without it.

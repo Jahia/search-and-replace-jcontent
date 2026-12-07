@@ -37,8 +37,8 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   the field (Jahia/search-and-replace-jcontent#97).
 - New path filter: the results keep the item at a path and the items below it, such as
   `/sites/digitall/home/news`. A typed path or the jContent picker sets it.
-- The button that opens the replace dialog sits above the results table, at its right edge; it was the
-  Replace button in the header of the screen. It says "Replace with…" ("Remplacer par…"), the step it
+- The button that opens the replace dialog sits at the right end of the header line of the results; it
+  was the Replace button in the header of the screen. It says "Replace with…" ("Remplacer par…"), the step it
   opens, and holds no count. It shows whenever results show, greyed out until
   a row is selected. "Replace" alone now labels only the dialog's button that changes content. The chip
   beside the results heading counts the selected properties; for one row it says "1 selected" ("1
@@ -218,6 +218,13 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   do: "Le remplacement rendrait Text (text) plus long que 10 240 caractères : utilisez un terme de
   remplacement plus court." (Jahia/search-and-replace-jcontent#84). The preview no longer says that
   nothing will change when a selected item failed.
+- One header line holds the count of results, the badge of the selection right after it, and the Columns
+  and Replace with… buttons at its right end (Jahia/search-and-replace-jcontent#112). The badge sat at the
+  right end of the heading's line, and the buttons on a line of their own. Replace with… takes Moonstone's
+  big size (32 px high instead of 24), as the Search button and jContent's Publish button. Without room
+  for one line, the buttons go to the right end of the next line; beside the side panel in a narrow
+  window, Columns no longer overflows the card. The warning of a search cut at 200 items sits under the
+  line, and its text wraps in a narrow card.
 - A selection line between the Replace with… button and the results table says what the selection holds
   beyond the page shown, and offers to select every result (Jahia/search-and-replace-jcontent#95). After
   a click on the header checkbox it says "All 84 results on this page are selected." with a link "Select

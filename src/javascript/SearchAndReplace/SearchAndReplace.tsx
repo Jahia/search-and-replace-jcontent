@@ -335,35 +335,40 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                         <div className={styles.resultsRow}>
                             {currentSearchTerm && (
                                 <section className={cardClassName} aria-labelledby="snr-results-heading" aria-busy={loading}>
-                                    <div className={styles.resultsHeader}>
-                                        <Typography component="h2" variant="heading" id="snr-results-heading">
-                                            {resultsHeading}
-                                        </Typography>
-                                        <div className={styles.chips}>
-                                            {searchResults?.truncated && (
-                                                <Chip label={t('label.resultsTruncated')} color="warning"/>
-                                            )}
+                                    <div className={styles.resultsHeader} data-snr-role="results-header">
+                                        <div className={styles.resultsTitle}>
+                                            <Typography component="h2" variant="heading" id="snr-results-heading" className={styles.resultsHeading}>
+                                                {resultsHeading}
+                                            </Typography>
                                             {selectedRows.length > 0 && (
-                                                <Chip label={selectedLabel} color="accent" data-snr-role="selected-count"/>
+                                                <>
+                                                    {/* A space, not a margin: a line that starts with the badge drops it */}
+                                                    <span className={styles.badgeSpace}>{' '}</span>
+                                                    <Chip label={selectedLabel} color="accent" className={styles.selectedCount} data-snr-role="selected-count"/>
+                                                </>
                                             )}
                                         </div>
+                                        {!loading && !error && hasResults && (
+                                            <div className={styles.resultsActions}>
+                                                <ColumnChooser shownColumns={shownColumns} onToggle={toggleColumn}/>
+                                                <Button
+                                                    label={t('label.replaceWith')}
+                                                    color="accent"
+                                                    size="big"
+                                                    isDisabled={selectedRows.length === 0}
+                                                    data-snr-role="replace"
+                                                    onClick={handleReplace}
+                                                />
+                                            </div>
+                                        )}
                                     </div>
+                                    {searchResults?.truncated && (
+                                        <Chip label={t('label.resultsTruncated')} color="warning" className={styles.truncated} data-snr-role="results-truncated"/>
+                                    )}
                                     {sidePanelFailedRow && (
                                         <Typography variant="body" color="danger" role="alert" data-snr-role="side-panel-error">
                                             {t('label.sidePanelError', {name: sidePanelFailedRow.displayName || sidePanelFailedRow.name, interpolation: {escapeValue: false}})}
                                         </Typography>
-                                    )}
-                                    {!loading && !error && hasResults && (
-                                        <div className={styles.tableToolbar}>
-                                            <ColumnChooser shownColumns={shownColumns} onToggle={toggleColumn}/>
-                                            <Button
-                                                label={t('label.replaceWith')}
-                                                color="accent"
-                                                isDisabled={selectedRows.length === 0}
-                                                data-snr-role="replace"
-                                                onClick={handleReplace}
-                                            />
-                                        </div>
                                     )}
 
                                     {loading && (

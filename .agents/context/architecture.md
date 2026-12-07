@@ -244,6 +244,11 @@
   the widest of them. The Path cell is right to left around a text that is left to right and isolated:
   the ellipsis falls on the start of the path, a path that fits starts at the left edge, and the scroll of
   the cell starts at the end. Moonstone's `isScrollable` scrolls it on hover, as Match.
+- 2026-12-07: one header line for the results (Jahia/search-and-replace-jcontent#112): the heading and
+  the selection badge flow as text, so the badge follows the last word of a heading that wraps, and a
+  space rather than a margin separates them, so a badge that starts a line starts at the edge of the card.
+  The buttons are a flex item with its own wrap: they keep to the right end of the line, go to the next
+  line when the title needs the room, and wrap one under the other in a card narrower than both.
 - 2026-12-05: a selection line says what the selection holds beyond the page, and selects every result
   (Jahia/search-and-replace-jcontent#95). Its rules are `selectionLineOf`: the first that matches wins,
   and only the rows that can be replaced count. The header checkbox shows the page shown: Moonstone's

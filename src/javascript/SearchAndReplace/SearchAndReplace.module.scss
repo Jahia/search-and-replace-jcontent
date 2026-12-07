@@ -84,13 +84,6 @@
     min-width: 200px;
 }
 
-.chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: $spacing-unit;
-    align-items: center;
-}
-
 // The last line of the card: the filter bar, then at the right end the line on filters not applied yet and
 // the Search button. The bar wraps its chips rather than push the button to a line of its own, and the
 // button keeps its width in a narrow window: the line on filters wraps its words instead.
@@ -155,19 +148,53 @@
     position: static;
 }
 
-// Results card
+// Results card. The header line: the count of results and the selection badge, then the Columns and Replace
+// buttons at its right end. Without room for both, the buttons go to the right end of the next line.
 .resultsHeader {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
     align-items: center;
     gap: $spacing-unit * 2;
 }
 
-// The Columns button and the Replace button above the table, at its right edge
-.tableToolbar {
+// The heading flows as text, and the badge follows its last word, on its baseline
+.resultsTitle {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.resultsTitle > .resultsHeading {
+    display: inline;
+}
+
+// About 12 px with the space itself
+.badgeSpace {
+    word-spacing: $spacing-unit + 2px;
+}
+
+.resultsTitle > .selectedCount {
+    display: inline-flex;
+}
+
+// Beside the side panel, the buttons wrap rather than leave the card: Replace stays last, at the right
+.resultsActions {
     display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
     justify-content: flex-end;
     align-items: center;
     gap: $spacing-unit;
+    min-width: 0;
+    margin-inline-start: auto;
+}
+
+// The warning of a search cut at 200 items, under the header line: its text wraps in a narrow card
+.truncated {
+    align-self: flex-start;
+    max-width: 100%;
+    height: auto;
+}
+
+.truncated > :global(.moonstone-typography) {
+    white-space: normal;
 }

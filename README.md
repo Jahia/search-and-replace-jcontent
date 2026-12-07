@@ -276,10 +276,14 @@ It provides:
     wide, scroll the table to the right to read Match.
     Next to the side panel, the results keep half of the width.
   - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
-- A Replace with… button ("Remplacer par…") above the results table, at its right edge, whenever
-  results show. It is greyed out until a row is selected, and opens the replace dialog, where the editor
-  types the replacement; only the dialog's Replace button changes content. The chip beside the results heading counts the selected properties, such as "3
-  selected".
+- The header line of the results: the heading, such as "40 results: texts with the whole word
+  "wallaby"", then a badge that counts the selected properties, such as "3 selected", right after it,
+  and at the right end of the line the Columns button and a Replace with… button ("Remplacer par…") in
+  Moonstone's big size, as the Search button. Without room for one line, in a narrow window or beside the
+  side panel, the buttons go to the right end of the next line, one under the other if the card is too
+  narrow for both. Replace with… shows whenever results show. It is greyed out until a row is selected,
+  and opens the replace dialog, where the editor types the replacement; only the dialog's Replace button
+  changes content. A search cut at 200 items says so in a warning under that line.
 - One replace dialog, the size of the screen but for a 32 px margin. A first card holds the search
   term (read-only), the replacement field, both 360 px wide at most, and a Preview button, the accent
   button of the card; Enter in the field also previews. A second card below shows the preview per item
