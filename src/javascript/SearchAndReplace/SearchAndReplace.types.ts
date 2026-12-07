@@ -18,8 +18,14 @@ export interface SearchNode {
     displayName?: string | null;
     nodeType: string;
     nodeTypeLabel?: string | null;
+    created?: string | null;
     lastModified?: string | null;
     publicationStatus?: PublicationStatus | null;
+    lockStatus?: LockStatus | null;
+    lockKind?: LockKind | null;
+    lockOwners?: string[] | null;
+    workInProgress?: WorkInProgress | null;
+    workInProgressLanguages?: string[] | null;
     parentContainerPath?: string | null;
     matchingProperties?: Array<MatchingProperty | null> | null;
 }
@@ -36,8 +42,14 @@ export interface ResultRow {
     nodeTypeLabel?: string | null;
     path: string;
     parentContainerPath?: string | null;
+    created?: string | null;
     lastModified?: string | null;
     publicationStatus?: PublicationStatus | null;
+    lockStatus?: LockStatus | null;
+    lockKind?: LockKind | null;
+    lockOwners?: string[] | null;
+    workInProgress?: WorkInProgress | null;
+    workInProgressLanguages?: string[] | null;
     property: string;
     value?: string | null;
     replaceable: boolean;
@@ -158,6 +170,19 @@ export const PUBLICATION_STATUSES = ['NEVER_PUBLISHED', 'UNPUBLISHED', 'MARKED_F
 
 export type PublicationStatus = typeof PUBLICATION_STATUSES[number];
 
+/** Whether an item is locked for the user, in the language of the search, in the filter's order */
+export const LOCK_STATUSES = ['NOT_LOCKED', 'LOCKED_BY_ME', 'LOCKED'] as const;
+
+export type LockStatus = typeof LOCK_STATUSES[number];
+
+/** What locks an item */
+export type LockKind = 'USER' | 'PUBLICATION_WORKFLOW' | 'MARKED_FOR_DELETION';
+
+/** The work in progress of an item in the language of the search, as jContent shows it, in the filter's order */
+export const WORK_IN_PROGRESS = ['OFF', 'LANGUAGE', 'ALL_CONTENT'] as const;
+
+export type WorkInProgress = typeof WORK_IN_PROGRESS[number];
+
 /** Filters of the search, as the filter bar edits them: days as YYYY-MM-DD, a path of the site */
 export interface SearchFiltersValue {
     nodeTypes?: string[];
@@ -167,4 +192,6 @@ export interface SearchFiltersValue {
     modifiedBefore?: string;
     path?: string;
     publicationStatuses?: PublicationStatus[];
+    lockStatuses?: LockStatus[];
+    workInProgress?: WorkInProgress[];
 }

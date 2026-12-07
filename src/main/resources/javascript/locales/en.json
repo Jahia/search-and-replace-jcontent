@@ -66,6 +66,8 @@
     "openParent": "Open parent: {{path}}",
     "created": "Created",
     "currentStatus": "Current status",
+    "lock": "Lock",
+    "workInProgress": "Work in progress",
     "modified": "Modified",
     "match": "Match",
     "matchingProperties": "Matching Properties",
@@ -141,6 +143,16 @@
     "reasonPublicationWorkflow": "the item waits for publication approval",
     "reasonMarkedForDeletion": "the item is marked for deletion",
     "reasonLocked": "another user locked the item",
+    "lockTooltip": {
+      "USER": "Locked by {{owners}}",
+      "UNKNOWN": "Locked",
+      "PUBLICATION_WORKFLOW": "Locked by a publication workflow",
+      "MARKED_FOR_DELETION": "Locked: marked for deletion"
+    },
+    "workInProgressTooltip": {
+      "ALL_CONTENT": "Work in progress: all content (localized and non-localized properties)",
+      "LANGUAGE": "Work in progress: {{languages}} (excluding non-localized properties)"
+    },
     "failure": {
       "publicationWorkflow": "This item waits for publication approval: replace once the workflow ends.",
       "markedForDeletion": "This item is marked for deletion: restore it in jContent before you replace.",
@@ -194,6 +206,20 @@
         "MARKED_FOR_DELETION": "Marked for deletion",
         "PUBLISHED": "Published",
         "MODIFIED": "Modified"
+      },
+      "lock": "Lock",
+      "lockHint": "In the language of the search. Locked: you cannot edit the item, and a replacement skips it.",
+      "lockStatuses": {
+        "NOT_LOCKED": "Not locked",
+        "LOCKED_BY_ME": "Locked by me",
+        "LOCKED": "Locked"
+      },
+      "workInProgress": "Work in progress",
+      "workInProgressHint": "In the language of the search, as jContent shows it. This language: the texts of this language, not the shared properties.",
+      "workInProgressValues": {
+        "OFF": "Off",
+        "LANGUAGE": "This language",
+        "ALL_CONTENT": "All content"
       }
     }
   }

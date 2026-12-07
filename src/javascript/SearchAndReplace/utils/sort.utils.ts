@@ -1,8 +1,8 @@
 import type {SortDirection} from '@jahia/moonstone/DataTable';
-import {PUBLICATION_STATUSES} from '../SearchAndReplace.types.ts';
+import {LOCK_STATUSES, PUBLICATION_STATUSES, WORK_IN_PROGRESS} from '../SearchAndReplace.types.ts';
 import type {ResultRow} from '../SearchAndReplace.types.ts';
 
-const RESULT_SORT_KEYS = ['displayName', 'property', 'internationalized', 'nodeTypeLabel', 'path', 'publicationStatus', 'lastModified'] as const;
+const RESULT_SORT_KEYS = ['displayName', 'property', 'internationalized', 'nodeTypeLabel', 'path', 'publicationStatus', 'lockStatus', 'workInProgress', 'created', 'lastModified'] as const;
 
 export type ResultSortKey = typeof RESULT_SORT_KEYS[number];
 
@@ -10,10 +10,34 @@ export const isResultSortKey = (key: string): key is ResultSortKey => (RESULT_SO
 
 const time = (value: string | null | undefined) => (value ? Date.parse(value) : Number.NaN);
 
-// A status sorts in the filter's order, from never published to modified
-const rank = (row: ResultRow) => (row.publicationStatus ? PUBLICATION_STATUSES.indexOf(row.publicationStatus) : Number.NaN);
+const rankIn = <T extends string>(values: ReadonlyArray<T>, value: T | null | undefined) => (value ? values.indexOf(value) : Number.NaN);
 
-const text = (row: ResultRow, sortBy: Exclude<ResultSortKey, 'lastModified' | 'publicationStatus'>) => {
+type NumericKey = 'publicationStatus' | 'lockStatus' | 'workInProgress' | 'created' | 'lastModified';
+
+const isNumericKey = (key: ResultSortKey): key is NumericKey =>
+    ['publicationStatus', 'lockStatus', 'workInProgress', 'created', 'lastModified'].includes(key);
+
+// A date sorts by time, a state in its filter's order: from never published to modified, not locked to locked, off to all content
+const numberOf = (row: ResultRow, sortBy: NumericKey) => {
+    switch (sortBy) {
+        case 'publicationStatus':
+            return rankIn(PUBLICATION_STATUSES, row.publicationStatus);
+        case 'lockStatus':
+            return rankIn(LOCK_STATUSES, row.lockStatus);
+        case 'workInProgress':
+            return rankIn(WORK_IN_PROGRESS, row.workInProgress);
+        case 'created':
+            return time(row.created);
+        case 'lastModified':
+            return time(row.lastModified);
+        default: {
+            const unknownKey: never = sortBy;
+            return unknownKey;
+        }
+    }
+};
+
+const text = (row: ResultRow, sortBy: Exclude<ResultSortKey, NumericKey>) => {
     switch (sortBy) {
         case 'displayName':
             return row.displayName || row.name || '';
@@ -36,9 +60,9 @@ export const sortResults = (rows: ResultRow[], sortBy: ResultSortKey, direction:
     const sign = direction === 'descending' ? -1 : 1;
 
     const compare = (left: ResultRow, right: ResultRow) => {
-        if (sortBy === 'lastModified' || sortBy === 'publicationStatus') {
-            const a = sortBy === 'lastModified' ? time(left.lastModified) : rank(left);
-            const b = sortBy === 'lastModified' ? time(right.lastModified) : rank(right);
+        if (isNumericKey(sortBy)) {
+            const a = numberOf(left, sortBy);
+            const b = numberOf(right, sortBy);
             if (Number.isNaN(a) || Number.isNaN(b)) {
                 return Number.isNaN(a) === Number.isNaN(b) ? 0 : (Number.isNaN(a) ? 1 : -1);
             }

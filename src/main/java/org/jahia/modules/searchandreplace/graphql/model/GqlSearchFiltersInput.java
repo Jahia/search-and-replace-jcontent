@@ -23,6 +23,8 @@ public class GqlSearchFiltersInput {
     private final List<String> properties;
     private final String path;
     private final List<GqlPublicationStatus> publicationStatuses;
+    private final List<GqlLockStatus> lockStatuses;
+    private final List<GqlWorkInProgress> workInProgress;
 
     public GqlSearchFiltersInput(@GraphQLName("nodeType") String nodeType,
                                  @GraphQLName("nodeTypes") List<String> nodeTypes,
@@ -32,7 +34,9 @@ public class GqlSearchFiltersInput {
                                  @GraphQLName("modifiedAfter") String modifiedAfter,
                                  @GraphQLName("properties") List<String> properties,
                                  @GraphQLName("path") String path,
-                                 @GraphQLName("publicationStatuses") List<GqlPublicationStatus> publicationStatuses) {
+                                 @GraphQLName("publicationStatuses") List<GqlPublicationStatus> publicationStatuses,
+                                 @GraphQLName("lockStatuses") List<GqlLockStatus> lockStatuses,
+                                 @GraphQLName("workInProgress") List<GqlWorkInProgress> workInProgress) {
         this.nodeType = nodeType;
         this.nodeTypes = nodeTypes;
         this.createdBefore = createdBefore;
@@ -42,6 +46,8 @@ public class GqlSearchFiltersInput {
         this.properties = properties;
         this.path = path;
         this.publicationStatuses = publicationStatuses;
+        this.lockStatuses = lockStatuses;
+        this.workInProgress = workInProgress;
     }
 
     @GraphQLField
@@ -94,5 +100,18 @@ public class GqlSearchFiltersInput {
             + "An item marked for deletion has the status MARKED_FOR_DELETION, whatever its publication.")
     public List<GqlPublicationStatus> getPublicationStatuses() {
         return publicationStatuses;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("Keeps the results with any of these lock statuses for the user of the search, in the language of the "
+            + "search, such as NOT_LOCKED.")
+    public List<GqlLockStatus> getLockStatuses() {
+        return lockStatuses;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("Keeps the results with any of these work in progress values in the language of the search, such as OFF.")
+    public List<GqlWorkInProgress> getWorkInProgress() {
+        return workInProgress;
     }
 }

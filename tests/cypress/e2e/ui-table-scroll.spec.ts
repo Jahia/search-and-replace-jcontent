@@ -12,11 +12,14 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
 
     // The width of each column in px, padding included, under which it never goes
     const MINIMUMS: Record<'en' | 'fr', Array<[string, number]>> = {
-        en: [['Name', 168], ['Property', 120], ['Internationalized', 168], ['Content Type', 160], ['Path', 147], ['Current status', 168], ['Modified', 140], ['Match', 210]],
-        fr: [['Nom', 168], ['Propriété', 120], ['Internationalisé', 168], ['Type de contenu', 160], ['Chemin', 147], ['Statut actuel', 200], ['Modifié', 140], ['Correspondance', 210]]
+        en: [['Name', 168], ['Property', 120], ['Internationalized', 168], ['Content Type', 160], ['Path', 147], ['Current status', 168], ['Lock', 144], ['Work in progress', 168], ['Created', 140], ['Modified', 140], ['Match', 210]],
+        fr: [['Nom', 168], ['Propriété', 120], ['Internationalisé', 168], ['Type de contenu', 160], ['Chemin', 147], ['Statut actuel', 200], ['Verrouillage', 160], ['Travail en cours', 168], ['Créé', 140], ['Modifié', 140], ['Correspondance', 210]]
     };
     // Columns whose values show whole at their minimum, and whose headers show whole with their sort arrow
-    const SHORT_COLUMNS = {en: ['Property', 'Internationalized', 'Content Type', 'Current status', 'Modified'], fr: ['Propriété', 'Internationalisé', 'Type de contenu', 'Statut actuel', 'Modifié']};
+    const SHORT_COLUMNS = {
+        en: ['Property', 'Internationalized', 'Content Type', 'Current status', 'Lock', 'Work in progress', 'Created', 'Modified'],
+        fr: ['Propriété', 'Internationalisé', 'Type de contenu', 'Statut actuel', 'Verrouillage', 'Travail en cours', 'Créé', 'Modifié']
+    };
 
     // 30 items, so a page of 25 rows leaves a second page; the last one is marked for deletion, the longest badge
     before(() => {
@@ -174,9 +177,10 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
         checkWindow('en', 1280, 'open');
     });
 
+    // With every column shown, the table needs a box of 1873 px in English: more than a window 1920 px wide gives it
     it('shows the table without a scrollbar in a window wide enough, with the columns growing to fill the width', () => {
         searchInEnglish();
-        cy.viewport(1920, 900);
+        cy.viewport(2560, 900);
         resultsBox().should($box => {
             expect($box[0].scrollWidth, 'no scrollbar').to.eq($box[0].clientWidth);
             const table = $box.find('table')[0];

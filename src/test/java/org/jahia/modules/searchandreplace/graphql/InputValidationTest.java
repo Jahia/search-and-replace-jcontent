@@ -1,9 +1,11 @@
 package org.jahia.modules.searchandreplace.graphql;
 
 import org.jahia.modules.graphql.provider.dxm.BaseGqlClientException;
+import org.jahia.modules.searchandreplace.graphql.model.GqlLockStatus;
 import org.jahia.modules.searchandreplace.graphql.model.GqlPropertyRefInput;
 import org.jahia.modules.searchandreplace.graphql.model.GqlPublicationStatus;
 import org.jahia.modules.searchandreplace.graphql.model.GqlSearchFiltersInput;
+import org.jahia.modules.searchandreplace.graphql.model.GqlWorkInProgress;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -22,33 +24,45 @@ import static org.junit.Assert.assertThrows;
 public class InputValidationTest {
 
     private static GqlSearchFiltersInput pathFilter(String path) {
-        return InputValidation.sanitizeFilters(new GqlSearchFiltersInput(null, null, null, null, null, null, null, path, null));
+        return InputValidation.sanitizeFilters(new GqlSearchFiltersInput(null, null, null, null, null, null, null, path, null, null, null));
     }
 
     @Test
     public void noPathFilterSearchesTheSite() {
         assertNull(pathFilter("  "));
         assertEquals("/sites/digitall", InputValidation.resolveSearchScope(null, "digitall"));
-        GqlSearchFiltersInput typeOnly = InputValidation.sanitizeFilters(new GqlSearchFiltersInput("jnt:text", null, null, null, null, null, null, null, null));
+        GqlSearchFiltersInput typeOnly = InputValidation.sanitizeFilters(new GqlSearchFiltersInput("jnt:text", null, null, null, null, null, null, null, null, null, null));
         assertEquals("/sites/digitall", InputValidation.resolveSearchScope(typeOnly, "digitall"));
     }
 
     @Test
     public void nodeTypeAndNodeTypesMakeOneList() {
         GqlSearchFiltersInput filters = InputValidation.sanitizeFilters(new GqlSearchFiltersInput(" jnt:page ",
-                Arrays.asList("jnt:news", "", "jnt:page"), null, null, null, null, null, null, null));
+                Arrays.asList("jnt:news", "", "jnt:page"), null, null, null, null, null, null, null, null, null));
         assertEquals(Arrays.asList("jnt:page", "jnt:news"), filters.getNodeTypes());
         assertThrows(BaseGqlClientException.class, () -> InputValidation.sanitizeFilters(new GqlSearchFiltersInput(null,
-                Collections.singletonList("jnt:news' or 1=1"), null, null, null, null, null, null, null)));
+                Collections.singletonList("jnt:news' or 1=1"), null, null, null, null, null, null, null, null, null)));
     }
 
     @Test
     public void publicationStatusesAreKeptOnceInTheirOrder() {
         GqlSearchFiltersInput filters = InputValidation.sanitizeFilters(new GqlSearchFiltersInput(null, null, null, null, null, null, null,
-                null, Arrays.asList(GqlPublicationStatus.MODIFIED, null, GqlPublicationStatus.NEVER_PUBLISHED, GqlPublicationStatus.MODIFIED)));
+                null, Arrays.asList(GqlPublicationStatus.MODIFIED, null, GqlPublicationStatus.NEVER_PUBLISHED, GqlPublicationStatus.MODIFIED),
+                null, null));
         assertEquals(Arrays.asList(GqlPublicationStatus.MODIFIED, GqlPublicationStatus.NEVER_PUBLISHED), filters.getPublicationStatuses());
         assertNull(InputValidation.sanitizeFilters(new GqlSearchFiltersInput(null, null, null, null, null, null, null, null,
-                Collections.emptyList())));
+                Collections.emptyList(), null, null)));
+    }
+
+    @Test
+    public void lockAndWorkInProgressValuesAreKeptOnceInTheirOrder() {
+        GqlSearchFiltersInput filters = InputValidation.sanitizeFilters(new GqlSearchFiltersInput(null, null, null, null, null, null, null,
+                null, null, Arrays.asList(GqlLockStatus.LOCKED, null, GqlLockStatus.NOT_LOCKED, GqlLockStatus.LOCKED),
+                Arrays.asList(GqlWorkInProgress.OFF, GqlWorkInProgress.OFF)));
+        assertEquals(Arrays.asList(GqlLockStatus.LOCKED, GqlLockStatus.NOT_LOCKED), filters.getLockStatuses());
+        assertEquals(Collections.singletonList(GqlWorkInProgress.OFF), filters.getWorkInProgress());
+        assertNull(InputValidation.sanitizeFilters(new GqlSearchFiltersInput(null, null, null, null, null, null, null, null,
+                null, Collections.emptyList(), Collections.singletonList(null))));
     }
 
     @Test

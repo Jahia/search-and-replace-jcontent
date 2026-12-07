@@ -2,10 +2,12 @@ package org.jahia.modules.searchandreplace.graphql;
 
 import org.apache.commons.lang.StringUtils;
 import org.jahia.modules.graphql.provider.dxm.BaseGqlClientException;
+import org.jahia.modules.searchandreplace.graphql.model.GqlLockStatus;
 import org.jahia.modules.searchandreplace.graphql.model.GqlPropertyRefInput;
 import org.jahia.modules.searchandreplace.graphql.model.GqlPublicationStatus;
 import org.jahia.modules.searchandreplace.graphql.model.GqlSearchFiltersInput;
 import org.jahia.modules.searchandreplace.graphql.model.GqlSearchMode;
+import org.jahia.modules.searchandreplace.graphql.model.GqlWorkInProgress;
 import org.jahia.modules.searchandreplace.service.TextReplacer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -112,26 +114,29 @@ final class InputValidation {
         String modifiedAfter = StringUtils.trimToNull(filters.getModifiedAfter());
         List<String> properties = sanitizePropertyNames(filters.getProperties());
         String path = normalizePath(filters.getPath());
-        List<GqlPublicationStatus> publicationStatuses = sanitizePublicationStatuses(filters.getPublicationStatuses());
+        List<GqlPublicationStatus> publicationStatuses = sanitizeValues(filters.getPublicationStatuses());
+        List<GqlLockStatus> lockStatuses = sanitizeValues(filters.getLockStatuses());
+        List<GqlWorkInProgress> workInProgress = sanitizeValues(filters.getWorkInProgress());
 
         if (nodeTypes == null && createdBefore == null && createdAfter == null && modifiedBefore == null
-                && modifiedAfter == null && properties == null && path == null && publicationStatuses == null) {
+                && modifiedAfter == null && properties == null && path == null && publicationStatuses == null
+                && lockStatuses == null && workInProgress == null) {
             return null;
         }
 
         return new GqlSearchFiltersInput(null, nodeTypes, createdBefore, createdAfter, modifiedBefore, modifiedAfter, properties, path,
-                publicationStatuses);
+                publicationStatuses, lockStatuses, workInProgress);
     }
 
-    /** Each status once, in its order, or null when there is none. */
-    private static List<GqlPublicationStatus> sanitizePublicationStatuses(List<GqlPublicationStatus> statuses) {
-        if (statuses == null) {
+    /** Each value of a filter once, in its order, or null when there is none. */
+    private static <T> List<T> sanitizeValues(List<T> values) {
+        if (values == null) {
             return null;
         }
-        List<GqlPublicationStatus> sanitized = new ArrayList<>();
-        for (GqlPublicationStatus status : statuses) {
-            if (status != null && !sanitized.contains(status)) {
-                sanitized.add(status);
+        List<T> sanitized = new ArrayList<>();
+        for (T value : values) {
+            if (value != null && !sanitized.contains(value)) {
+                sanitized.add(value);
             }
         }
         return sanitized.isEmpty() ? null : sanitized;

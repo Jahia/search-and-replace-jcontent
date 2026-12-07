@@ -20,7 +20,8 @@ It provides:
 
 ### Main use cases
 - Find a term across a site subtree.
-- Filter results by content type, creation date, modification date, path and publication status.
+- Filter results by content type, creation date, modification date, path, publication status, lock and work
+  in progress.
 - Preview and apply replacement on the selected properties: one result row per matching property.
 - Work in multilingual sites by choosing the target language.
 
@@ -64,12 +65,23 @@ It provides:
     state, such as a page that cannot be published for a missing mandatory property, matches none.
     Example: an item published in English and French, then changed in English, is `MODIFIED` in a
     search in English and `PUBLISHED` in a search in French.
+  - `lockStatuses`: a result with one of these locks, for the user of the search and in its language, is
+    kept: `NOT_LOCKED`, `LOCKED_BY_ME` (the user holds the lock, and can still edit the item), `LOCKED`
+    (the user cannot edit the item: another user, a publication workflow or a mark for deletion locks it).
+    Example: `NOT_LOCKED` with the `publicationStatuses` `PUBLISHED` keeps the published items that a
+    replacement can change.
+  - `workInProgress`: a result with one of these work in progress states in the language of the search is
+    kept, as jContent shows them: `OFF`, `LANGUAGE` (the texts of this language, not the shared
+    properties), `ALL_CONTENT`. Example: an item in work in progress in French only is `OFF` in a search
+    in English.
   - `properties` (optional property-name whitelist)
 - Results: at most `limit` items (default 200, maximum 1000) after
   `offset` items (at most 10,000); `truncated` tells that more exist. Each item lists its own matching properties, one
   match per property; the matching values of a multiple property make one match. Each item has its
   `publicationStatus` in the language of the search, one of the values of the `publicationStatuses`
-  filter, or null for an item in no such state. The UI asks for 200
+  filter, or null for an item in no such state. It has its `lockStatus` and its `workInProgress`, as these
+  filters read them, with `lockKind` (`USER`, `PUBLICATION_WORKFLOW` or `MARKED_FOR_DELETION`),
+  `lockOwners` (the users who hold a user lock) and `workInProgressLanguages`. The UI asks for 200
   items and shows one row per matching property, so it can show more rows than items; it says so when
   truncated.
 - A match on an item belongs to that item: the content of a page's areas is an item of its own, and so is
@@ -171,8 +183,8 @@ It provides:
   bar. Enter in the search field also starts the search.
 - A filter bar in the search card, below the search options, a copy of the Moonstone
   `CollectionBar` (`src/javascript/vendor/moonstone/`, until a Moonstone release has it). It shows
-  before the first search, so a path or a content type can be set first. Content type, path and
-  publication status are always in the bar, as empty chips until the editor picks a value. Add filter
+  before the first search, so a path or a content type can be set first. Content type, path, publication
+  status, lock and work in progress are always in the bar, as empty chips until the editor picks a value. Add filter
   offers created date and modified date. A click on a chip changes its filter, its cross clears it, and Clear all clears every
   filter. A value picked in a filter shows on its chip at once; the selectors have a Close button and
   no Apply button. The filters apply to the next search, when the editor clicks Search or presses Enter:
@@ -192,9 +204,11 @@ It provides:
     Path filter of site-history.
   - Publication status: one or more of Never published, Unpublished, Marked for deletion, Published and
     Modified, in the language of the search.
+  - Lock: one or more of Not locked, Locked by me and Locked, in the language of the search.
+  - Work in progress: one or more of Off, This language and All content, in the language of the search.
 - Result table, the Moonstone DataTable as in jContent's tables, one row per matching property:
-  - Name of the item, property, content type, full path, current status, modification date, and the
-    matching text.
+  - Name of the item, property, content type, full path, current status, lock, work in progress, creation
+    date, modification date, and the matching text.
   - Three dots at the end of the row, as in browse-content-types, open a menu of three actions: Edit
     opens the item in Content Editor, in the language of the search; Open parent in jContent opens its
     parent page, content folder or media folder in a new tab, and is absent on the home page; Open in side
@@ -231,12 +245,23 @@ It provides:
     jContent's chips: grey for Never published and Unpublished, red for Marked for deletion, green for
     Published, orange for Modified. An item in no such state shows no badge. Sorted ascending, the
     statuses come in the order of the filter, from Never published to Modified.
-  - Property, Internationalized, Content type, Current status and Modified are as wide as their headers,
-    with the sort arrow, and their values, such as "replacement", "Marked for deletion" or
-    "2026-12-05 13:48". Current status holds the badge of its longest label: 168 px in English, 200 px in
-    French. Name, Path and Match share the rest of the width, and keep about 20 characters: 168, 147 and
+  - The Lock column ("Verrouillage") shows nothing for an item that is not locked, as jContent does, and
+    otherwise a grey chip with a lock: "Locked by me" when the editor holds the lock, "Locked" when the
+    editor cannot edit the item, red on an item marked for deletion. Its tooltip names the lock: "Locked by
+    snr-editor", "Locked by a publication workflow" or "Locked: marked for deletion".
+  - The Work in progress column ("Travail en cours") shows nothing when it is off in the language of the
+    search, and otherwise a yellow chip with a wrench, "All content" or "This language", with jContent's
+    tooltip, such as "Work in progress: en, fr (excluding non-localized properties)".
+  - The Created column ("Créé") shows when the item was created, as Modified shows its last change.
+  - Lock sorts in the order of its filter, from Not locked to Locked, Work in progress from Off to All
+    content, and Created by date.
+  - Property, Internationalized, Content type, Current status, Lock, Work in progress, Created and Modified
+    are as wide as their headers, with the sort arrow, and their values, such as "replacement", "Marked
+    for deletion" or "2026-12-05 13:48". Current status holds the badge of its longest label: 168 px in
+    English, 200 px in French. Lock holds "Locked by me" (144 px) or "Verrouillé par moi" (160 px), and
+    Work in progress its header (168 px). Name, Path and Match share the rest of the width, and keep about 20 characters: 168, 147 and
     210 px.
-  - When the columns need more width than the card has, about 1420 px (1450 px in French), the table
+  - When the columns need more width than the card has, about 1870 px (1920 px in French), the table
     scrolls sideways, its header with its rows, and the page does not. It then fits in the part of the
     page in view, with its header and its scrollbar, and the eye and the three dots stay at its right
     edge. Example: in a window 1280 px wide, scroll the table to the right to read Modified and Match.
@@ -352,12 +377,26 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
   - `path`
   - `properties`
   - `publicationStatuses`
+  - `lockStatuses`
+  - `workInProgress`
 - `SearchAndReplacePublicationStatus`
   - `NEVER_PUBLISHED`
   - `UNPUBLISHED`
   - `MARKED_FOR_DELETION`
   - `PUBLISHED`
   - `MODIFIED`
+- `SearchAndReplaceLockStatus`
+  - `NOT_LOCKED`
+  - `LOCKED_BY_ME`
+  - `LOCKED`
+- `SearchAndReplaceLockKind`
+  - `USER`
+  - `PUBLICATION_WORKFLOW`
+  - `MARKED_FOR_DELETION`
+- `SearchAndReplaceWorkInProgress`
+  - `OFF`
+  - `LANGUAGE`
+  - `ALL_CONTENT`
 - `InputSearchAndReplacePropertyRef` (generated from `SearchAndReplacePropertyRef`): one property of
   one item, a row of the search
   - `nodeUuid`
@@ -392,6 +431,8 @@ query SearchNodesQuery(
         created
         lastModified
         publicationStatus
+        lockStatus
+        workInProgress
         parentContainerPath
         matchingProperties {
           name

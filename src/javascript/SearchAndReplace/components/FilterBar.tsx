@@ -5,8 +5,8 @@ import type {TFunction} from 'i18next';
 import {Button, CheckboxGroup, CheckboxItem, DateTimeInput, FolderOpen, Input, SearchInput, Typography} from '@jahia/moonstone';
 import {CollectionBar} from '../../vendor/moonstone/CollectionBar/index.ts';
 import type {CollectionBarFilter} from '../../vendor/moonstone/CollectionBar/index.ts';
-import {PUBLICATION_STATUSES} from '../SearchAndReplace.types.ts';
-import type {PublicationStatus, SearchFiltersValue} from '../SearchAndReplace.types.ts';
+import {LOCK_STATUSES, PUBLICATION_STATUSES, WORK_IN_PROGRESS} from '../SearchAndReplace.types.ts';
+import type {SearchFiltersValue} from '../SearchAndReplace.types.ts';
 import {sameFilters} from '../utils/filters.utils.ts';
 import styles from './FilterBar.module.scss';
 
@@ -15,7 +15,7 @@ export interface NodeTypeOption {
     label: string;
 }
 
-type FilterKey = 'contentType' | 'created' | 'modified' | 'path' | 'publicationStatus';
+type FilterKey = 'contentType' | 'created' | 'modified' | 'path' | 'publicationStatus' | 'lockStatus' | 'workInProgress';
 type FilterField = keyof SearchFiltersValue;
 
 const FIELDS: Record<FilterKey, FilterField[]> = {
@@ -23,10 +23,12 @@ const FIELDS: Record<FilterKey, FilterField[]> = {
     created: ['createdAfter', 'createdBefore'],
     modified: ['modifiedAfter', 'modifiedBefore'],
     path: ['path'],
-    publicationStatus: ['publicationStatuses']
+    publicationStatus: ['publicationStatuses'],
+    lockStatus: ['lockStatuses'],
+    workInProgress: ['workInProgress']
 };
 
-const DISPLAYED_BY_DEFAULT: ReadonlyArray<FilterKey> = ['contentType', 'path', 'publicationStatus'];
+const DISPLAYED_BY_DEFAULT: ReadonlyArray<FilterKey> = ['contentType', 'path', 'publicationStatus', 'lockStatus', 'workInProgress'];
 
 const SEARCH_FROM = 12;
 
@@ -151,39 +153,43 @@ const ContentTypeSelector = ({options, hasLoadError, values, onChange}: ContentT
     );
 };
 
-interface PublicationStatusSelectorProps {
-    readonly values: ReadonlyArray<PublicationStatus>;
-    readonly onChange: (values: PublicationStatus[]) => void;
+interface ValuesSelectorProps<T extends string> {
+    /** The name of the checkboxes, and the start of their ids */
+    readonly name: string;
+    readonly label: string;
+    readonly hint: string;
+    /** Every value, in the order of the list */
+    readonly choices: ReadonlyArray<T>;
+    readonly labelOf: (value: T) => string;
+    readonly values: ReadonlyArray<T>;
+    readonly onChange: (values: T[]) => void;
 }
 
-const PublicationStatusSelector = ({values, onChange}: PublicationStatusSelectorProps) => {
-    const {t} = useTranslation('search-and-replace');
-
-    return (
-        <div className={styles.selectorFields}>
-            <div className={styles.choiceOptions} role="group" aria-label={t('label.filterBar.publicationStatus')}>
-                <CheckboxGroup
-                    name="snr-filter-publication-status"
-                    onChange={(_event, value, checked) => {
-                        const status = value as PublicationStatus;
-                        onChange(checked ? [...values, status] : values.filter(candidate => candidate !== status));
-                    }}
-                >
-                    {PUBLICATION_STATUSES.map(status => (
-                        <CheckboxItem
-                            key={status}
-                            id={`snr-filter-publication-status-${status}`}
-                            value={status}
-                            label={t(`label.filterBar.publicationStatuses.${status}`)}
-                            checked={values.includes(status)}
-                        />
-                    ))}
-                </CheckboxGroup>
-            </div>
-            <Typography variant="caption">{t('label.filterBar.publicationStatusHint')}</Typography>
+/** A list of values to tick, such as the publication statuses: the filter keeps the items that hold one of them */
+const ValuesSelector = <T extends string>({name, label, hint, choices, labelOf, values, onChange}: ValuesSelectorProps<T>) => (
+    <div className={styles.selectorFields}>
+        <div className={styles.choiceOptions} role="group" aria-label={label}>
+            <CheckboxGroup
+                name={name}
+                onChange={(_event, value, checked) => {
+                    const choice = value as T;
+                    onChange(checked ? [...values, choice] : values.filter(candidate => candidate !== choice));
+                }}
+            >
+                {choices.map(choice => (
+                    <CheckboxItem
+                        key={choice}
+                        id={`${name}-${choice}`}
+                        value={choice}
+                        label={labelOf(choice)}
+                        checked={values.includes(choice)}
+                    />
+                ))}
+            </CheckboxGroup>
         </div>
-    );
-};
+        <Typography variant="caption">{hint}</Typography>
+    </div>
+);
 
 interface DateRangeSelectorProps {
     readonly from?: string;
@@ -325,9 +331,13 @@ export const FilterBar = ({filters, nodeTypes, hasNodeTypesError, siteKey, langu
         .map(value => nodeTypes.find(option => option.value === value)?.label || value)
         .join(t('label.filterBar.valueSeparator'));
 
-    const publicationStatusesLabel = (values: ReadonlyArray<PublicationStatus> = []) => PUBLICATION_STATUSES
-        .filter(status => values.includes(status))
-        .map(status => t(`label.filterBar.publicationStatuses.${status}`))
+    const publicationStatusLabel = (status: string) => t(`label.filterBar.publicationStatuses.${status}`);
+    const lockStatusLabel = (status: string) => t(`label.filterBar.lockStatuses.${status}`);
+    const workInProgressLabel = (value: string) => t(`label.filterBar.workInProgressValues.${value}`);
+    // The ticked values in the order of the list
+    const valuesLabel = <T extends string>(choices: ReadonlyArray<T>, labelOf: (value: T) => string, values: ReadonlyArray<T> = []) => choices
+        .filter(choice => values.includes(choice))
+        .map(labelOf)
         .join(t('label.filterBar.valueSeparator'));
 
     const filter = (key: FilterKey, label: string, valueLabel: string, selector: CollectionBarFilter['selector']): CollectionBarFilter => ({
@@ -348,9 +358,36 @@ export const FilterBar = ({filters, nodeTypes, hasNodeTypesError, siteKey, langu
         />
     );
     const publicationStatusSelector = (
-        <PublicationStatusSelector
+        <ValuesSelector
+            name="snr-filter-publication-status"
+            label={t('label.filterBar.publicationStatus')}
+            hint={t('label.filterBar.publicationStatusHint')}
+            choices={PUBLICATION_STATUSES}
+            labelOf={publicationStatusLabel}
             values={filters.publicationStatuses || []}
             onChange={values => edit('publicationStatus', {publicationStatuses: values})}
+        />
+    );
+    const lockStatusSelector = (
+        <ValuesSelector
+            name="snr-filter-lock-status"
+            label={t('label.filterBar.lock')}
+            hint={t('label.filterBar.lockHint')}
+            choices={LOCK_STATUSES}
+            labelOf={lockStatusLabel}
+            values={filters.lockStatuses || []}
+            onChange={values => edit('lockStatus', {lockStatuses: values})}
+        />
+    );
+    const workInProgressSelector = (
+        <ValuesSelector
+            name="snr-filter-work-in-progress"
+            label={t('label.filterBar.workInProgress')}
+            hint={t('label.filterBar.workInProgressHint')}
+            choices={WORK_IN_PROGRESS}
+            labelOf={workInProgressLabel}
+            values={filters.workInProgress || []}
+            onChange={values => edit('workInProgress', {workInProgress: values})}
         />
     );
     const createdSelector = (
@@ -382,7 +419,9 @@ export const FilterBar = ({filters, nodeTypes, hasNodeTypesError, siteKey, langu
     const collectionFilters = [
         filter('contentType', t('label.filterBar.contentType'), nodeTypesLabel(filters.nodeTypes), contentTypeSelector),
         filter('path', t('label.filterBar.path'), filters.path || '', pathSelector),
-        filter('publicationStatus', t('label.filterBar.publicationStatus'), publicationStatusesLabel(filters.publicationStatuses), publicationStatusSelector),
+        filter('publicationStatus', t('label.filterBar.publicationStatus'), valuesLabel(PUBLICATION_STATUSES, publicationStatusLabel, filters.publicationStatuses), publicationStatusSelector),
+        filter('lockStatus', t('label.filterBar.lock'), valuesLabel(LOCK_STATUSES, lockStatusLabel, filters.lockStatuses), lockStatusSelector),
+        filter('workInProgress', t('label.filterBar.workInProgress'), valuesLabel(WORK_IN_PROGRESS, workInProgressLabel, filters.workInProgress), workInProgressSelector),
         filter('created', t('label.filterBar.created'), dateRangeLabel(t, filters.createdAfter, filters.createdBefore, locale), createdSelector),
         filter('modified', t('label.filterBar.modified'), dateRangeLabel(t, filters.modifiedAfter, filters.modifiedBefore, locale), modifiedSelector)
     ];

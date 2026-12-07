@@ -31,6 +31,13 @@ public class ItemLocksTest {
     }
 
     @Test
+    public void aLockNamesItsOwnerAndItsKind() {
+        assertEquals("snr-editor", ItemLocks.ownerOf("snr-editor:user"));
+        assertEquals(ItemLocks.Kind.PUBLICATION_WORKFLOW, ItemLocks.kindOfLocks(Arrays.asList("root:deletion", "root:validation")));
+        assertEquals(ItemLocks.Kind.OTHER, ItemLocks.kindOfLocks(Collections.singletonList("root:user")));
+    }
+
+    @Test
     public void theMessageSaysWhatToDo() {
         assertEquals("This item waits for publication approval: replace once the workflow ends",
                 new ItemLocks.ItemLockedException(ItemLocks.Kind.PUBLICATION_WORKFLOW).getMessage());

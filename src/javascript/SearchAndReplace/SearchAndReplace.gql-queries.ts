@@ -12,8 +12,14 @@ export const SEARCH_NODES_QUERY = gql`
                     displayName
                     nodeType
                     nodeTypeLabel
+                    created
                     lastModified
                     publicationStatus
+                    lockStatus
+                    lockKind
+                    lockOwners
+                    workInProgress
+                    workInProgressLanguages
                     parentContainerPath
                     matchingProperties {
                         name

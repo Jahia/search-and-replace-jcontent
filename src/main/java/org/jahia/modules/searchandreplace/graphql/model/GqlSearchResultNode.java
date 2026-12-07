@@ -22,6 +22,11 @@ public class GqlSearchResultNode {
     private String parentPath;
     private String parentContainerPath;
     private GqlPublicationStatus publicationStatus;
+    private GqlLockStatus lockStatus;
+    private GqlLockKind lockKind;
+    private List<String> lockOwners;
+    private GqlWorkInProgress workInProgress;
+    private List<String> workInProgressLanguages;
     private List<GqlPropertyMatch> matchingProperties;
 
     public GqlSearchResultNode() {
@@ -132,6 +137,61 @@ public class GqlSearchResultNode {
 
     public void setPublicationStatus(GqlPublicationStatus publicationStatus) {
         this.publicationStatus = publicationStatus;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("Whether the item, or its translation in the language of the search, is locked for the user of the "
+            + "search, as the lock filter reads it")
+    public GqlLockStatus getLockStatus() {
+        return lockStatus;
+    }
+
+    public void setLockStatus(GqlLockStatus lockStatus) {
+        this.lockStatus = lockStatus;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("What locks the item: a user, a publication workflow or a mark for deletion. Null when the item is "
+            + "not locked, or when its lock cannot be read.")
+    public GqlLockKind getLockKind() {
+        return lockKind;
+    }
+
+    public void setLockKind(GqlLockKind lockKind) {
+        this.lockKind = lockKind;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("The users who hold a user lock of the item or of its translation in the language of the search, "
+            + "such as root. Empty when no user does.")
+    public List<String> getLockOwners() {
+        return lockOwners;
+    }
+
+    public void setLockOwners(List<String> lockOwners) {
+        this.lockOwners = lockOwners;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("The work in progress of the item in the language of the search, as the work in progress filter "
+            + "reads it")
+    public GqlWorkInProgress getWorkInProgress() {
+        return workInProgress;
+    }
+
+    public void setWorkInProgress(GqlWorkInProgress workInProgress) {
+        this.workInProgress = workInProgress;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("The languages of an item in work in progress per language, such as en and fr. Empty for an item "
+            + "in work in progress for all its content, or not in work in progress.")
+    public List<String> getWorkInProgressLanguages() {
+        return workInProgressLanguages;
+    }
+
+    public void setWorkInProgressLanguages(List<String> workInProgressLanguages) {
+        this.workInProgressLanguages = workInProgressLanguages;
     }
 
     @GraphQLField

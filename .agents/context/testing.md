@@ -102,10 +102,17 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   in French; the Current status column with the badge, label and colour of each status, its sort, the
   whole badge in English and French at 1600, 1280 and 880 px, and a published item shown Modified after a
   Replace in the UI, as jContent's `aggregatedPublicationInfo` reads it.
+- `ui-lock-wip.spec.ts`: the lock and the work in progress of items locked by the user, by another user,
+  by a publication workflow and by a mark for deletion, and in work in progress for all content, for
+  English, for French and for both, read by `searchNodes` and filtered on the server, alone and with the
+  publication status filter; the Lock, Work in progress and Created columns, their chips, colours and
+  tooltips in English and French, the work in progress read in the language of the search, their sort,
+  and the whole chips at 1600, 1280 and 880 px; the two filters in the bar by default, their values,
+  hints and chips in English and French, alone and with the Publication status filter.
 - `ui-table-scroll.spec.ts`: the minimum width of each column in English and French, at 880 px with the
   side panel closed and open, at 1600 and 1280 px, the table that scrolls sideways while the page does
-  not, the header above its columns on both edges, the layout of a 1920 px window as before (no
-  scrollbar, header sticky to the page), the eye and the three dots pinned at the right edge of the box
+  not, the header above its columns on both edges, the layout of a 2560 px window (no scrollbar,
+  header sticky to the page), the eye and the three dots pinned at the right edge of the box
   from its first paint, and sort, eye, row menu, selection and pages while scrolled.
 - Fixture sites use `dx-base-demo-templates`; set `CYPRESS_SNR_TEMPLATE_SET` on an instance without it.
 

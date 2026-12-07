@@ -8,7 +8,6 @@ import org.apache.commons.lang.StringEscapeUtils;
 import org.apache.commons.lang.StringUtils;
 import org.jahia.api.Constants;
 import org.jahia.modules.searchandreplace.graphql.model.*;
-import org.jahia.modules.searchandreplace.service.ItemLocks;
 import org.jahia.modules.searchandreplace.service.ReplaceEngine;
 import org.jahia.modules.searchandreplace.service.RichTextLinks;
 import org.jahia.modules.searchandreplace.service.TextFields;
@@ -683,16 +682,30 @@ public class SearchAndReplaceQueries {
                 matches.put(SYSTEM_NAME_PROPERTY, systemName);
             }
             List<GqlPropertyMatch> matchingProperties = new ArrayList<>(matches.values());
-            // The publication status costs the most to read: only for an item with a match
+            // The states cost more to read than the text: only for an item with a match, the publication status last
             if (matchingProperties.isEmpty()) {
                 return null;
             }
+            GqlWorkInProgress workInProgress = WorkInProgressStatuses.read(node, language);
+            if (!matches(workInProgress, filters != null ? filters.getWorkInProgress() : null)) {
+                return null;
+            }
+            LockStatuses.Lock lock = LockStatuses.read(node);
+            if (!matches(lock.status, filters != null ? filters.getLockStatuses() : null)) {
+                return null;
+            }
             GqlPublicationStatus publicationStatus = PublicationStatuses.read(node, language);
-            if (!matchesPublicationStatus(publicationStatus, filters)) {
+            if (!matches(publicationStatus, filters != null ? filters.getPublicationStatuses() : null)) {
                 return null;
             }
             resultNode.setPublicationStatus(publicationStatus);
-            markLocked(node, matchingProperties);
+            resultNode.setLockStatus(lock.status);
+            resultNode.setLockKind(lock.kind);
+            resultNode.setLockOwners(lock.owners);
+            resultNode.setWorkInProgress(workInProgress);
+            resultNode.setWorkInProgressLanguages(workInProgress == GqlWorkInProgress.LANGUAGE
+                    ? WorkInProgressStatuses.languagesOf(node) : Collections.emptyList());
+            markLocked(lock, matchingProperties);
             resultNode.setMatchingProperties(matchingProperties);
             return resultNode;
 
@@ -762,21 +775,11 @@ public class SearchAndReplaceQueries {
      * Marks the replaceable matches of an item locked against the user with its lock: the replacement refuses the item.
      * A lock that cannot be read counts as a lock.
      */
-    private static void markLocked(JCRNodeWrapper item, List<GqlPropertyMatch> matches) {
-        if (matches.stream().noneMatch(GqlPropertyMatch::isReplaceable)) {
+    private static void markLocked(LockStatuses.Lock lock, List<GqlPropertyMatch> matches) {
+        if (lock.status != GqlLockStatus.LOCKED) {
             return;
         }
-        GqlNotReplaceableReason reason;
-        try {
-            ItemLocks.Kind kind = ItemLocks.lockOf(item);
-            reason = kind != null ? notReplaceableOf(kind) : null;
-        } catch (RepositoryException e) {
-            logger.warn("Cannot read the locks of {}: {}", item.getPath(), e.getMessage());
-            reason = GqlNotReplaceableReason.LOCKED;
-        }
-        if (reason == null) {
-            return;
-        }
+        GqlNotReplaceableReason reason = notReplaceableOf(lock.kind);
         for (GqlPropertyMatch match : matches) {
             if (match.isReplaceable()) {
                 match.setReplaceable(false);
@@ -786,15 +789,11 @@ public class SearchAndReplaceQueries {
         }
     }
 
-    private static GqlNotReplaceableReason notReplaceableOf(ItemLocks.Kind kind) {
-        switch (kind) {
-            case PUBLICATION_WORKFLOW:
-                return GqlNotReplaceableReason.PUBLICATION_WORKFLOW;
-            case MARKED_FOR_DELETION:
-                return GqlNotReplaceableReason.MARKED_FOR_DELETION;
-            default:
-                return GqlNotReplaceableReason.LOCKED;
+    private static GqlNotReplaceableReason notReplaceableOf(GqlLockKind kind) {
+        if (kind == GqlLockKind.PUBLICATION_WORKFLOW) {
+            return GqlNotReplaceableReason.PUBLICATION_WORKFLOW;
         }
+        return kind == GqlLockKind.MARKED_FOR_DELETION ? GqlNotReplaceableReason.MARKED_FOR_DELETION : GqlNotReplaceableReason.LOCKED;
     }
 
     /** Whether the property filter of the search, if any, names the property. */
@@ -1000,12 +999,9 @@ public class SearchAndReplaceQueries {
         return StringUtils.trimToNull(node.getProperty("jcr:title").getString());
     }
 
-    /** Whether the status is one of the publication statuses of the filter, or the filter names none. */
-    private static boolean matchesPublicationStatus(GqlPublicationStatus status, GqlSearchFiltersInput filters) {
-        if (filters == null || filters.getPublicationStatuses() == null) {
-            return true;
-        }
-        return status != null && filters.getPublicationStatuses().contains(status);
+    /** Whether the value is one of the values of a filter, or the filter names none. */
+    private static <T> boolean matches(T value, List<T> filterValues) {
+        return filterValues == null || (value != null && filterValues.contains(value));
     }
 
     private boolean matchesDateFilters(JCRNodeWrapper node,

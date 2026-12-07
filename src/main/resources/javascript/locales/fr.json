@@ -66,6 +66,8 @@
     "openParent": "Ouvrir le parent : {{path}}",
     "created": "Créé",
     "currentStatus": "Statut actuel",
+    "lock": "Verrouillage",
+    "workInProgress": "Travail en cours",
     "modified": "Modifié",
     "match": "Correspondance",
     "matchingProperties": "Propriétés Correspondantes",
@@ -141,6 +143,16 @@
     "reasonPublicationWorkflow": "le contenu attend l'approbation de sa publication",
     "reasonMarkedForDeletion": "le contenu est marqué pour suppression",
     "reasonLocked": "un autre utilisateur a verrouillé le contenu",
+    "lockTooltip": {
+      "USER": "Verrouillé par {{owners}}",
+      "UNKNOWN": "Verrouillé",
+      "PUBLICATION_WORKFLOW": "Verrouillé par un workflow de publication",
+      "MARKED_FOR_DELETION": "Verrouillé : marqué pour suppression"
+    },
+    "workInProgressTooltip": {
+      "ALL_CONTENT": "Travail en cours : tout le contenu (propriétés communes et internationalisées)",
+      "LANGUAGE": "Travail en cours : {{languages}} (propriétés communes exclues)"
+    },
     "failure": {
       "publicationWorkflow": "Ce contenu attend l'approbation de sa publication : remplacez une fois le workflow terminé.",
       "markedForDeletion": "Ce contenu est marqué pour suppression : restaurez-le dans jContent avant de remplacer.",
@@ -194,6 +206,20 @@
         "MARKED_FOR_DELETION": "Marqué pour suppression",
         "PUBLISHED": "Publié",
         "MODIFIED": "Modifié"
+      },
+      "lock": "Verrouillage",
+      "lockHint": "Dans la langue de la recherche. Verrouillé : vous ne pouvez pas modifier l'élément, et un remplacement l'ignore.",
+      "lockStatuses": {
+        "NOT_LOCKED": "Non verrouillé",
+        "LOCKED_BY_ME": "Verrouillé par moi",
+        "LOCKED": "Verrouillé"
+      },
+      "workInProgress": "Travail en cours",
+      "workInProgressHint": "Dans la langue de la recherche, tel que jContent l'affiche. Cette langue : les textes de cette langue, pas les propriétés communes.",
+      "workInProgressValues": {
+        "OFF": "Désactivé",
+        "LANGUAGE": "Cette langue",
+        "ALL_CONTENT": "Tout le contenu"
       }
     }
   }

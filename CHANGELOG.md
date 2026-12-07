@@ -179,6 +179,26 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   to the side panel, the results keep half of the width, so the panel gives way in a narrow window: 582 px
   instead of 600 at 1600 px, 222 px at 880 px. In French at 880 px, the Search button no longer leaves the
   search card (Jahia/search-and-replace-jcontent#104).
+- The results table has three columns between Current status and Modified, and the filter bar two filters
+  after Publication status, shown by default (Jahia/search-and-replace-jcontent#108):
+  - Lock ("Verrouillage"): nothing for an item that is not locked, as in jContent, else a grey chip with a
+    lock. "Locked by me" means the editor holds the lock, so a replacement still changes the item.
+    "Locked" means the editor cannot edit the item, so a replacement skips it; the chip is red on an item
+    marked for deletion. The tooltip names the lock: "Locked by snr-editor", "Locked by a publication
+    workflow" or "Locked: marked for deletion".
+  - Work in progress ("Travail en cours"), in the language of the search: nothing when it is off, else a
+    yellow chip with a wrench, "All content" or "This language", with jContent's tooltip, such as "Work in
+    progress: en, fr (excluding non-localized properties)". An item in work in progress in French only
+    shows nothing in an English search.
+  - Created ("Créé"): when the item was created, in the format and the time zone of Modified.
+  - The Lock filter keeps Not locked, Locked by me or Locked, and the Work in progress filter keeps Off,
+    This language or All content. The server applies them, as it applies the Publication status filter.
+    Example: Lock "Not locked" with Publication status "Published" keeps the published items that a
+    replacement can change.
+  - Lock sorts Not locked, Locked by me, Locked. Work in progress sorts Off, This language, All content.
+    Created sorts by date. Lock holds the whole chip "Locked by me" (144 px) or "Verrouillé par moi"
+    (160 px), and Work in progress its whole header with its sort arrow (168 px). With the three columns,
+    the table needs about 1870 px (1920 px in French).
 
 - A row whose item is locked cannot be selected, and says why: the item waits for publication approval,
   it is marked for deletion, or another user locked it (Jahia/search-and-replace-jcontent#83). An item
@@ -210,6 +230,15 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
 - `SearchAndReplaceSearchResultNode` has `publicationStatus`, the status of the item in the language of
   the search, as the `publicationStatuses` filter reads it; null for an item in no such state
   (Jahia/search-and-replace-jcontent#102).
+- `SearchAndReplaceSearchFiltersInput` has `lockStatuses`, a list of the new enum
+  `SearchAndReplaceLockStatus` (`NOT_LOCKED`, `LOCKED_BY_ME`, `LOCKED`), and `workInProgress`, a list of
+  the new enum `SearchAndReplaceWorkInProgress` (`OFF`, `LANGUAGE`, `ALL_CONTENT`). The search keeps a
+  result with one of them, for the user of the search and in its language
+  (Jahia/search-and-replace-jcontent#108).
+- `SearchAndReplaceSearchResultNode` has `lockStatus` and `workInProgress`, as these filters read them,
+  `lockKind`, of the new enum `SearchAndReplaceLockKind` (`USER`, `PUBLICATION_WORKFLOW`,
+  `MARKED_FOR_DELETION`), `lockOwners`, the users who hold a user lock, and `workInProgressLanguages`
+  (Jahia/search-and-replace-jcontent#108).
 - The server applies the filters. graphql-java-annotations built `SearchAndReplaceSearchFiltersInput`
   through its no-argument constructor, so every filter reached `searchNodes` empty; the screen only
   filtered the 200 rows it held. The input now has one constructor with a parameter per field.

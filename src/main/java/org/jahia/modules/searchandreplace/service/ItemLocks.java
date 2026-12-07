@@ -65,7 +65,7 @@ public final class ItemLocks {
             node.checkLock();
             return null;
         } catch (LockException e) {
-            return kindOf(lockTypes(node));
+            return kindOfLocks(locksOf(node));
         }
     }
 
@@ -81,19 +81,40 @@ public final class ItemLocks {
         }
     }
 
-    /** The types of the locks of the item and of its translation in the language of the session. */
-    private static List<String> lockTypes(JCRNodeWrapper node) throws RepositoryException {
+    /**
+     * The locks of the item and of its translation in the language of the session, as Jahia names them in
+     * {@code j:lockTypes}: {@code owner:type}, such as {@code root:user} or {@code root:validation}. Empty when the item
+     * holds no lock.
+     */
+    public static List<String> locksOf(JCRNodeWrapper node) throws RepositoryException {
         Locale locale = node.getSession().getLocale();
-        List<String> types = new ArrayList<>();
+        List<String> locks = new ArrayList<>();
         for (Map.Entry<String, List<String>> entry : node.getLockInfos().entrySet()) {
             if (entry.getKey() == null || (locale != null && entry.getKey().equals(locale.toString()))) {
-                for (String info : entry.getValue()) {
-                    types.add(StringUtils.substringAfterLast(info, ":").trim());
-                }
+                locks.addAll(entry.getValue());
             }
         }
-        return types;
+        return locks;
     }
+
+    /** The owner of a lock of {@link #locksOf}: the part before the type. */
+    public static String ownerOf(String lock) {
+        return StringUtils.substringBeforeLast(lock, ":").trim();
+    }
+
+    /** What locks of {@link #locksOf} are: a publication workflow first, then a mark for deletion, or another lock. */
+    public static Kind kindOfLocks(Collection<String> locks) {
+        List<String> types = new ArrayList<>();
+        for (String lock : locks) {
+            types.add(typeOf(lock));
+        }
+        return kindOf(types);
+    }
+
+    private static String typeOf(String lock) {
+        return StringUtils.substringAfterLast(lock, ":").trim();
+    }
+
 
     /** A workflow first: an item marked for deletion may also wait for the approval of that deletion. */
     static Kind kindOf(Collection<String> lockTypes) {

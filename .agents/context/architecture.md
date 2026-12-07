@@ -219,6 +219,18 @@
   still shows the widest column (302 px), so the eye stays reachable; the box then keeps a scroll padding of
   their width, so a cell that the browser scrolls into view, for the focus or a find, stops left of them. Beside the side panel, the results
   card keeps half of the row: at 880 px the panel gives way to 222 px rather than leave the table no room.
+- 2026-12-07: the Lock and Work in progress columns and filters, and the Created column
+  (Jahia/search-and-replace-jcontent#108). The lock is the one `ItemLocks` reads before a replacement:
+  Jahia's `checkLock()` in the session of the search decides `LOCKED`, and the `j:lockTypes` entries of the
+  item and of its translation in the language of the search give the kind and the owners. A user lock that
+  the user holds reads `LOCKED_BY_ME`, and a deletion lock reads `LOCKED` even for the user who marked the
+  item, since `checkLock()` refuses it. A workflow lock names no owner. Work in progress reads
+  `j:workInProgressStatus` and `j:workInProgressLanguages`; the older `j:workInProgress` boolean is not read
+  (not tested). The search reads both for every item with a match, then applies the filters in the order
+  work in progress, lock, publication status, so the publication info, the costliest read (#93), comes
+  last. Their cost on many results is not measured. Created is the existing `created` field: a translation
+  holds no `jcr:created` on Jahia 8.2, so it shows the item's. With every column shown, the table needs
+  1873 px (1921 px in French), more than a window 1920 px wide gives it.
 - 2026-12-05: a selection line says what the selection holds beyond the page, and selects every result
   (Jahia/search-and-replace-jcontent#95). Its rules are `selectionLineOf`: the first that matches wins,
   and only the rows that can be replaced count. The header checkbox shows the page shown: Moonstone's
