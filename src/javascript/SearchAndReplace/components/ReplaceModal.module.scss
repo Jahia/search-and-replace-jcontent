@@ -51,11 +51,12 @@ $modal-margin: 32px;
     flex: none;
 }
 
-// The search term, the replacement term and the Preview button on one line, which wraps on a narrow screen
+// The search term, the replacement term and the Preview button on one line, which wraps on a narrow screen.
+// Both fields start at the top, so their labels and inputs line up above the option of the replacement.
 .termsRow {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: var(--moon-spacing-medium, 16px);
 }
 
@@ -65,6 +66,31 @@ $modal-margin: 32px;
     flex: 0 1 360px;
     gap: $spacing-unit;
     min-width: 0;
+}
+
+// The replacement field, the Preview button right after it, and the option of the replacement under the field
+.replacementField {
+    display: grid;
+    flex: 0 1 auto;
+    grid-template-columns: minmax(0, 360px) auto;
+    gap: $spacing-unit var(--moon-spacing-medium, 16px);
+    align-items: center;
+    min-width: 0;
+}
+
+.replacementLabel {
+    grid-column: 1 / -1;
+}
+
+// The case options under the replacement field, then the line that says why they do not apply
+.replacementCase {
+    display: grid;
+    grid-column: 1;
+    gap: $spacing-unit;
+}
+
+.replacementCaseHint {
+    color: var(--color-gray, #6e6e6e);
 }
 
 .previewCard {

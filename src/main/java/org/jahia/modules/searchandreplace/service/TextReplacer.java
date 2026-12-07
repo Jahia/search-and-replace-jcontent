@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  * comments and the content of {@code script} and {@code style} elements are never changed. A {@code >}
  * inside a quoted attribute value belongs to its tag. In rich text, a match never starts or ends inside a
  * character reference such as {@code &#39;}.
- * Ignoring case, each occurrence gets the replacement in its own case ({@link ReplacementCase}). With whole words
+ * When asked to keep the case, each occurrence gets the replacement in its own case ({@link ReplacementCase}). With whole words
  * ({@link Words}), an occurrence inside a longer word is left as it is; in rich text, a character reference that stands
  * for a letter, such as {@code &eacute;}, belongs to the word.
  * A regular expression runs for at most {@link #REGEX_TIMEOUT_MILLIS} on one value, and for at most
@@ -203,19 +203,21 @@ public final class TextReplacer {
      * @see #apply(String, String, String, Mode, TextFields.Kind)
      */
     public static Result apply(String value, String term, String replacement, Mode mode, TextFields.Kind kind, RegexBudget budget) {
-        return apply(value, term, replacement, mode, false, kind, budget);
+        return apply(value, term, replacement, mode, false, false, kind, budget);
     }
 
     /**
      * Replaces every occurrence of the term in the value, as a whole word when {@code wholeWord} is true
-     * ({@link Words}), and counts the occurrences it changed.
+     * ({@link Words}), in the case of each occurrence when {@code keepCase} is true ({@link ReplacementCase}), and counts
+     * the occurrences it changed.
      *
      * @param wholeWord whether an occurrence inside a longer word is left as it is
+     * @param keepCase  whether each occurrence gets the replacement in its own case, instead of as typed
      * @see #apply(String, String, String, Mode, TextFields.Kind, RegexBudget)
      */
-    public static Result apply(String value, String term, String replacement, Mode mode, boolean wholeWord, TextFields.Kind kind,
-                               RegexBudget budget) {
-        return run(value, term, replacement, mode, wholeWord, kind, budget, true);
+    public static Result apply(String value, String term, String replacement, Mode mode, boolean wholeWord, boolean keepCase,
+                               TextFields.Kind kind, RegexBudget budget) {
+        return run(value, term, replacement, mode, wholeWord, keepCase, kind, budget, true);
     }
 
     /**
@@ -226,29 +228,29 @@ public final class TextReplacer {
      * @return the number of occurrences the replacement changes, 0 when nothing changes
      */
     public static int count(String value, String term, String replacement, Mode mode, TextFields.Kind kind, RegexBudget budget) {
-        return count(value, term, replacement, mode, false, kind, budget);
+        return count(value, term, replacement, mode, false, false, kind, budget);
     }
 
     /**
-     * Counts the occurrences that {@link #apply(String, String, String, Mode, boolean, TextFields.Kind, RegexBudget)}
+     * Counts the occurrences that {@link #apply(String, String, String, Mode, boolean, boolean, TextFields.Kind, RegexBudget)}
      * changes in the value, without building the new value.
      *
      * @return the number of occurrences the replacement changes, 0 when nothing changes
      */
-    public static int count(String value, String term, String replacement, Mode mode, boolean wholeWord, TextFields.Kind kind,
-                            RegexBudget budget) {
-        return run(value, term, replacement, mode, wholeWord, kind, budget, false).getOccurrences();
+    public static int count(String value, String term, String replacement, Mode mode, boolean wholeWord, boolean keepCase,
+                            TextFields.Kind kind, RegexBudget budget) {
+        return run(value, term, replacement, mode, wholeWord, keepCase, kind, budget, false).getOccurrences();
     }
 
-    private static Result run(String value, String term, String replacement, Mode mode, boolean wholeWord, TextFields.Kind kind,
-                              RegexBudget budget, boolean build) {
+    private static Result run(String value, String term, String replacement, Mode mode, boolean wholeWord, boolean keepCase,
+                              TextFields.Kind kind, RegexBudget budget, boolean build) {
         if (value == null || term == null || term.isEmpty()) {
             return new Result(value, 0);
         }
         long start = System.nanoTime();
         try {
             Output output = new Output(maxLength(value), build ? new StringBuilder(value.length()) : null);
-            Rule rule = new Rule(term, replacement == null ? "" : replacement, mode, wholeWord, kind == TextFields.Kind.HTML);
+            Rule rule = new Rule(term, replacement == null ? "" : replacement, mode, wholeWord, keepCase, kind == TextFields.Kind.HTML);
             return replaceValue(value, rule, budget.deadlineFrom(start), output);
         } finally {
             budget.spend(System.nanoTime() - start);
@@ -256,9 +258,10 @@ public final class TextReplacer {
     }
 
     /**
-     * How the occurrences of a term are found and replaced in one value. With {@link Mode#CASE_INSENSITIVE}, each
-     * occurrence gets the replacement in its own case ({@link ReplacementCase}), unless the replacement differs from the
-     * term only by its case: the editor then changes the case, and every occurrence gets the replacement as typed.
+     * How the occurrences of a term are found and replaced in one value. When asked to keep the case, with
+     * {@link Mode#CASE_INSENSITIVE}, each occurrence gets the replacement in its own case ({@link ReplacementCase}), unless
+     * the replacement differs from the term only by its case: the editor then changes the case, and every occurrence gets
+     * the replacement as typed.
      */
     private static final class Rule {
         private final Pattern pattern;
@@ -268,12 +271,12 @@ public final class TextReplacer {
         private final String replacement;
         private final boolean keepCase;
 
-        private Rule(String term, String replacement, Mode mode, boolean wholeWord, boolean html) {
+        private Rule(String term, String replacement, Mode mode, boolean wholeWord, boolean keepCase, boolean html) {
             this.mode = mode == null ? Mode.CASE_INSENSITIVE : mode;
             this.wholeWord = wholeWord;
             this.html = html;
             this.replacement = replacement;
-            this.keepCase = this.mode == Mode.CASE_INSENSITIVE && !replacement.equalsIgnoreCase(term);
+            this.keepCase = keepCase && this.mode == Mode.CASE_INSENSITIVE && !replacement.equalsIgnoreCase(term);
             if (this.mode == Mode.REGEX) {
                 pattern = Pattern.compile(term);
                 return;

@@ -189,7 +189,7 @@ public class TextReplacerTest {
         String value = "<!-- acme --><p class=\"acme\">Acme <a href=\"/acme\">acme</a></p><script>acme()</script><p>ACME &amp; co</p>";
         TextReplacer.Result result = TextReplacer.apply(value, "acme", "Globex", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML);
         assertEquals(3, result.getOccurrences());
-        assertEquals("<!-- acme --><p class=\"acme\">Globex <a href=\"/acme\">Globex</a></p><script>acme()</script><p>GLOBEX &amp; co</p>",
+        assertEquals("<!-- acme --><p class=\"acme\">Globex <a href=\"/acme\">Globex</a></p><script>acme()</script><p>Globex &amp; co</p>",
                 result.getValue());
         assertEquals(1, occurrences("<p>Tom &amp; Jerry</p>", "&", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.HTML));
     }
@@ -316,32 +316,89 @@ public class TextReplacerTest {
         html("<p>" + "e".repeat(20_000) + "</p>", "e", "&");
     }
 
+    private static final String PLAIN_CASES = "Dwarves, DWARVES and dwarves";
+    private static final String RICH_CASES = "<p>Dwarves <strong>DWARVES</strong> dwarves</p>";
+
+    // The replacement in the case of each occurrence, the editor's option "Keep original case"
+    private static TextReplacer.Result keepingCase(String value, String term, String replacement, TextReplacer.Mode mode, TextFields.Kind kind) {
+        return TextReplacer.apply(value, term, replacement, mode, false, true, kind, new TextReplacer.RegexBudget());
+    }
+
     private static String keepingCase(String value, String term, String replacement, TextFields.Kind kind) {
-        return TextReplacer.replace(value, term, replacement, TextReplacer.Mode.CASE_INSENSITIVE, kind);
+        return keepingCase(value, term, replacement, TextReplacer.Mode.CASE_INSENSITIVE, kind).getValue();
     }
 
     @Test
-    public void writesTheReplacementInTheCaseOfEachOccurrenceWhenItIgnoresCase() {
-        assertEquals("Dwarve, DWARVE and dwarve", keepingCase("Dwarf, DWARF and dwarf", "dwarf", "dwarve", TextFields.Kind.PLAIN));
-        assertEquals("<p>Dwarve, DWARVE and dwarve</p>", keepingCase("<p>Dwarf, DWARF and dwarf</p>", "dwarf", "dwarve", TextFields.Kind.HTML));
-        // A lower-case occurrence takes the replacement as typed, so a brand keeps its capital
-        assertEquals("Jahia and Jahia, JAHIA", keepingCase("acme and Acme, ACME", "acme", "Jahia", TextFields.Kind.PLAIN));
+    public void writesTheReplacementAsTypedByDefault() {
+        assertEquals("elves, elves and elves", TextReplacer.replace(PLAIN_CASES, "dwarves", "elves", TextReplacer.Mode.CASE_INSENSITIVE,
+                TextFields.Kind.PLAIN));
+        assertEquals("<p>Elves <strong>Elves</strong> Elves</p>", TextReplacer.replace(RICH_CASES, "dwarves", "Elves",
+                TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML));
+        TextReplacer.Result asTyped = TextReplacer.apply(PLAIN_CASES, "dwarves", "wood elves", TextReplacer.Mode.CASE_INSENSITIVE, false, false,
+                TextFields.Kind.PLAIN, new TextReplacer.RegexBudget());
+        assertEquals("wood elves, wood elves and wood elves", asTyped.getValue());
+        assertEquals(3, asTyped.getOccurrences());
+    }
+
+    @Test
+    public void keepsTheCaseOfEachOccurrenceInPlainAndRichText() {
+        assertEquals("Elves, ELVES and elves", keepingCase(PLAIN_CASES, "dwarves", "elves", TextFields.Kind.PLAIN));
+        assertEquals("<p>Elves <strong>ELVES</strong> elves</p>", keepingCase(RICH_CASES, "dwarves", "elves", TextFields.Kind.HTML));
+        // A lower-case occurrence takes the replacement in lower case, whatever its typed case
+        assertEquals("Elves, ELVES and elves", keepingCase(PLAIN_CASES, "dwarves", "Elves", TextFields.Kind.PLAIN));
+        assertEquals("jahia and Jahia, JAHIA", keepingCase("acme and Acme, ACME", "acme", "Jahia", TextFields.Kind.PLAIN));
+        // Any other occurrence takes the replacement as typed
+        assertEquals("Elves and Elves", keepingCase("dWARVES and DwArVeS", "dwarves", "Elves", TextFields.Kind.PLAIN));
         // The case of an occurrence in rich text ignores its character references
         assertEquals("<p>BARNES &amp; NOBLE</p>", keepingCase("<p>AT&amp;T</p>", "at&t", "Barnes & Noble", TextFields.Kind.HTML));
-        assertEquals("dwarve and Dwarf", TextReplacer.replace("dwarf and Dwarf", "dwarf", "dwarve", TextReplacer.Mode.EXACT_MATCH,
-                TextFields.Kind.PLAIN));
+        assertEquals(3, keepingCase(RICH_CASES, "dwarves", "elves", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML).getOccurrences());
+    }
+
+    @Test
+    public void keepsTheCaseOfEachOccurrenceForAReplacementOfSeveralWords() {
+        assertEquals("Wood elves, WOOD ELVES and wood elves", keepingCase(PLAIN_CASES, "dwarves", "wood elves", TextFields.Kind.PLAIN));
+        // A capital first letter leaves the rest as typed
+        assertEquals("Wood Elves, WOOD ELVES and wood elves", keepingCase(PLAIN_CASES, "dwarves", "Wood Elves", TextFields.Kind.PLAIN));
+        assertEquals("<p>High-elves <strong>HIGH-ELVES</strong> high-elves</p>", keepingCase(RICH_CASES, "dwarves", "high-elves",
+                TextFields.Kind.HTML));
     }
 
     @Test
     public void writesAReplacementThatOnlyChangesTheCaseAsTyped() {
         assertEquals("deathless, deathless and deathless", keepingCase("Deathless, DEATHLESS and deathless", "Deathless", "deathless",
                 TextFields.Kind.PLAIN));
-        assertEquals(2, TextReplacer.apply("Deathless, DEATHLESS and deathless", "Deathless", "deathless", TextReplacer.Mode.CASE_INSENSITIVE,
+        assertEquals(2, keepingCase("Deathless, DEATHLESS and deathless", "Deathless", "deathless", TextReplacer.Mode.CASE_INSENSITIVE,
                 TextFields.Kind.PLAIN).getOccurrences());
+        assertEquals("<p>Deathless <strong>Deathless</strong></p>", TextReplacer.replace("<p>deathless <strong>DEATHLESS</strong></p>",
+                "deathless", "Deathless", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML));
+    }
+
+    @Test
+    public void writesTheReplacementAsTypedWithMatchCaseOrARegularExpression() {
+        assertEquals("elves, DWARVES and dwarves", keepingCase(PLAIN_CASES, "Dwarves", "elves", TextReplacer.Mode.EXACT_MATCH,
+                TextFields.Kind.PLAIN).getValue());
+        assertEquals("<p>elves <strong>DWARVES</strong> dwarves</p>", keepingCase(RICH_CASES, "Dwarves", "elves", TextReplacer.Mode.EXACT_MATCH,
+                TextFields.Kind.HTML).getValue());
+        assertEquals("elves, elves and elves", keepingCase(PLAIN_CASES, "(?i)dwarves", "elves", TextReplacer.Mode.REGEX,
+                TextFields.Kind.PLAIN).getValue());
+    }
+
+    @Test
+    public void countsTheOccurrencesAsTheReplacementInTheirCaseChangesThem() {
+        assertEquals(3, TextReplacer.count(PLAIN_CASES, "dwarves", "elves", TextReplacer.Mode.CASE_INSENSITIVE, false, true,
+                TextFields.Kind.PLAIN, new TextReplacer.RegexBudget()));
+        assertEquals(2, TextReplacer.count("Deathless, DEATHLESS and deathless", "Deathless", "deathless", TextReplacer.Mode.CASE_INSENSITIVE,
+                false, true, TextFields.Kind.PLAIN, new TextReplacer.RegexBudget()));
+    }
+
+    @Test
+    public void keepsTheCaseOfEachWholeWord() {
+        assertEquals("Orc-friend, elves and ORC", TextReplacer.apply("Elf-friend, elves and ELF", "elf", "orc", TextReplacer.Mode.CASE_INSENSITIVE,
+                true, true, TextFields.Kind.PLAIN, new TextReplacer.RegexBudget()).getValue());
     }
 
     private static TextReplacer.Result wholeWords(String value, String term, String replacement, TextReplacer.Mode mode, TextFields.Kind kind) {
-        return TextReplacer.apply(value, term, replacement, mode, true, kind, new TextReplacer.RegexBudget());
+        return TextReplacer.apply(value, term, replacement, mode, true, false, kind, new TextReplacer.RegexBudget());
     }
 
     @Test
@@ -350,10 +407,10 @@ public class TextReplacerTest {
                 TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN);
         assertEquals("The Dwarves, a dwarf, dwarf's axe, dwarve_2", result.getValue());
         assertEquals(2, result.getOccurrences());
-        assertEquals("Orc-friend, elves", wholeWords("Elf-friend, elves", "elf", "orc", TextReplacer.Mode.CASE_INSENSITIVE,
+        assertEquals("orc-friend, elves", wholeWords("Elf-friend, elves", "elf", "orc", TextReplacer.Mode.CASE_INSENSITIVE,
                 TextFields.Kind.PLAIN).getValue());
         // A combining accent belongs to the word
-        assertEquals(0, TextReplacer.count("cafe\u0301", "cafe", "y", TextReplacer.Mode.EXACT_MATCH, true, TextFields.Kind.PLAIN,
+        assertEquals(0, TextReplacer.count("cafe\u0301", "cafe", "y", TextReplacer.Mode.EXACT_MATCH, true, false, TextFields.Kind.PLAIN,
                 new TextReplacer.RegexBudget()));
         // A candidate inside a word does not hide the whole word that overlaps it
         assertEquals("xaa X", wholeWords("xaa aa a", "aa a", "X", TextReplacer.Mode.EXACT_MATCH, TextFields.Kind.PLAIN).getValue());
@@ -364,14 +421,14 @@ public class TextReplacerTest {
 
     @Test
     public void readsACharacterReferenceForALetterAsPartOfTheWordWithWholeWords() {
-        assertEquals("<p>Caf&eacute; and Bar&nbsp;bar</p>", wholeWords("<p>Caf&eacute; and Caf&nbsp;caf</p>", "caf", "bar",
+        assertEquals("<p>Caf&eacute; and bar&nbsp;bar</p>", wholeWords("<p>Caf&eacute; and Caf&nbsp;caf</p>", "caf", "bar",
                 TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML).getValue());
         assertEquals("<p>&eacute;t&eacute; ete</p>", wholeWords("<p>&eacute;t&eacute; ete</p>", "t", "x", TextReplacer.Mode.CASE_INSENSITIVE,
                 TextFields.Kind.HTML).getValue());
         assertEquals("<p>L&#39;X</p>", wholeWords("<p>L&#39;agence</p>", "agence", "X", TextReplacer.Mode.CASE_INSENSITIVE,
                 TextFields.Kind.HTML).getValue());
         // A tag ends a word
-        assertEquals("<p>Dwarve</p>ves", wholeWords("<p>Dwarf</p>ves", "dwarf", "dwarve", TextReplacer.Mode.CASE_INSENSITIVE,
+        assertEquals("<p>dwarve</p>ves", wholeWords("<p>Dwarf</p>ves", "dwarf", "dwarve", TextReplacer.Mode.CASE_INSENSITIVE,
                 TextFields.Kind.HTML).getValue());
     }
 }

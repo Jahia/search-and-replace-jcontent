@@ -5,6 +5,7 @@ export type GraphqlOperation = {
     variables?: {
         properties?: Array<{nodeUuid: string; name: string}>;
         replacementTerm?: string;
+        replacementCase?: string;
         language?: string;
         termToSearch?: string;
         matchCase?: boolean;

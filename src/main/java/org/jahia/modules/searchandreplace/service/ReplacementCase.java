@@ -3,10 +3,11 @@ package org.jahia.modules.searchandreplace.service;
 import java.util.Locale;
 
 /**
- * Writes a replacement in the case of the hit it replaces, for a replacement that ignores case. A hit in capitals
- * gives a replacement in capitals, and a hit with a capital first letter gives a replacement with a capital first
- * letter; any other hit, such as one in lower case, gives the replacement as typed. Replacing "dwarf" with "dwarve"
- * writes "DWARVE" for "DWARF", "Dwarve" for "Dwarf" and "dwarve" for "dwarf". Stateless and thread-safe.
+ * Writes a replacement in the case of the hit it replaces, when the editor keeps the original case. A hit in capitals
+ * gives a replacement in capitals, a hit in lower case a replacement in lower case, and a hit with a capital first
+ * letter a replacement with a capital first letter, the rest as typed; any other hit, such as "McPhone", gives the
+ * replacement as typed. Replacing "dwarves" with "Wood elves" writes "WOOD ELVES" for "DWARVES", "wood elves" for
+ * "dwarves" and "Wood elves" for "Dwarves". Stateless and thread-safe.
  */
 public final class ReplacementCase {
 
@@ -18,11 +19,12 @@ public final class ReplacementCase {
      *
      * @param hit         the text replaced, as an editor reads it: no markup and no character reference
      * @param replacement the replacement as typed
-     * @return the replacement in capitals, with a capital first letter, or as typed
+     * @return the replacement in capitals, in lower case, with a capital first letter, or as typed
      */
     public static String inCaseOf(String hit, String replacement) {
         int letters = 0;
         boolean allUpper = true;
+        boolean allLower = true;
         boolean firstUpper = false;
         boolean restLower = true;
         for (int i = 0; i < hit.length(); i += Character.charCount(hit.codePointAt(i))) {
@@ -32,6 +34,7 @@ public final class ReplacementCase {
             }
             boolean upper = Character.isUpperCase(codePoint) || Character.isTitleCase(codePoint);
             allUpper &= upper;
+            allLower &= Character.isLowerCase(codePoint);
             if (letters == 0) {
                 firstUpper = upper;
             } else {
@@ -41,6 +44,9 @@ public final class ReplacementCase {
         }
         if (letters >= 2 && allUpper) {
             return replacement.toUpperCase(Locale.ROOT);
+        }
+        if (letters >= 1 && allLower) {
+            return replacement.toLowerCase(Locale.ROOT);
         }
         if (letters >= 1 && firstUpper && restLower) {
             return withCapitalFirstLetter(replacement);

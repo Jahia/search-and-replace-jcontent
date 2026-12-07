@@ -523,11 +523,13 @@ describe('Search and replace - jContent app', () => {
         cy.get('#snr-results-heading').should('have.text', '1 résultat : un texte contenant "xury"');
     });
 
-    it('keeps the case of each hit when Match case is off', () => {
+    it('keeps the case of each hit with Keep original case', () => {
         search(admin, siteKey, 'glider');
         cy.get('table tbody tr').should('have.length', 1).find('input[type=checkbox]').click();
         cy.get('[data-snr-role="replace"]').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('possum');
+        cy.contains('[data-snr-role="replacement-case"] label', 'Keep original case').click();
+        cy.get('#snr-replacement-case-keep-original').should('be.checked');
         cy.get('[data-snr-role="preview"]').click();
         cy.get('[data-snr-role="preview-summary"]').should('have.text', '3 occurrences in 1 property in 1 content item');
         cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Glider').click();
@@ -636,7 +638,7 @@ describe('Search and replace - jContent app', () => {
         cy.get('#snr-replacement-term').should('be.focused').type('dhole{enter}');
         cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 1);
         cy.get('[data-snr-role="run-replace"]').should('be.enabled');
-        cy.get('#snr-replacement-term').clear().type('thylacine');
+        cy.get('#snr-replacement-term').clear().type('Thylacine');
         cy.get('[data-snr-role="preview-outdated"]').should('be.visible');
         cy.get('[data-snr-role="run-replace"]').should('be.disabled');
         cy.get('[data-snr-role="preview"]').click();
@@ -645,7 +647,7 @@ describe('Search and replace - jContent app', () => {
         cy.get('[role=dialog]').contains('Thylacine howls at night').should('be.visible');
         cy.get('[data-snr-role="run-replace"]').should('be.enabled').click();
         cy.wait('@replace').its('request.body').then(body => {
-            expect(operationOf(body, 'ReplaceInNodesMutation')?.variables?.replacementTerm, 'the term of the preview shown').to.eq('thylacine');
+            expect(operationOf(body, 'ReplaceInNodesMutation')?.variables?.replacementTerm, 'the term of the preview shown').to.eq('Thylacine');
         });
         cy.get('[role=dialog]').contains('Replace completed successfully!').should('be.visible');
         cy.get('[role=dialog]').invoke('outerWidth').should('be.closeTo', 1440 - 64, 1);
@@ -725,7 +727,7 @@ describe('Search and replace - jContent app', () => {
         cy.get('table tbody tr').should('have.length', 1).find('input[type=checkbox]').click();
         cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
         cy.get('[data-snr-role="replace"]').click();
-        cy.get('input[placeholder="Enter replacement text..."]').type('echidna');
+        cy.get('input[placeholder="Enter replacement text..."]').type('Echidna');
         cy.get('[data-snr-role="preview"]').click();
         cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 1).as('item');
         cy.get('@item').find('[data-snr-role="preview-item-type"]').should('have.text', 'Simple text').and('have.attr', 'title', 'jnt:text');
@@ -831,7 +833,7 @@ describe('Search and replace - jContent app', () => {
         });
         cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 20);
         cy.get('[data-snr-role="preview-summary"]').should('have.text', `${rows} occurrences in ${rows} properties in ${PAGER_ITEMS.length} content items`);
-        cy.get('[role=dialog]').contains(`The replacement applies to the ${PAGER_ITEMS.length} selected items, on every page.`).should('be.visible');
+        cy.get('[data-snr-role="replace-preview"]').should('not.contain.text', 'on every page');
         cy.get('[role=dialog]').contains(`1-20 of ${PAGER_ITEMS.length}`).should('be.visible');
         cy.get('[role=dialog] [data-testid="pagination-button-next-page"]').click();
         cy.wait('@preview').its('request.body').then(body => {

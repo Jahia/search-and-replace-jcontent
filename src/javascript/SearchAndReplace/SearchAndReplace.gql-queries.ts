@@ -112,6 +112,7 @@ export const REPLACE_IN_NODES_MUTATION = gql`
         $language: String!
         $searchMode: SearchAndReplaceSearchMode
         $wordMatch: SearchAndReplaceWordMatch
+        $replacementCase: SearchAndReplaceReplacementCase
     ) {
         searchAndReplace {
             replaceInNodes(
@@ -122,6 +123,7 @@ export const REPLACE_IN_NODES_MUTATION = gql`
                 language: $language
                 searchMode: $searchMode
                 wordMatch: $wordMatch
+                replacementCase: $replacementCase
             ) {
                 successfulNodes
                 unchangedNodes
@@ -150,6 +152,7 @@ export const PREVIEW_REPLACE_QUERY = gql`
         $language: String!
         $searchMode: SearchAndReplaceSearchMode
         $wordMatch: SearchAndReplaceWordMatch
+        $replacementCase: SearchAndReplaceReplacementCase
     ) {
         searchAndReplace {
             previewReplace(
@@ -160,6 +163,7 @@ export const PREVIEW_REPLACE_QUERY = gql`
                 language: $language
                 searchMode: $searchMode
                 wordMatch: $wordMatch
+                replacementCase: $replacementCase
             ) {
                 nodeUuid
                 nodePath
@@ -193,6 +197,7 @@ export const PREVIEW_REPLACE_SUMMARY_QUERY = gql`
         $language: String!
         $searchMode: SearchAndReplaceSearchMode
         $wordMatch: SearchAndReplaceWordMatch
+        $replacementCase: SearchAndReplaceReplacementCase
     ) {
         searchAndReplace {
             previewReplaceSummary(
@@ -203,6 +208,7 @@ export const PREVIEW_REPLACE_SUMMARY_QUERY = gql`
                 language: $language
                 searchMode: $searchMode
                 wordMatch: $wordMatch
+                replacementCase: $replacementCase
             ) {
                 occurrences
                 properties

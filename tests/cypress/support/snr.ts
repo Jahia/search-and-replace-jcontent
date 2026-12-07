@@ -116,20 +116,22 @@ export function props(nodeUuid: string, ...names: string[]): PropertyRef[] {
 }
 
 export const REPLACE = `mutation Replace($siteKey: String!, $properties: [InputSearchAndReplacePropertyRef!]!, $term: String!,
-        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE, $wordMatch: SearchAndReplaceWordMatch) {
+        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE, $wordMatch: SearchAndReplaceWordMatch,
+        $replacementCase: SearchAndReplaceReplacementCase) {
     searchAndReplace {
         replaceInNodes(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
-                language: $language, searchMode: $mode, wordMatch: $wordMatch) {
+                language: $language, searchMode: $mode, wordMatch: $wordMatch, replacementCase: $replacementCase) {
             successfulNodes unchangedNodes failedNodes totalPropertiesUpdated errors { nodeUuid nodePath message reason property propertyLabel maxLength }
         }
     }
 }`;
 
 export const PREVIEW = `query Preview($siteKey: String!, $properties: [InputSearchAndReplacePropertyRef!]!, $term: String!,
-        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE, $wordMatch: SearchAndReplaceWordMatch) {
+        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE, $wordMatch: SearchAndReplaceWordMatch,
+        $replacementCase: SearchAndReplaceReplacementCase) {
     searchAndReplace {
         previewReplace(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
-                language: $language, searchMode: $mode, wordMatch: $wordMatch) {
+                language: $language, searchMode: $mode, wordMatch: $wordMatch, replacementCase: $replacementCase) {
             nodeUuid nodePath error failure { message reason property propertyLabel maxLength }
             propertyPreviews { name label currentValue newValue }
         }
@@ -137,10 +139,11 @@ export const PREVIEW = `query Preview($siteKey: String!, $properties: [InputSear
 }`;
 
 export const PREVIEW_SUMMARY = `query PreviewSummary($siteKey: String!, $properties: [InputSearchAndReplacePropertyRef!]!, $term: String!,
-        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE, $wordMatch: SearchAndReplaceWordMatch) {
+        $replacement: String!, $language: String!, $mode: SearchAndReplaceSearchMode = CASE_INSENSITIVE, $wordMatch: SearchAndReplaceWordMatch,
+        $replacementCase: SearchAndReplaceReplacementCase) {
     searchAndReplace {
         previewReplaceSummary(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
-                language: $language, searchMode: $mode, wordMatch: $wordMatch) {
+                language: $language, searchMode: $mode, wordMatch: $wordMatch, replacementCase: $replacementCase) {
             occurrences properties items failedItems
         }
     }

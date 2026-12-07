@@ -167,7 +167,7 @@ describe('Search and replace - search bounds and batches', () => {
         pathsOf('WHOLE_WORD').should('deep.eq', [`${folder}/gn-rich`, `${folder}/gn-words`]);
         uuidsOf('gn-words', 'gn-inside', 'gn-rich').then(([words, inside, richText]) => {
             const variables = {siteKey, properties: [...props(words, 'text'), ...props(inside, 'text'), ...props(richText, 'text')],
-                term: 'gnome', replacement: 'elf', language: 'en', wordMatch: 'WHOLE_WORD'};
+                term: 'gnome', replacement: 'elf', language: 'en', wordMatch: 'WHOLE_WORD', replacementCase: 'KEEP_ORIGINAL'};
             gqlOk(admin, PREVIEW, {...variables, wordMatch: 'PART_OF_WORD'}).its('searchAndReplace.previewReplace.1.propertyPreviews.0.newValue')
                 .should('eq', 'Elfs gnomish');
             gqlOk(admin, PREVIEW, variables).its('searchAndReplace.previewReplace').should(previews => {

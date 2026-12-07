@@ -7,6 +7,7 @@ import graphql.annotations.annotationTypes.GraphQLNonNull;
 import org.jahia.api.Constants;
 import org.jahia.modules.searchandreplace.graphql.model.GqlPropertyRefInput;
 import org.jahia.modules.searchandreplace.graphql.model.GqlReplaceResult;
+import org.jahia.modules.searchandreplace.graphql.model.GqlReplacementCase;
 import org.jahia.modules.searchandreplace.graphql.model.GqlSearchMode;
 import org.jahia.modules.searchandreplace.graphql.model.GqlWordMatch;
 import org.jahia.modules.searchandreplace.service.ReplaceEngine;
@@ -46,10 +47,10 @@ public class SearchAndReplaceMutations {
             + "Only text fields change; nothing else of the item, and nothing below it. "
             + "Each item is saved on its own; at most 200 items and 2000 properties per call. "
             + "`searchMode` defaults to CASE_INSENSITIVE; send EXACT_MATCH after a searchNodes call with `matchCase` true. "
-            + "CASE_INSENSITIVE writes the replacement in the case of each occurrence: in capitals for \"DWARF\", with a capital "
-            + "first letter for \"Dwarf\", as typed otherwise, or as typed everywhere when it differs from the term only by "
-            + "its case. `wordMatch` WHOLE_WORD, the default, leaves an occurrence inside a longer word as it is, a REGEX "
+            + "`wordMatch` WHOLE_WORD, the default, leaves an occurrence inside a longer word as it is, a REGEX "
             + "match too; send the `wordMatch` of the searchNodes call. "
+            + "`replacementCase` AS_TYPED, the default, writes the replacement as typed; KEEP_ORIGINAL writes it in the case of "
+            + "each occurrence, with CASE_INSENSITIVE only. "
             + "Requires the searchAndReplace permission on the site.")
     public GqlReplaceResult replaceInNodes(
             @GraphQLName("siteKey") @GraphQLNonNull String siteKey,
@@ -58,13 +59,15 @@ public class SearchAndReplaceMutations {
             @GraphQLName("replacementTerm") @GraphQLNonNull String replacementTerm,
             @GraphQLName("language") @GraphQLNonNull String language,
             @GraphQLName("searchMode") GqlSearchMode searchMode,
-            @GraphQLName("wordMatch") GqlWordMatch wordMatch
+            @GraphQLName("wordMatch") GqlWordMatch wordMatch,
+            @GraphQLName("replacementCase") GqlReplacementCase replacementCase
     ) throws RepositoryException {
         String validatedSiteKey = InputValidation.validateSiteKey(siteKey);
         String normalizedLanguage = InputValidation.normalizeLanguage(language);
         String normalizedTerm = InputValidation.normalizeSearchTerm(termToReplace);
         ReplaceEngine.Request request = new ReplaceEngine.Request(normalizedTerm, replacementTerm,
-                InputValidation.toMode(searchMode, normalizedTerm), GqlWordMatch.isWholeWord(wordMatch));
+                InputValidation.toMode(searchMode, normalizedTerm), GqlWordMatch.isWholeWord(wordMatch),
+                GqlReplacementCase.isKeepOriginal(replacementCase));
         Map<String, Set<String>> propertiesByNode = InputValidation.groupProperties(properties);
 
         JCRSessionWrapper session = SiteAccess.openEditSession(normalizedLanguage);

@@ -80,10 +80,15 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   - The results heading names the value and the term, such as `5 results: texts containing "lux"`
     (`5 résultats : textes contenant "lux"`). An empty result names them too, and suggests Part of a
     word after a whole-word search.
-- With Match case off, the replacement keeps the case of each hit: replacing "dwarf" with "dwarve" turns
-  "Dwarf, DWARF and dwarf" into "Dwarve, DWARVE and dwarve". It wrote "dwarve" three times. A replacement
-  that only changes the case, such as "Deathless" to "deathless", is still written as typed
-  (Jahia/search-and-replace-jcontent#89).
+- Two options under the replacement field set its case: "Keep original case" ("Conserver la casse
+  d'origine") and "Strictly apply case" ("Appliquer strictement la casse"), selected each time the dialog
+  opens. Strictly apply case writes the replacement as typed. Keep original case writes it in the case of
+  each hit: replacing "dwarves" with "wood Elves" turns "Dwarves, dwarves, DWARVES and dWARVES" into "Wood
+  Elves, wood elves, WOOD ELVES and wood Elves". With Match case checked, both options are greyed out and
+  the replacement is written as typed. A replacement that only changes the case, such as "Deathless" to
+  "deathless", greys out Keep original case. A line under the options says why. The preview shows each
+  replacement as it will be written, and a change of option marks it out of date
+  (Jahia/search-and-replace-jcontent#89, Jahia/search-and-replace-jcontent#114).
 - A search with one apostrophe also lists the hits with the other, straight (') or typographic (’), as a
   different spelling that cannot be selected, as for accents: `Durin's` lists "Durin’s Bane" too. The
   reason now says "only inside markup, with other accents or apostrophes, or split by formatting"
@@ -110,7 +115,8 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
 - The preview of the replace dialog shows one page of items at a time, 20 by default, with the Moonstone
   pagination under the list. Each page asks the server for the preview of its items only, so a preview
   of 200 items no longer loads them all at once. The replacement still applies to every selected item,
-  on every page, and the dialog says so when the selection takes more than one page.
+  on every page. The heading, the summary, the pager and the Replace button give the count, and no
+  sentence repeats it (Jahia/search-and-replace-jcontent#114).
 - Each item of the preview shows its content type as a badge next to its name, such as "Agence Paris"
   and "News entry", and its path at the top right. A path longer than 80 characters keeps its end, such
   as "…/news/2026/agence-paris", and shows whole on hover. Two items with the same name no longer look
@@ -308,6 +314,13 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
 - A property preview of `previewReplace` has `sharedByAllLanguages`: true when the property is not
   translated, so the replacement changes it in every language of the item
   (Jahia/search-and-replace-jcontent#81).
+- `previewReplace`, `previewReplaceSummary` and `replaceInNodes` take `replacementCase`, a
+  `SearchAndReplaceReplacementCase`: `AS_TYPED`, the default, writes the replacement as typed, as 1.1.0
+  did; `KEEP_ORIGINAL` writes it in the case of each hit with `CASE_INSENSITIVE`: in lower case for
+  "dwarf", in capitals for "DWARF", with a capital first letter and the rest as typed for "Dwarf", as
+  typed otherwise. `KEEP_ORIGINAL` writes as typed a replacement that differs from the term only by its
+  case, and any replacement with `EXACT_MATCH` or `REGEX` (Jahia/search-and-replace-jcontent#89,
+  Jahia/search-and-replace-jcontent#114).
 - A match of `searchNodes` has `sharedByAllLanguages` too, true for the system name
   (Jahia/search-and-replace-jcontent#81).
 - A replacement may at most double the text of a property, or add 10,000 characters to a shorter text.
@@ -376,6 +389,9 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   are written as typed in plain and rich text; a case-only replacement, whole words, the editor's own
   lock and a lock taken during the dialog, the greyed row of a missing link, and links to a page, a
   document and a content item are each checked end to end (Jahia/search-and-replace-jcontent#99).
+- Tests of the case of the replacement: unit tests of each rule of Keep original case, and functional
+  tests that run a replacement with each option, with Match case on and off, in plain and rich text, and
+  read the stored values back (Jahia/search-and-replace-jcontent#114).
 - These suites wait until the publication of their site has ended, so they pass on their first run
   after a deploy. The build workflow checks the types of the Cypress tests, in a job beside the build
   (Jahia/search-and-replace-jcontent#61).
@@ -400,9 +416,6 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   changes a match inside a longer word sends `PART_OF_WORD`.
 - `nodeTypeProperties` takes a `siteKey`, as `nodeTypes` does, and requires the searchAndReplace
   permission on that site, as the other fields do. A call without `siteKey` fails validation.
-- `CASE_INSENSITIVE` writes the replacement in the case of each hit: in capitals for "DWARF", with a
-  capital first letter for "Dwarf", as typed otherwise. It wrote it as typed everywhere, which it still
-  does when the replacement differs from the term only by its case (Jahia/search-and-replace-jcontent#89).
 
 ## 1.1.0 (2026-10-25)
 

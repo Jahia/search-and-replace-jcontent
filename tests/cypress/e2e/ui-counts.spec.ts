@@ -143,7 +143,8 @@ describe('Search and replace - every count the editor reads agrees with what the
         cy.get('input[placeholder="Enter replacement text..."]').type('numbat');
         cy.get('[data-snr-role="preview"]').click();
         cy.get('[data-snr-role="preview-summary"]').should('have.text', '223 occurrences in 213 properties in 108 content items');
-        cy.get('[role=dialog]').contains('The replacement applies to the 108 selected items, on every page.').should('be.visible');
+        // The count is in the summary, the pager and the Replace button: no sentence repeats it
+        cy.get('[data-snr-role="replace-preview"]').should('not.contain.text', 'on every page');
         cy.get('[role=dialog]').contains('1-20 of 108').should('be.visible');
         cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 20);
         cy.contains('[role=dialog] [data-snr-role="preview-item"]', '/counts/item-001')
@@ -158,7 +159,8 @@ describe('Search and replace - every count the editor reads agrees with what the
         cy.get('[role=dialog]').contains('Replace completed successfully!').should('be.visible');
         resultChips().should('deep.eq', ['108 Successful', '213 Properties Updated']);
 
-        valuesOf('counts', 'EDIT').should('deep.eq', countValues('Numbat', lockedText));
+        // "Strictly apply case", the default: the replacement as typed on every hit
+        valuesOf('counts', 'EDIT').should('deep.eq', countValues('numbat', lockedText));
         // The live workspace waits for a publication
         valuesOf('counts', 'LIVE').should('deep.eq', countValues('Bilby', lockedText));
 

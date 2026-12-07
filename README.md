@@ -129,10 +129,14 @@ It provides:
   is checked and `CASE_INSENSITIVE` otherwise, so the preview and the replacement keep the case of the
   search. It also sends the `wordMatch` of the search, so a whole-word search never replaces a hit
   inside a longer word.
-- `CASE_INSENSITIVE` writes the replacement in the case of each hit: in capitals for a hit in capitals,
-  with a capital first letter for a hit that has one, as typed otherwise. Replacing "dwarf" with "dwarve"
-  turns "Dwarf, DWARF and dwarf" into "Dwarve, DWARVE and dwarve". A replacement that differs from the
-  term only by its case, such as "deathless" for "Deathless", is written as typed everywhere.
+- `replacementCase` sets the case of the replacement. `AS_TYPED`, the default, writes it as typed.
+  `KEEP_ORIGINAL` writes it in the case of each hit, with `CASE_INSENSITIVE` only: in lower case for a hit
+  in lower case, in capitals for a hit in capitals, with a capital first letter and the rest as typed
+  for a hit with a capital first letter and the rest in lower case, as typed otherwise. Replacing
+  "dwarves" with "wood Elves" turns "Dwarves, dwarves, DWARVES and dWARVES" into "Wood Elves, wood elves,
+  WOOD ELVES and wood Elves". A replacement that differs from the term only by its case, such as
+  "deathless" for "Deathless", is written as typed with either value. The UI sends `KEEP_ORIGINAL` for
+  "Keep original case" and `AS_TYPED` for "Strictly apply case".
 - **Selected properties only:** the caller names each property with its item (`properties`, pairs of
   `nodeUuid` and `name`), as the search lists them. Nothing else of the item changes, and nothing below
   it: not the content of a page's areas, not a sub-page. Example: a news with "Jahia" in its title and
@@ -286,7 +290,11 @@ It provides:
   changes content. A search cut at 200 items says so in a warning under that line.
 - One replace dialog, the size of the screen but for a 32 px margin. A first card holds the search
   term (read-only), the replacement field, both 360 px wide at most, and a Preview button, the accent
-  button of the card; Enter in the field also previews. A second card below shows the preview per item
+  button of the card; Enter in the field also previews. Under the replacement field, two options set
+  its case: "Keep original case" and "Strictly apply case", which is selected each time the dialog opens.
+  With Match case checked, both are greyed out, since the replacement is written as typed. A replacement
+  that only changes the case greys out Keep original case. A line under the options says why. A
+  second card below shows the preview per item
   of the selected properties. Under its heading, a summary counts what the replacement changes in the
   whole selection, on every page: "5 occurrences in 3 properties in 2 content items". The footer holds Cancel and
   Replace, a big accent button that stays greyed out until the preview shown matches the replacement
@@ -355,7 +363,7 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
 - `searchNodes(termToSearch, siteKey, language, filters, limit, offset, matchCase, wordMatch)`
 - `nodeTypes(siteKey)`
 - `nodeTypeProperties(siteKey, nodeType)`
-- `previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wordMatch)`:
+- `previewReplace(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wordMatch, replacementCase)`:
   one preview per item, in the order of `properties`, with each of its properties that
   `replaceInNodes` would change, without writing; an item that cannot be read or would fail gets an
   `error` instead of failing the call, and a `failure` with the same fields as the errors of
@@ -367,20 +375,22 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
   the property is not translated: the replacement changes it in every language of the item. The
   replace dialog shows this preview, one page of items at a time: it sends the properties of the items
   of the page shown only.
-- `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wordMatch)`:
+- `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wordMatch, replacementCase)`:
   the same arguments, rules and limits as `previewReplace`, summed up: `occurrences`, `properties` and
   `items` that the replacement changes. An item that cannot be previewed, a locked item included, counts in `failedItems` only,
   and the dialog then names how many items may fail. It counts without building the new values. The
   replace dialog sends it the properties of the whole selection, once per preview.
 
 ### Mutation operations
-- `replaceInNodes(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wordMatch)`
+- `replaceInNodes(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wordMatch, replacementCase)`
 
 ### Input/Enums
 - `InputSearchAndReplaceSearchFiltersInput` (generated from `SearchAndReplaceSearchFiltersInput`)
 - `SearchAndReplaceWordMatch`: `WHOLE_WORD`, the default when `wordMatch` is absent, or `PART_OF_WORD`.
   Send the `wordMatch` of the search to the preview and the replacement. `WHOLE_WORD` applies to a
   `REGEX` match too: send `PART_OF_WORD` to change "aab" in "xaab" with `(a+)+b`.
+- `SearchAndReplaceReplacementCase`: `AS_TYPED`, the default when `replacementCase` is absent, or
+  `KEEP_ORIGINAL`. Send the same value to the preview and the replacement.
   - `nodeType`
   - `nodeTypes`
   - `createdBefore`

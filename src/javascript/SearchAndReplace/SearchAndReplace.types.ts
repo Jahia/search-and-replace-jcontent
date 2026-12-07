@@ -61,6 +61,9 @@ export interface ResultRow {
 /** How the term matches the words of a text: as a whole word, or anywhere, inside a longer word too. */
 export type WordMatch = 'WHOLE_WORD' | 'PART_OF_WORD';
 
+/** The case in which the replacement is written: as typed, or in the case of each hit. */
+export type ReplacementCase = 'AS_TYPED' | 'KEEP_ORIGINAL';
+
 /** How the term of a search matches: in its case or any case, as a whole word or anywhere. */
 export interface SearchOptions {
     matchCase: boolean;

@@ -16,6 +16,8 @@ import {
     ModalFooter,
     ModalHeader,
     Pagination,
+    RadioGroup,
+    RadioItem,
     Typography
 } from '@jahia/moonstone';
 import {PREVIEW_REPLACE_QUERY, PREVIEW_REPLACE_SUMMARY_QUERY, REPLACE_IN_NODES_MUTATION} from '../SearchAndReplace.gql-queries.ts';
@@ -28,6 +30,7 @@ import type {
     ReplaceResult,
     ReplaceSummary,
     ReplaceableRow,
+    ReplacementCase,
     SearchOptions
 } from '../SearchAndReplace.types.ts';
 import {groupByItem, toPropertyRefs} from '../utils/rows.utils.ts';
@@ -51,6 +54,31 @@ const replaceLabelOf = (t: TFunction, canReplace: boolean, isSummaryShown: boole
     return t(summary.items === 1 ? 'label.replaceInOneItem' : 'label.replaceInItems', {count: summary.items});
 };
 
+// A preview shows the replacement and the case it was written in: changing either makes it outdated
+const isOutdatedPreview = (previewedTerm: string | null, previewedCase: ReplacementCase, replacementTerm: string, replacementCase: ReplacementCase) =>
+    previewedTerm !== null && (previewedTerm !== replacementTerm || previewedCase !== replacementCase);
+
+interface CaseChoice {
+    readonly value: ReplacementCase;
+    readonly isDisabled: boolean;
+    readonly isKeepOriginalDisabled: boolean;
+    readonly hintKey: string | null;
+}
+
+// Match case finds the term in its case only, so the replacement is written as typed and neither option applies. A
+// replacement that only changes the case of the term is written as typed too: keeping the case of each hit would change nothing.
+const caseChoiceOf = (matchCase: boolean, searchTerm: string, replacementTerm: string, chosen: ReplacementCase): CaseChoice => {
+    if (matchCase) {
+        return {value: 'AS_TYPED', isDisabled: true, isKeepOriginalDisabled: true, hintKey: 'label.replacementCaseMatchCase'};
+    }
+
+    if (replacementTerm.trim() !== '' && replacementTerm.toLowerCase() === searchTerm.trim().toLowerCase()) {
+        return {value: 'AS_TYPED', isDisabled: false, isKeepOriginalDisabled: true, hintKey: 'label.replacementCaseCaseOnly'};
+    }
+
+    return {value: chosen, isDisabled: false, isKeepOriginalDisabled: false, hintKey: null};
+};
+
 const propertyLabel = (prop: PropertyPreview) => (prop.label && prop.label !== prop.name ? `${prop.label} (${prop.name})` : prop.name);
 
 interface ReplaceModalProps {
@@ -67,7 +95,9 @@ interface ReplaceModalProps {
 export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, searchTerm, options, isSiteMultilingual, onReplaceComplete}: ReplaceModalProps) => {
     const {t, i18n} = useTranslation('search-and-replace');
     const [replacementTerm, setReplacementTerm] = useState('');
+    const [chosenCase, setChosenCase] = useState<ReplacementCase>('AS_TYPED');
     const [previewedTerm, setPreviewedTerm] = useState<string | null>(null);
+    const [previewedCase, setPreviewedCase] = useState<ReplacementCase>('AS_TYPED');
     const [step, setStep] = useState<Step>('review');
     const [replaceResult, setReplaceResult] = useState<ReplaceResult | null>(null);
     const [previewPage, setPreviewPage] = useState(1);
@@ -106,7 +136,8 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
     const hasFailures = previews.some(preview => preview.error);
     const isPreviewShown = previewedTerm !== null;
     const shownTerm = previewedTerm ?? '';
-    const isPreviewOutdated = isPreviewShown && previewedTerm !== replacementTerm;
+    const caseChoice = caseChoiceOf(options.matchCase, searchTerm, replacementTerm, chosenCase);
+    const isPreviewOutdated = isOutdatedPreview(previewedTerm, previewedCase, replacementTerm, caseChoice.value);
     const canPreview = replacementTerm.trim() !== '' && properties.length > 0;
     const canReplace = isPreviewShown && !isPreviewOutdated && !previewLoading && !previewError && !summaryError && (hasChanges || !isOnePage);
 
@@ -125,22 +156,28 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
         }
 
         setStep('progress');
-        replaceInNodes({variables: {...baseVariables, replacementTerm: shownTerm}});
-    }, [canReplace, shownTerm, baseVariables, replaceInNodes]);
+        replaceInNodes({variables: {...baseVariables, replacementTerm: shownTerm, replacementCase: previewedCase}});
+    }, [canReplace, shownTerm, previewedCase, baseVariables, replaceInNodes]);
 
-    const loadPreviewPage = useCallback((term: string, page: number, itemsPerPage: number) => {
+    const loadPreviewPage = useCallback((term: string, termCase: ReplacementCase, page: number, itemsPerPage: number) => {
         setPreviewedTerm(term);
+        setPreviewedCase(termCase);
         setPreviewPage(page);
         setPreviewItemsPerPage(itemsPerPage);
-        loadPreview({variables: {...baseVariables, replacementTerm: term, properties: items.slice((page - 1) * itemsPerPage, page * itemsPerPage).flat()}});
+        loadPreview({variables: {
+            ...baseVariables,
+            replacementTerm: term,
+            replacementCase: termCase,
+            properties: items.slice((page - 1) * itemsPerPage, page * itemsPerPage).flat()
+        }});
     }, [loadPreview, baseVariables, items]);
 
     const handlePreview = useCallback(() => {
         if (canPreview) {
-            loadPreviewPage(replacementTerm, 1, previewItemsPerPage);
-            loadSummary({variables: {...baseVariables, replacementTerm}});
+            loadPreviewPage(replacementTerm, caseChoice.value, 1, previewItemsPerPage);
+            loadSummary({variables: {...baseVariables, replacementTerm, replacementCase: caseChoice.value}});
         }
-    }, [canPreview, loadPreviewPage, loadSummary, baseVariables, replacementTerm, previewItemsPerPage]);
+    }, [canPreview, loadPreviewPage, loadSummary, baseVariables, replacementTerm, caseChoice.value, previewItemsPerPage]);
 
     const handleReplacementKeyDown = useCallback((event: KeyboardEvent<HTMLInputElement>) => {
         if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
@@ -273,8 +310,8 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                             </Typography>
                             <Input isReadOnly id="snr-search-term" size="big" value={searchTerm}/>
                         </div>
-                        <div className={styles.termField}>
-                            <Typography component="label" htmlFor="snr-replacement-term" variant="caption" weight="bold">
+                        <div className={styles.replacementField}>
+                            <Typography component="label" htmlFor="snr-replacement-term" variant="caption" weight="bold" className={styles.replacementLabel}>
                                 {t('label.replacementTerm')}
                             </Typography>
                             <Input
@@ -286,15 +323,42 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                                 onChange={(e: ChangeEvent<HTMLInputElement>) => setReplacementTerm(e.target.value)}
                                 onKeyDown={handleReplacementKeyDown}
                             />
+                            <Button
+                                label={t('label.preview')}
+                                size="big"
+                                color="accent"
+                                isDisabled={!canPreview}
+                                data-snr-role="preview"
+                                onClick={handlePreview}
+                            />
+                            <div className={styles.replacementCase} data-snr-role="replacement-case">
+                                {/* Moonstone's RadioItem ignores its own isDisabled once the group sets one: each item sets its own */}
+                                <RadioGroup
+                                    name="snr-replacement-case"
+                                    aria-label={t('label.replacementCase')}
+                                    value={caseChoice.value}
+                                    onChange={(_event: ChangeEvent<HTMLInputElement>, value: string) => setChosenCase(value as ReplacementCase)}
+                                >
+                                    <RadioItem
+                                        id="snr-replacement-case-keep-original"
+                                        value="KEEP_ORIGINAL"
+                                        label={t('label.replacementCaseKeepOriginal')}
+                                        isDisabled={caseChoice.isKeepOriginalDisabled}
+                                    />
+                                    <RadioItem
+                                        id="snr-replacement-case-as-typed"
+                                        value="AS_TYPED"
+                                        label={t('label.replacementCaseAsTyped')}
+                                        isDisabled={caseChoice.isDisabled}
+                                    />
+                                </RadioGroup>
+                                {caseChoice.hintKey && (
+                                    <Typography variant="caption" className={styles.replacementCaseHint} data-snr-role="replacement-case-hint">
+                                        {t(caseChoice.hintKey)}
+                                    </Typography>
+                                )}
+                            </div>
                         </div>
-                        <Button
-                            label={t('label.preview')}
-                            size="big"
-                            color="accent"
-                            isDisabled={!canPreview}
-                            data-snr-role="preview"
-                            onClick={handlePreview}
-                        />
                     </div>
                 </section>
 
@@ -325,11 +389,6 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                             {t('label.previewOutdated')}
                         </Banner>
                     )}
-                    {isPreviewShown && !isOnePage && (
-                        <Typography variant="body">
-                            {t('label.previewEveryPage', {count: items.length})}
-                        </Typography>
-                    )}
                     {isPreviewShown && renderPreviewList()}
                     {isPreviewShown && (
                         <Pagination
@@ -339,8 +398,8 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                             itemsPerPageOptions={PREVIEW_ITEMS_PER_PAGE_OPTIONS}
                             totalOfItems={items.length}
                             i18n={{itemsPerPage: t('label.previewItemsPerPage'), of: t('label.of')}}
-                            onPageChange={page => loadPreviewPage(shownTerm, page, previewItemsPerPage)}
-                            onItemsPerPageChange={size => loadPreviewPage(shownTerm, 1, size)}
+                            onPageChange={page => loadPreviewPage(shownTerm, previewedCase, page, previewItemsPerPage)}
+                            onItemsPerPageChange={size => loadPreviewPage(shownTerm, previewedCase, 1, size)}
                         />
                     )}
                 </section>
