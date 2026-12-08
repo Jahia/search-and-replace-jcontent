@@ -1,7 +1,7 @@
 import {deleteUser, publishAndWaitJobEnding} from '@jahia/cypress';
 import {TestUser, addNodeTree, asRoot, createTestSite, createTestUser, deleteTestSite, gqlOk, readProperty} from '../support/snr';
 import {waitForPublications} from '../support/snapshot';
-import {search, showColumns} from '../support/ui';
+import {search} from '../support/ui';
 
 describe('Search and replace - the publication status filter and column', () => {
     const siteKey = 'snr-ui-publication';
@@ -141,17 +141,17 @@ describe('Search and replace - the publication status filter and column', () => 
     const isCut = (badge: HTMLElement) => [...badge.querySelectorAll('span')].some(part => part.scrollWidth > part.clientWidth);
     const deletionBadge = () => cy.get('table tbody [data-snr-status="MARKED_FOR_DELETION"]').first();
 
-    it('shows the status of each item in a Current status column before Lock, with the label of the filter and the colour of jContent', () => {
+    it('shows the status of each item in a Current status column between Content Type and Path, with the label of the filter and the colour of jContent', () => {
         search(admin, siteKey, 'quokka');
-        showColumns('Lock');
         cy.get('table thead th').should($headers => {
             const names = [...$headers].map(header => header.textContent?.trim());
-            expect(names.indexOf('Current status'), 'Current status before Lock').to.be.greaterThan(-1).and.eq(names.indexOf('Lock') - 1);
+            expect(names.indexOf('Current status'), 'Current status after Content Type').to.be.greaterThan(-1).and.eq(names.indexOf('Content Type') + 1);
+            expect(names.indexOf('Path'), 'Path after Current status').to.eq(names.indexOf('Current status') + 1);
         });
         // The name of the item ends the path of its row
         cy.get('table tbody tr').should($rows => {
             const statuses = Object.fromEntries([...$rows].map(row => [
-                row.textContent?.match(/\/statuses\/([a-z-]+)/)?.[1],
+                row.querySelector('[data-snr-column="path"]')?.textContent?.match(/\/statuses\/([a-z-]+)$/)?.[1],
                 row.querySelector<HTMLElement>('[data-snr-role="publication-status"]')?.dataset.snrStatus
             ]));
             expect(statuses).to.deep.eq({

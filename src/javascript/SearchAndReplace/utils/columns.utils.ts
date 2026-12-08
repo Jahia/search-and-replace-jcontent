@@ -1,7 +1,7 @@
 import {useCallback, useMemo, useState} from 'react';
 
 /** The columns of the results table that the editor chooses, in their order: every column but the checkbox and the row actions */
-export const RESULT_COLUMNS = ['displayName', 'property', 'internationalized', 'nodeTypeLabel', 'path', 'publicationStatus', 'lockStatus', 'workInProgress', 'created', 'lastModified', 'value'] as const;
+export const RESULT_COLUMNS = ['displayName', 'nodeTypeLabel', 'publicationStatus', 'path', 'property', 'internationalized', 'lockStatus', 'workInProgress', 'created', 'lastModified', 'value'] as const;
 
 export type ResultColumn = typeof RESULT_COLUMNS[number];
 

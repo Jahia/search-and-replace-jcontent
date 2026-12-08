@@ -208,8 +208,8 @@ It provides:
   - Lock: one or more of Not locked, Locked by me and Locked, in the language of the search.
   - Work in progress: one or more of Off, This language and All content, in the language of the search.
 - Result table, the Moonstone DataTable as in jContent's tables, one row per matching property:
-  - Name of the item, property, content type, full path, current status, lock, work in progress, creation
-    date, modification date, and the matching text.
+  - The columns, in this order: name of the item, content type, current status, full path, property,
+    internationalized, lock, work in progress, creation date, modification date, and the matching text.
   - A Columns button ("Colonnes"), left of Replace with…, opens the list of the columns, each with a
     checkbox. A click, Enter or Space shows or hides a column, and Escape closes the list. Name and Match
     always stay shown. Lock, Work in progress, Created and Modified are hidden by default. The browser keeps the choice in its

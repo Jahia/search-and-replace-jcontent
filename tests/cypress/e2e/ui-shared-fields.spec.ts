@@ -59,7 +59,8 @@ describe('Search and replace - the results and the preview say which fields ever
     it('says in the Internationalized column of each result whether its property is translated or shared, and sorts by it', () => {
         search(admin, siteKey, 'wombat');
         cy.get('table tbody tr').should('have.length', 5);
-        cy.contains('table thead th', 'Internationalized').should('be.visible').click();
+        // At 1440 px the table scrolls sideways, and Internationalized sits past Path
+        cy.contains('table thead th', 'Internationalized').scrollIntoView().should('be.visible').click();
         cy.contains('table thead th', 'Internationalized').should('have.attr', 'aria-sort', 'ascending');
         // A translated property first, then the shared ones; within each, by path, then by property
         cy.get('table tbody tr').should($rows => {

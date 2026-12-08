@@ -6,6 +6,9 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
 
 ### Interface
 
+- The results table shows its columns in this order: Name, Content Type, Current status, Path, Property,
+  Internationalized, then Lock, Work in progress, Created and Modified when the editor shows them, and
+  Match. The Columns menu lists them in the same order.
 - The app is listed in jContent's Additional accordion, with the other apps
   (`/jcontent/<site>/<language>/apps/SearchAndReplaceAction`). The module no longer adds a Content
   Tools accordion.
@@ -179,7 +182,7 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   to the side panel, the results keep half of the width, so the panel gives way in a narrow window: 582 px
   instead of 600 at 1600 px, 222 px at 880 px. In French at 880 px, the Search button no longer leaves the
   search card (Jahia/search-and-replace-jcontent#104).
-- The results table has three columns between Current status and Modified, and the filter bar two filters
+- The results table has three columns between Internationalized and Modified, and the filter bar two filters
   after Publication status (Jahia/search-and-replace-jcontent#108). The filters are shown by default. The
   Lock and Work in progress columns are hidden by default, and the Columns menu shows them:
   - Lock ("Verrouillage"): nothing for an item that is not locked, as in jContent, else a grey chip with a

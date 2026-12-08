@@ -15,7 +15,7 @@ import {selectionCountsOf, selectionLineOf} from '../utils/selection.utils.ts';
 import {SelectionLine} from './SelectionLine.tsx';
 import {PublicationStatusBadge} from './PublicationStatusBadge.tsx';
 import {LockBadge, WorkInProgressBadge} from './ItemStateBadges.tsx';
-import {COLUMN_LABEL_KEYS} from '../utils/columns.utils.ts';
+import {COLUMN_LABEL_KEYS, RESULT_COLUMNS} from '../utils/columns.utils.ts';
 import type {ResultSortKey} from '../utils/sort.utils.ts';
 import type {ResultColumn} from '../utils/columns.utils.ts';
 import type {NotReplaceableReason, ResultRow, SearchOptions} from '../SearchAndReplace.types.ts';
@@ -437,11 +437,13 @@ export const ResultsTable = ({rows, shownColumns, searchTerm, options, selectedL
         }
     ], [t, language, widths, siteKey, selectedLanguage, searchTerm, options, onOpenSidePanel]);
 
-    // The row actions have no column to choose: the id names the row
-    const shownTableColumns = useMemo(
-        () => columns.filter(column => column.key === 'id' || shownColumns.includes(column.key as ResultColumn)),
-        [columns, shownColumns]
-    );
+    // The shown columns in the order of RESULT_COLUMNS, then the row actions, which have no column to choose: the id names the row
+    const shownTableColumns = useMemo(() => {
+        const orderOf = (key: string) => (key === 'id' ? RESULT_COLUMNS.length : RESULT_COLUMNS.indexOf(key as ResultColumn));
+        return columns
+            .filter(column => column.key === 'id' || shownColumns.includes(column.key as ResultColumn))
+            .sort((first, second) => orderOf(String(first.key)) - orderOf(String(second.key)));
+    }, [columns, shownColumns]);
 
     return (
         <>

@@ -82,7 +82,7 @@ describe('Search and replace - the lock and work in progress filters and columns
     const FRENCH = 'Entrez le texte à rechercher...';
 
     // The name of the item ends the path of its row
-    const rowName = (row: Element) => row.textContent?.match(/\/states\/([a-z-]+)/)?.[1] as string;
+    const rowName = (row: Element) => row.querySelector('[data-snr-column="path"]')?.textContent?.match(/\/states\/([a-z-]+)$/)?.[1] as string;
     // The badge of each row by the name of its item, read in the cell under its header: [value, label, title, colour] and its icon, or '' for an empty cell
     type Badge = [string, string, string, string] | '';
     const badgesUnder = ($table: JQuery, header: string, role: string) => {
@@ -100,7 +100,7 @@ describe('Search and replace - the lock and work in progress filters and columns
         const all = Object.fromEntries([...ITEMS, ...LATE_ITEMS].map(name => [name, expected[name] ? [...expected[name], 'icon'] : '']));
         cy.get('table').should($table => expect(badgesUnder($table, header, role)).to.deep.eq(all));
     };
-    const expectHeadersAfterTheStatus = (headers: string[]) => cy.get('table thead th').should($headers => {
+    const expectAdjacentHeaders = (headers: string[]) => cy.get('table thead th').should($headers => {
         const names = [...$headers].map(header => header.textContent?.trim());
         expect(names.slice(names.indexOf(headers[0]), names.indexOf(headers[0]) + headers.length)).to.deep.eq(headers);
     });
@@ -155,10 +155,10 @@ describe('Search and replace - the lock and work in progress filters and columns
         namesOf(admin, 'en', {lockStatuses: ['LOCKED'], publicationStatuses: ['NEVER_PUBLISHED']}).should('deep.eq', ['workflow']);
     });
 
-    it('shows Lock, Work in progress and Created between Current status and Modified, with the chips of jContent and whole at 1600, 1280 and 880 px', () => {
+    it('shows Lock, Work in progress and Created between Internationalized and Modified, with the chips of jContent and whole at 1600, 1280 and 880 px', () => {
         searchIn(admin, 'en', ENGLISH);
         showColumns('Lock', 'Work in progress', 'Created', 'Modified');
-        expectHeadersAfterTheStatus(['Current status', 'Lock', 'Work in progress', 'Created', 'Modified']);
+        expectAdjacentHeaders(['Internationalized', 'Lock', 'Work in progress', 'Created', 'Modified']);
         expectBadges('Lock', 'lock-status', {
             'by-admin': ['LOCKED_BY_ME', 'Locked by me', `Locked by ${admin.username}`, 'default'],
             'by-fr': ['LOCKED', 'Locked', `Locked by ${frenchAdmin.username}`, 'default'],
@@ -176,7 +176,7 @@ describe('Search and replace - the lock and work in progress filters and columns
     it('names the columns, the chips and their titles in French, with the whole chips at 1600, 1280 and 880 px', () => {
         searchIn(frenchAdmin, 'en', FRENCH);
         showColumns('Verrouillage', 'Travail en cours', 'Créé', 'Modifié');
-        expectHeadersAfterTheStatus(['Statut actuel', 'Verrouillage', 'Travail en cours', 'Créé', 'Modifié']);
+        expectAdjacentHeaders(['Internationalisé', 'Verrouillage', 'Travail en cours', 'Créé', 'Modifié']);
         expectBadges('Verrouillage', 'lock-status', {
             'by-admin': ['LOCKED', 'Verrouillé', `Verrouillé par ${admin.username}`, 'default'],
             'by-fr': ['LOCKED_BY_ME', 'Verrouillé par moi', `Verrouillé par ${frenchAdmin.username}`, 'default'],
