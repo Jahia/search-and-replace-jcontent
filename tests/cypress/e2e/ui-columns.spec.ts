@@ -16,9 +16,9 @@ describe('Search and replace - the editor chooses the columns of the results, an
     ]});
     const folder = (name: string, children: Array<Record<string, unknown>>) => ({name, primaryNodeType: 'jnt:contentFolder', children});
 
-    const DEFAULT_HEADERS = ['', 'Name', 'Content Type', 'Current status', 'Path', 'Property', 'Internationalized', 'Match', ''];
+    const DEFAULT_HEADERS = ['', 'Name', 'Content Type', 'Path', 'Property', 'Internationalized', 'Match', ''];
     const MENU = [
-        ['Name', 'true', 'true'], ['Content Type', 'true', 'false'], ['Current status', 'true', 'false'], ['Path', 'true', 'false'],
+        ['Name', 'true', 'true'], ['Content Type', 'true', 'false'], ['Path', 'true', 'false'],
         ['Property', 'true', 'false'], ['Internationalized', 'true', 'false'], ['Lock', 'false', 'false'], ['Work in progress', 'false', 'false'],
         ['Created', 'false', 'false'], ['Modified', 'false', 'false'], ['Match', 'true', 'true']
     ];
@@ -81,7 +81,7 @@ describe('Search and replace - the editor chooses the columns of the results, an
     });
 
     it('hides and shows columns with the mouse and the keyboard, and keeps the choice at the next search and after a reload', () => {
-        const chosen = ['', 'Name', 'Current status', 'Path', 'Internationalized', 'Modified', 'Match', ''];
+        const chosen = ['', 'Name', 'Path', 'Internationalized', 'Modified', 'Match', ''];
         visitAs(admin);
         searchQuokka(ENGLISH);
         columnChooser().click();
@@ -261,11 +261,11 @@ describe('Search and replace - the editor chooses the columns of the results, an
     it('names the Columns menu and its columns in French, and shows the end of a long path in French', () => {
         visitAs(frenchAdmin);
         searchQuokka(FRENCH);
-        expectHeaders(['', 'Nom', 'Type de contenu', 'Statut actuel', 'Chemin', 'Propriété', 'Internationalisé', 'Correspondance', '']);
+        expectHeaders(['', 'Nom', 'Type de contenu', 'Chemin', 'Propriété', 'Internationalisé', 'Correspondance', '']);
         columnChooser().should('have.text', 'Colonnes').click();
         cy.get('[data-snr-role="column-menu"]').should('have.attr', 'aria-label', 'Colonnes');
         expectMenu([
-            ['Nom', 'true', 'true'], ['Type de contenu', 'true', 'false'], ['Statut actuel', 'true', 'false'], ['Chemin', 'true', 'false'],
+            ['Nom', 'true', 'true'], ['Type de contenu', 'true', 'false'], ['Chemin', 'true', 'false'],
             ['Propriété', 'true', 'false'], ['Internationalisé', 'true', 'false'], ['Verrouillage', 'false', 'false'], ['Travail en cours', 'false', 'false'],
             ['Créé', 'false', 'false'], ['Modifié', 'false', 'false'], ['Correspondance', 'true', 'true']
         ]);

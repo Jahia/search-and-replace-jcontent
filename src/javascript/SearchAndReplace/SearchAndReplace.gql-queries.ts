@@ -15,6 +15,8 @@ export const SEARCH_NODES_QUERY = gql`
                     created
                     lastModified
                     publicationStatus
+                    publicationStatusUser
+                    publicationStatusDate
                     lockStatus
                     lockKind
                     lockOwners

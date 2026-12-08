@@ -14,6 +14,8 @@ export const toResultRows = (nodes: SearchNode[]): ResultRow[] => nodes.flatMap(
         created: node.created,
         lastModified: node.lastModified,
         publicationStatus: node.publicationStatus,
+        publicationStatusUser: node.publicationStatusUser,
+        publicationStatusDate: node.publicationStatusDate,
         lockStatus: node.lockStatus,
         lockKind: node.lockKind,
         lockOwners: node.lockOwners,

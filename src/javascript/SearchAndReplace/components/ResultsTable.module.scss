@@ -33,8 +33,10 @@
     pointer-events: none;
 }
 
-// A row stays on one line, as in jContent's lists, and no cell gets narrower than its width: the box scrolls
+// A row stays on one line, as in jContent's lists, and no cell gets narrower than its width: the box scrolls.
+// The row holds the publication status on its left edge.
 .resultsTable :global(tr) {
+    position: relative;
     flex-wrap: nowrap;
 }
 

@@ -6,7 +6,7 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
 
 ### Interface
 
-- The results table shows its columns in this order: Name, Content Type, Current status, Path, Property,
+- The results table shows its columns in this order: Name, Content Type, Path, Property,
   Internationalized, then Lock, Work in progress, Created and Modified when the editor shows them, and
   Match. The Columns menu lists them in the same order.
 - The app is listed in jContent's Additional accordion, with the other apps
@@ -165,16 +165,16 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   deletion, Published and Modified, the statuses jContent shows in its lists, in the language of the
   search. The editor can tick several. Example: Modified keeps the items published, then changed in this
   language (Jahia/search-and-replace-jcontent#93).
-- The results table has a Current status column ("Statut actuel"), before Modified: a badge per row with
-  the status of the publication status filter, in the language of the search, in the colours of
-  jContent's chips: grey for Never published and Unpublished, red for Marked for deletion, green for
-  Published, orange for Modified. It sorts in the order of the filter. The column holds the whole badge of
-  "Marked for deletion" (168 px) or "Marqué pour suppression" (200 px), and the tooltip of a badge holds
-  its whole label (Jahia/search-and-replace-jcontent#102).
+- Each row of the results table shows the publication status of its item in the language of the search
+  as jContent's lists do: a 6 px border on the left edge of the row, in jContent's colour of the status.
+  Under the pointer, the border opens on jContent's message, such as "Published by root on December 8,
+  2026 at 10:42 AM" or "This content has never been published". The colours are dark grey for Never
+  published, grey for Unpublished, red for Marked for deletion, green for Published and orange for
+  Modified (Jahia/search-and-replace-jcontent#102).
 - No column of the results table gets narrower than its minimum width: when the columns need more width
   than the card has, the table scrolls sideways, its header with its rows, and the page does not. Name,
   Path and Match keep about 20 characters (168, 147 and 260 px); Property, Internationalized, Content
-  type, Current status and Modified show their whole header, with its sort arrow, and their whole values.
+  type and Modified show their whole header, with its sort arrow, and their whole values.
   The table needs about 1420 px (1450 px in French), so it fits from a window about 1920 px wide with
   jContent's menus open, and looks as before there: the columns share the width and the header sticks to
   the top of the page. When it scrolls, the table fits in the part of the page in view, with its header
@@ -208,7 +208,7 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   click, Enter or Space shows or hides a column, and Escape closes the list. Name and Match always stay
   shown ("Always shown"). The browser keeps the choice across searches and reloads, for every site and
   every account that signs in to it. Created and Modified are hidden by default. Only the shown columns
-  count in the width the table needs before it scrolls: about 1730 px with the default columns (1775 px
+  count in the width the table needs before it scrolls: about 1560 px with the default columns (1575 px
   in French), 280 px more with Created and Modified. Hiding the column that sorts the table sorts it by
   name.
 - The Path column keeps 280 px instead of 147 px. It shows the end of the path, which names the item, and
@@ -253,7 +253,10 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   deletion has `MARKED_FOR_DELETION`, published or not (Jahia/search-and-replace-jcontent#93).
 - `SearchAndReplaceSearchResultNode` has `publicationStatus`, the status of the item in the language of
   the search, as the `publicationStatuses` filter reads it; null for an item in no such state
-  (Jahia/search-and-replace-jcontent#102).
+  (Jahia/search-and-replace-jcontent#102). `publicationStatusUser` and `publicationStatusDate` name who
+  set the status and when: the last publication of a published item, the last modification of a modified
+  item, the mark of an item marked for deletion, such as `root` and `2026-12-08T09:42:18Z`. Both are null
+  for an item never published or unpublished.
 - `SearchAndReplaceSearchFiltersInput` has `lockStatuses`, a list of the new enum
   `SearchAndReplaceLockStatus` (`NOT_LOCKED`, `LOCKED_BY_ME`, `LOCKED`), and `workInProgress`, a list of
   the new enum `SearchAndReplaceWorkInProgress` (`OFF`, `LANGUAGE`, `ALL_CONTENT`). The search keeps a

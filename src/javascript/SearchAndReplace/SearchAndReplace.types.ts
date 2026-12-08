@@ -21,6 +21,8 @@ export interface SearchNode {
     created?: string | null;
     lastModified?: string | null;
     publicationStatus?: PublicationStatus | null;
+    publicationStatusUser?: string | null;
+    publicationStatusDate?: string | null;
     lockStatus?: LockStatus | null;
     lockKind?: LockKind | null;
     lockOwners?: string[] | null;
@@ -45,6 +47,8 @@ export interface ResultRow {
     created?: string | null;
     lastModified?: string | null;
     publicationStatus?: PublicationStatus | null;
+    publicationStatusUser?: string | null;
+    publicationStatusDate?: string | null;
     lockStatus?: LockStatus | null;
     lockKind?: LockKind | null;
     lockOwners?: string[] | null;

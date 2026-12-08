@@ -22,6 +22,8 @@ public class GqlSearchResultNode {
     private String parentPath;
     private String parentContainerPath;
     private GqlPublicationStatus publicationStatus;
+    private String publicationStatusUser;
+    private String publicationStatusDate;
     private GqlLockStatus lockStatus;
     private GqlLockKind lockKind;
     private List<String> lockOwners;
@@ -137,6 +139,31 @@ public class GqlSearchResultNode {
 
     public void setPublicationStatus(GqlPublicationStatus publicationStatus) {
         this.publicationStatus = publicationStatus;
+    }
+
+    // nosemgrep: jahia-graphql-admin-no-permission - read-only field of a result; searchNodes checks the searchAndReplace permission
+    @GraphQLField
+    @GraphQLDescription("The user who set the publication status: the last publisher of a published item, the last "
+            + "editor of a modified item, the user who marked an item for deletion, such as root. Null for an item never "
+            + "published or unpublished.")
+    public String getPublicationStatusUser() {
+        return publicationStatusUser;
+    }
+
+    public void setPublicationStatusUser(String publicationStatusUser) {
+        this.publicationStatusUser = publicationStatusUser;
+    }
+
+    // nosemgrep: jahia-graphql-admin-no-permission - read-only field of a result; searchNodes checks the searchAndReplace permission
+    @GraphQLField
+    @GraphQLDescription("When publicationStatusUser set the publication status: an ISO 8601 instant in UTC, such as "
+            + "2026-12-05T13:52:18Z. Null for an item never published or unpublished.")
+    public String getPublicationStatusDate() {
+        return publicationStatusDate;
+    }
+
+    public void setPublicationStatusDate(String publicationStatusDate) {
+        this.publicationStatusDate = publicationStatusDate;
     }
 
     @GraphQLField

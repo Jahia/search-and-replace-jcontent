@@ -2,8 +2,9 @@ import {deleteUser, publishAndWaitJobEnding} from '@jahia/cypress';
 import {TestUser, addNodeTree, asRoot, createTestSite, createTestUser, deleteTestSite, gqlOk, readProperty} from '../support/snr';
 import {waitForPublications} from '../support/snapshot';
 import {search} from '../support/ui';
+import {movePointerAway, movePointerOver} from '../support/pointer';
 
-describe('Search and replace - the publication status filter and column', () => {
+describe('Search and replace - the publication status filter and the status on the left edge of each row', () => {
     const siteKey = 'snr-ui-publication';
     const folder = `/sites/${siteKey}/contents/statuses`;
     const admin: TestUser = {username: 'snr-ui-publication-admin', password: 'snrAdmin1234'};
@@ -124,93 +125,96 @@ describe('Search and replace - the publication status filter and column', () => 
         tickStatuses('MODIFIED', 'PUBLISHED');
         cy.get('[data-snr-role="search"]').click();
         expectRows('Quokka publié', 'Quokka modifié');
-        badges().should($badges => expect(statusesOf($badges)).to.deep.eq(['PUBLISHED', 'PUBLISHED']));
+        statuses().should($statuses => expect(statusesOf($statuses)).to.deep.eq(['PUBLISHED', 'PUBLISHED']));
     });
 
-    const badges = () => cy.get('table tbody [data-snr-role="publication-status"]');
-    const statusesOf = ($badges: JQuery) => [...$badges].map(badge => badge.dataset.snrStatus);
-    // The label and the Moonstone colour of each badge
-    const BADGES: Record<string, [string, string]> = {
-        NEVER_PUBLISHED: ['Never published', 'default'],
-        UNPUBLISHED: ['Unpublished', 'default'],
-        MARKED_FOR_DELETION: ['Marked for deletion', 'danger'],
-        PUBLISHED: ['Published', 'success'],
-        MODIFIED: ['Modified', 'warning']
+    const statuses = () => cy.get('table tbody [data-snr-role="publication-status"]');
+    const statusesOf = ($statuses: JQuery) => [...$statuses].map(status => status.dataset.snrStatus);
+    // The status of the row whose path ends with the name of the item
+    const statusOf = (name: string) => cy.contains('table tbody [data-snr-column="path"]', new RegExp(`/statuses/${name}$`))
+        .parents('tr').find('[data-snr-role="publication-status"]');
+    // jContent's colour of each status, as the browser computes the variable of jContent's theme
+    const COLOURS: Record<string, string> = {
+        NEVER_PUBLISHED: '--color-gray_dark', UNPUBLISHED: '--color-gray', MARKED_FOR_DELETION: '--color-danger',
+        PUBLISHED: '--color-success', MODIFIED: '--color-warning'
     };
-    // A label that ellipsis cuts is narrower than its text
-    const isCut = (badge: HTMLElement) => [...badge.querySelectorAll('span')].some(part => part.scrollWidth > part.clientWidth);
-    const deletionBadge = () => cy.get('table tbody [data-snr-status="MARKED_FOR_DELETION"]').first();
+    const colourOf = (doc: Document, variable: string) => {
+        const probe = doc.createElement('div');
+        probe.style.backgroundColor = `var(${variable})`;
+        doc.body.appendChild(probe);
+        const colour = doc.defaultView!.getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return colour;
+    };
+    const detailsWidth = ($status: JQuery) => $status.find('[data-snr-role="publication-status-details"]')[0].getBoundingClientRect().width;
 
-    it('shows the status of each item in a Current status column between Content Type and Path, with the label of the filter and the colour of jContent', () => {
+    it('shows the status of each item as a border on the left edge of its row, in the colour of jContent, and no Current status column', () => {
         search(admin, siteKey, 'quokka');
-        cy.get('table thead th').should($headers => {
-            const names = [...$headers].map(header => header.textContent?.trim());
-            expect(names.indexOf('Current status'), 'Current status after Content Type').to.be.greaterThan(-1).and.eq(names.indexOf('Content Type') + 1);
-            expect(names.indexOf('Path'), 'Path after Current status').to.eq(names.indexOf('Current status') + 1);
-        });
-        // The name of the item ends the path of its row
+        cy.get('table thead th').should($headers => expect([...$headers].map(header => header.textContent?.trim())).not.to.include('Current status'));
+        cy.get('[data-snr-role="column-chooser"]').click();
+        cy.get('[data-snr-role="column-menu"]').should('not.contain.text', 'Current status');
+        cy.focused().type('{esc}');
         cy.get('table tbody tr').should($rows => {
-            const statuses = Object.fromEntries([...$rows].map(row => [
+            const byName = Object.fromEntries([...$rows].map(row => [
                 row.querySelector('[data-snr-column="path"]')?.textContent?.match(/\/statuses\/([a-z-]+)$/)?.[1],
                 row.querySelector<HTMLElement>('[data-snr-role="publication-status"]')?.dataset.snrStatus
             ]));
-            expect(statuses).to.deep.eq({
+            expect(byName).to.deep.eq({
                 published: 'PUBLISHED', modified: 'MODIFIED', unpublished: 'UNPUBLISHED',
                 deleted: 'MARKED_FOR_DELETION', never: 'NEVER_PUBLISHED', 'never-deleted': 'MARKED_FOR_DELETION'
             });
         });
-        badges().each($badge => {
-            const [label, color] = BADGES[$badge.attr('data-snr-status') as string];
-            expect($badge).to.have.text(label).and.have.attr('title', label);
-            expect($badge).to.have.class(`moonstone-color_${color}`);
-        });
-        tickStatuses('MODIFIED');
-        cy.get('[data-snr-role="search"]').click();
-        expectRows('Quokka modified again');
-        badges().should($badges => expect(statusesOf($badges)).to.deep.eq(['MODIFIED']));
-    });
-
-    it('sorts the Current status column in the order of the filter', () => {
-        const order = ['NEVER_PUBLISHED', 'UNPUBLISHED', 'MARKED_FOR_DELETION', 'MARKED_FOR_DELETION', 'PUBLISHED', 'MODIFIED'];
-        search(admin, siteKey, 'quokka');
-        cy.get('table tbody tr').should('have.length', 6);
-        cy.contains('table thead th', 'Current status').click();
-        cy.contains('table thead th', 'Current status').should('have.attr', 'aria-sort', 'ascending');
-        badges().should($badges => expect(statusesOf($badges)).to.deep.eq(order));
-        cy.contains('table thead th', 'Current status').click();
-        cy.contains('table thead th', 'Current status').should('have.attr', 'aria-sort', 'descending');
-        badges().should($badges => expect(statusesOf($badges)).to.deep.eq([...order].reverse()));
-    });
-
-    it('shows the whole badge of the longest label at 1600, 1280 and 880 px, with the whole label in its title', () => {
-        search(admin, siteKey, 'quokka');
-        [1600, 1280, 880].forEach(windowWidth => {
-            cy.viewport(windowWidth, 900);
-            deletionBadge().should('have.text', 'Marked for deletion').and('have.attr', 'title', 'Marked for deletion')
-                .and($badge => expect(isCut($badge[0]), `cut at ${windowWidth} px`).to.eq(false));
+        cy.document().then(doc => {
+            const expected = Object.fromEntries(Object.entries(COLOURS).map(([status, variable]) => [status, colourOf(doc, variable)]));
+            expect(new Set(Object.values(expected)).size, 'five colours').to.eq(5);
+            Object.values(expected).forEach(colour => expect(colour).not.to.eq('rgba(0, 0, 0, 0)'));
+            cy.get('table tbody tr').each($row => {
+                const $status = $row.find('[data-snr-role="publication-status"]');
+                const border = $status.find('[data-snr-role="publication-status-border"]')[0];
+                const rowBox = $row[0].getBoundingClientRect();
+                const borderBox = border.getBoundingClientRect();
+                expect(getComputedStyle(border).backgroundColor, $status.attr('data-snr-status')).to.eq(expected[$status.attr('data-snr-status') as string]);
+                expect(borderBox.left, 'on the left edge of the row').to.be.closeTo(rowBox.left, 1);
+                expect(borderBox.width).to.eq(6);
+                expect(borderBox.height, 'as high as the row').to.be.closeTo(rowBox.height, 2);
+                expect(detailsWidth($status), 'closed').to.eq(0);
+            });
         });
     });
 
-    it('names the column and the badges in French, with the whole badge of the longest French label at 1600, 1280 and 880 px', () => {
+    it('opens the border under the pointer on who set the status and when, as jContent does', () => {
+        search(admin, siteKey, 'quokka');
+        const expectOpensOn = (name: string, message: RegExp) => {
+            statusOf(name).find('[data-snr-role="publication-status-border"]').then(movePointerOver);
+            statusOf(name).should($status => expect(detailsWidth($status)).to.be.greaterThan(100))
+                .find('[data-snr-role="publication-status-details"]').invoke('text').should('match', message);
+            movePointerAway();
+            statusOf(name).should($status => expect(detailsWidth($status)).to.eq(0));
+        };
+        expectOpensOn('published', /^Published by root on .*\d{4}/);
+        expectOpensOn('modified', /^Modified by root on .*\d{4}/);
+        expectOpensOn('deleted', /^Marked for deletion by root on .*\d{4}/);
+        expectOpensOn('never-deleted', /^Marked for deletion by root on .*\d{4}/);
+        expectOpensOn('unpublished', /^This content has been unpublished$/);
+        expectOpensOn('never', /^This content has never been published$/);
+    });
+
+    it('names who set the status and when in French', () => {
         cy.login(frenchAdmin.username, frenchAdmin.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get('input[placeholder="Entrez le texte à rechercher..."]').should('be.visible').type('quokka{enter}');
         cy.get('table tbody tr').should('have.length', 6);
-        // The table scrolls in a window 1440 px wide: the column shows once scrolled into view
-        cy.contains('table thead th', 'Statut actuel').scrollIntoView().should('be.visible');
-        cy.get('table tbody [data-snr-status="MODIFIED"]').should('have.text', 'Modifié');
-        [1600, 1280, 880].forEach(windowWidth => {
-            cy.viewport(windowWidth, 900);
-            deletionBadge().should('have.text', 'Marqué pour suppression').and('have.attr', 'title', 'Marqué pour suppression')
-                .and($badge => expect(isCut($badge[0]), `cut at ${windowWidth} px`).to.eq(false));
-        });
+        statusOf('modified').find('[data-snr-role="publication-status-border"]').then(movePointerOver);
+        statusOf('modified').find('[data-snr-role="publication-status-details"]').invoke('text').should('match', /^Modifié par root le .*\d{4}/);
+        statusOf('never').find('[data-snr-role="publication-status-details"]').should('have.text', "Ce contenu n'a jamais été publié");
+        movePointerAway();
     });
 
     it('shows a published item as Modified after a Replace in it, as jContent does', () => {
         const path = `${folder}/to-replace`;
         search(admin, siteKey, 'wombat');
         cy.get('table tbody tr').should('have.length', 1);
-        badges().should('have.attr', 'data-snr-status', 'PUBLISHED');
+        statuses().should('have.attr', 'data-snr-status', 'PUBLISHED');
         cy.get('table tbody tr input[type=checkbox]').click();
         cy.get('[data-snr-role="replace"]').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('Numbat');
@@ -222,7 +226,8 @@ describe('Search and replace - the publication status filter and column', () => 
         cy.get('[role=dialog]').contains('button', 'Close').click();
         cy.get('input[placeholder="Enter text to search for..."]').clear().type('numbat{enter}');
         cy.get('table tbody tr').should('have.length', 1);
-        badges().should('have.attr', 'data-snr-status', 'MODIFIED').and('have.text', 'Modified');
+        statuses().should('have.attr', 'data-snr-status', 'MODIFIED')
+            .find('[data-snr-role="publication-status-details"]').invoke('text').should('match', /^Modified by snr-ui-publication-admin on /);
         gqlOk(asRoot(), `query Status($path: String!) { jcr { nodeByPath(path: $path) {
             aggregatedPublicationInfo(language: "en") { publicationStatus } } } }`, {path})
             .its('jcr.nodeByPath.aggregatedPublicationInfo.publicationStatus').should('eq', 'MODIFIED');

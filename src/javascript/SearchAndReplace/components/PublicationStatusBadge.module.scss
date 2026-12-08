@@ -1,9 +1,0 @@
-// A cell narrower than the badge, below a 1600 px window, cuts its label with an ellipsis; the title holds it whole
-.badge {
-    max-width: 100%;
-
-    > :global(.moonstone-typography) {
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-}

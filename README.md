@@ -79,7 +79,8 @@ It provides:
   `offset` items (at most 10,000); `truncated` tells that more exist. Each item lists its own matching properties, one
   match per property; the matching values of a multiple property make one match. Each item has its
   `publicationStatus` in the language of the search, one of the values of the `publicationStatuses`
-  filter, or null for an item in no such state. It has its `lockStatus` and its `workInProgress`, as these
+  filter, or null for an item in no such state, with `publicationStatusUser` and `publicationStatusDate`
+  (who set the status and when, null for an item never published or unpublished). It has its `lockStatus` and its `workInProgress`, as these
   filters read them, with `lockKind` (`USER`, `PUBLICATION_WORKFLOW` or `MARKED_FOR_DELETION`),
   `lockOwners` (the users who hold a user lock) and `workInProgressLanguages`. The UI asks for 200
   items and shows one row per matching property, so it can show more rows than items; it says so when
@@ -249,11 +250,12 @@ It provides:
     such as a field that is not translated or the system name. A replacement of a shared property changes
     it in every language; the tooltip of "no (shared)" says so. Sorted ascending, translated properties
     come first.
-  - The Current status column ("Statut actuel") shows a badge with the publication status of the item in
-    the language of the search, with the label of the publication status filter, in the colours of
-    jContent's chips: grey for Never published and Unpublished, red for Marked for deletion, green for
-    Published, orange for Modified. An item in no such state shows no badge. Sorted ascending, the
-    statuses come in the order of the filter, from Never published to Modified.
+  - The left edge of each row shows the publication status of the item in the language of the search,
+    as jContent's lists do: a 6 px border in jContent's colour of the status, dark grey for Never
+    published, grey for Unpublished, red for Marked for deletion, green for Published and orange for
+    Modified. Under the pointer, the border opens on jContent's message, such as "Published by root on
+    December 8, 2026 at 10:42 AM" ("Publié par root le 8 décembre 2026 à 10:42"). An item in no such state
+    shows no border.
   - The Lock column ("Verrouillage") shows nothing for an item that is not locked, as jContent does, and
     otherwise a grey chip with a lock: "Locked by me" when the editor holds the lock, "Locked" when the
     editor cannot edit the item, red on an item marked for deletion. A row of a locked item cannot be
@@ -265,14 +267,13 @@ It provides:
   - The Created column ("Créé") shows when the item was created, as Modified shows its last change.
   - Lock sorts in the order of its filter, from Not locked to Locked, Work in progress from Off to All
     content, and Created by date.
-  - Property, Internationalized, Content type, Current status, Lock, Work in progress, Created and Modified
+  - Property, Internationalized, Content type, Lock, Work in progress, Created and Modified
     are as wide as their headers, with the sort arrow, and their values, such as "replacement", "Marked
-    for deletion" or "2026-12-05 13:48". Current status holds the badge of its longest label: 168 px in
-    English, 200 px in French. Lock holds "Locked by me" (144 px) or "Verrouillé par moi" (160 px), and
+    for deletion" or "2026-12-05 13:48". Lock holds "Locked by me" (144 px) or "Verrouillé par moi" (160 px), and
     Work in progress its header (168 px). Name, Path and Match share the rest of the width, in proportion
     to their minimums: 168 px for Name, about 20 characters, 260 px for Match, and 280 px for Path.
   - When the shown columns need more width than the card has, the table scrolls sideways, its header with
-    its rows, and the page does not. The default columns need about 1730 px (1775 px in French), and
+    its rows, and the page does not. The default columns need about 1560 px (1575 px in French), and
     Created and Modified add 280 px. The table then fits in the part of the page in view, with its header
     and its scrollbar, and the eye and the three dots stay at its right edge. Example: in a window 1280 px
     wide, scroll the table to the right to read Match.
@@ -446,6 +447,8 @@ query SearchNodesQuery(
         created
         lastModified
         publicationStatus
+        publicationStatusUser
+        publicationStatusDate
         lockStatus
         workInProgress
         parentContainerPath

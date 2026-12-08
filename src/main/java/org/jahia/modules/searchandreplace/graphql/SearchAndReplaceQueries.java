@@ -699,6 +699,9 @@ public class SearchAndReplaceQueries {
                 return null;
             }
             resultNode.setPublicationStatus(publicationStatus);
+            PublicationStatuses.Change change = PublicationStatuses.changeOf(publicationStatus, node, translationNode);
+            resultNode.setPublicationStatusUser(change.user);
+            resultNode.setPublicationStatusDate(formatDate(change.date));
             resultNode.setLockStatus(lock.status);
             resultNode.setLockKind(lock.kind);
             resultNode.setLockOwners(lock.owners);

@@ -67,7 +67,13 @@
     "created": "Créé",
     "columns": "Colonnes",
     "columnAlwaysShown": "Toujours visible",
-    "currentStatus": "Statut actuel",
+    "publicationStatusDetails": {
+      "NEVER_PUBLISHED": "Ce contenu n'a jamais été publié",
+      "UNPUBLISHED": "Ce contenu a été dépublié",
+      "MARKED_FOR_DELETION": "Marqué pour suppression par {{userName}} le {{timestamp}}",
+      "PUBLISHED": "Publié par {{userName}} le {{timestamp}}",
+      "MODIFIED": "Modifié par {{userName}} le {{timestamp}}"
+    },
     "lock": "Verrouillage",
     "workInProgress": "Travail en cours",
     "modified": "Modifié",
