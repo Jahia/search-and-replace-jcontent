@@ -33,5 +33,8 @@ public enum GqlNotReplaceableReason {
     MARKED_FOR_DELETION,
     /** Another user locked the item. */
     @GraphQLDescription("Another user locked the item")
-    LOCKED
+    LOCKED,
+    /** The user locked the item. */
+    @GraphQLDescription("The user locked the item")
+    LOCKED_BY_ME
 }

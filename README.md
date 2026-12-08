@@ -66,7 +66,7 @@ It provides:
     Example: an item published in English and French, then changed in English, is `MODIFIED` in a
     search in English and `PUBLISHED` in a search in French.
   - `lockStatuses`: a result with one of these locks, for the user of the search and in its language, is
-    kept: `NOT_LOCKED`, `LOCKED_BY_ME` (the user holds the lock, and can still edit the item), `LOCKED`
+    kept: `NOT_LOCKED`, `LOCKED_BY_ME` (the user holds the lock: a replacement refuses the item), `LOCKED`
     (the user cannot edit the item: another user, a publication workflow or a mark for deletion locks it).
     Example: `NOT_LOCKED` with the `publicationStatuses` `PUBLISHED` keeps the published items that a
     replacement can change.
@@ -114,9 +114,10 @@ It provides:
   whose target no longer exists, which a replacement would remove). The UI shows such a row muted, with the reason, and its
   checkbox greyed out: it cannot be selected. Filters, sorting and paging treat it as any other row.
 - A match of a **locked item** is not replaceable either: `PUBLICATION_WORKFLOW` (the item waits for
-  publication approval), `MARKED_FOR_DELETION` or `LOCKED` (another user locked it). An item is locked
-  when Jahia refuses the caller on the item or on its translation in the language of the search, as
-  jContent shows it with a lock. An item that the caller locked stays replaceable.
+  publication approval), `MARKED_FOR_DELETION`, `LOCKED` (another user locked it) or `LOCKED_BY_ME` (the
+  caller locked it). An item is locked when it holds a lock on the item or on its translation in the
+  language of the search, as jContent shows it with a lock. The preview and the replacement refuse an item
+  that the caller locked with the failure `LOCKED_BY_ME`.
 - A replaceable match carries `insideWord` true when the replacement changes a hit inside a longer word,
   such as "dwarve" in "Dwarves". The UI then says "part of a longer word" in the row, which stays
   selectable. It is always false with `WHOLE_WORD`.
@@ -211,7 +212,7 @@ It provides:
     date, modification date, and the matching text.
   - A Columns button ("Colonnes"), left of Replace with…, opens the list of the columns, each with a
     checkbox. A click, Enter or Space shows or hides a column, and Escape closes the list. Name and Match
-    always stay shown. Created and Modified are hidden by default. The browser keeps the choice in its
+    always stay shown. Lock, Work in progress, Created and Modified are hidden by default. The browser keeps the choice in its
     local storage, under `search-and-replace-columns`, for every site and every account that signs in to
     it. Hiding the column that sorts the table sorts it by name.
   - The Path column shows the end of the path, which names the item, and cuts its start with an
@@ -255,7 +256,8 @@ It provides:
     statuses come in the order of the filter, from Never published to Modified.
   - The Lock column ("Verrouillage") shows nothing for an item that is not locked, as jContent does, and
     otherwise a grey chip with a lock: "Locked by me" when the editor holds the lock, "Locked" when the
-    editor cannot edit the item, red on an item marked for deletion. Its tooltip names the lock: "Locked by
+    editor cannot edit the item, red on an item marked for deletion. A row of a locked item cannot be
+    selected, and its Match cell says why, such as "you locked the item". Its tooltip names the lock: "Locked by
     snr-editor", "Locked by a publication workflow" or "Locked: marked for deletion".
   - The Work in progress column ("Travail en cours") shows nothing when it is off in the language of the
     search, and otherwise a yellow chip with a wrench, "All content" or "This language", with jContent's

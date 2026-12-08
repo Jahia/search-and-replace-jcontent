@@ -10,7 +10,7 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
     const admin: TestUser = {username: 'snr-ui-table-scroll-admin', password: 'snrAdmin1234'};
     const frenchAdmin: TestUser = {username: 'snr-ui-table-scroll-fr', password: 'snrAdmin1234'};
 
-    // The width of each column shown by default in px, padding included, under which it never goes
+    // The width of each column that searchAs shows in px, padding included, under which it never goes
     const MINIMUMS: Record<'en' | 'fr', Array<[string, number]>> = {
         en: [['Name', 168], ['Property', 120], ['Internationalized', 168], ['Content Type', 160], ['Path', 280], ['Current status', 168], ['Lock', 144], ['Work in progress', 168], ['Match', 210]],
         fr: [['Nom', 168], ['Propriété', 120], ['Internationalisé', 168], ['Type de contenu', 160], ['Chemin', 280], ['Statut actuel', 200], ['Verrouillage', 160], ['Travail en cours', 168], ['Correspondance', 210]]
@@ -53,15 +53,17 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
         deleteTestSite(siteKey);
     });
 
-    const searchAs = (user: TestUser, placeholder: string) => {
+    // Lock and Work in progress are hidden by default: each search shows them, so the widths below count them
+    const searchAs = (user: TestUser, placeholder: string, stateColumns: string[]) => {
         cy.login(user.username, user.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get(`input[placeholder="${placeholder}"]`).should('be.visible').type('dwarves{enter}');
         cy.get('table tbody tr').should('have.length', 30);
+        showColumns(...stateColumns);
     };
 
-    const searchInEnglish = () => searchAs(admin, 'Enter text to search for...');
-    const searchInFrench = () => searchAs(frenchAdmin, 'Entrez le texte à rechercher...');
+    const searchInEnglish = () => searchAs(admin, 'Enter text to search for...', ['Lock', 'Work in progress']);
+    const searchInFrench = () => searchAs(frenchAdmin, 'Entrez le texte à rechercher...', ['Verrouillage', 'Travail en cours']);
 
     const openSidePanelOnFirstRow = () => {
         cy.get('table tbody tr').first().find('[data-snr-role="open-in-side-panel"]').then(clickWithPointer);

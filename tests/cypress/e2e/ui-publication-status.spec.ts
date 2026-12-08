@@ -1,7 +1,7 @@
 import {deleteUser, publishAndWaitJobEnding} from '@jahia/cypress';
 import {TestUser, addNodeTree, asRoot, createTestSite, createTestUser, deleteTestSite, gqlOk, readProperty} from '../support/snr';
 import {waitForPublications} from '../support/snapshot';
-import {search} from '../support/ui';
+import {search, showColumns} from '../support/ui';
 
 describe('Search and replace - the publication status filter and column', () => {
     const siteKey = 'snr-ui-publication';
@@ -143,6 +143,7 @@ describe('Search and replace - the publication status filter and column', () => 
 
     it('shows the status of each item in a Current status column before Lock, with the label of the filter and the colour of jContent', () => {
         search(admin, siteKey, 'quokka');
+        showColumns('Lock');
         cy.get('table thead th').should($headers => {
             const names = [...$headers].map(header => header.textContent?.trim());
             expect(names.indexOf('Current status'), 'Current status before Lock').to.be.greaterThan(-1).and.eq(names.indexOf('Lock') - 1);

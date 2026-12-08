@@ -43,5 +43,7 @@ public class ItemLocksTest {
                 new ItemLocks.ItemLockedException(ItemLocks.Kind.PUBLICATION_WORKFLOW).getMessage());
         assertEquals("This item is locked by another user: replace once it is unlocked",
                 new ItemLocks.ItemLockedException(ItemLocks.Kind.OTHER).getMessage());
+        assertEquals("You locked this item: unlock it in jContent before you replace",
+                new ItemLocks.ItemLockedException(ItemLocks.Kind.MINE).getMessage());
     }
 }

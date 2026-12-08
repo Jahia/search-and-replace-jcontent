@@ -16,10 +16,10 @@ describe('Search and replace - the editor chooses the columns of the results, an
     ]});
     const folder = (name: string, children: Array<Record<string, unknown>>) => ({name, primaryNodeType: 'jnt:contentFolder', children});
 
-    const DEFAULT_HEADERS = ['', 'Name', 'Property', 'Internationalized', 'Content Type', 'Path', 'Current status', 'Lock', 'Work in progress', 'Match', ''];
+    const DEFAULT_HEADERS = ['', 'Name', 'Property', 'Internationalized', 'Content Type', 'Path', 'Current status', 'Match', ''];
     const MENU = [
         ['Name', 'true', 'true'], ['Property', 'true', 'false'], ['Internationalized', 'true', 'false'], ['Content Type', 'true', 'false'],
-        ['Path', 'true', 'false'], ['Current status', 'true', 'false'], ['Lock', 'true', 'false'], ['Work in progress', 'true', 'false'],
+        ['Path', 'true', 'false'], ['Current status', 'true', 'false'], ['Lock', 'false', 'false'], ['Work in progress', 'false', 'false'],
         ['Created', 'false', 'false'], ['Modified', 'false', 'false'], ['Match', 'true', 'true']
     ];
 
@@ -65,7 +65,7 @@ describe('Search and replace - the editor chooses the columns of the results, an
             item.getAttribute('aria-disabled')])).to.deep.eq(items);
     });
 
-    it('shows every column but Created and Modified by default, and lists every column in the Columns menu, Name and Match always shown', () => {
+    it('shows every column but Lock, Work in progress, Created and Modified by default, and lists every column in the Columns menu, Name and Match always shown', () => {
         visitAs(admin);
         searchQuokka(ENGLISH);
         expectHeaders(DEFAULT_HEADERS);
@@ -81,7 +81,7 @@ describe('Search and replace - the editor chooses the columns of the results, an
     });
 
     it('hides and shows columns with the mouse and the keyboard, and keeps the choice at the next search and after a reload', () => {
-        const chosen = ['', 'Name', 'Internationalized', 'Content Type', 'Path', 'Current status', 'Lock', 'Work in progress', 'Modified', 'Match', ''];
+        const chosen = ['', 'Name', 'Internationalized', 'Content Type', 'Path', 'Current status', 'Modified', 'Match', ''];
         visitAs(admin);
         searchQuokka(ENGLISH);
         columnChooser().click();
@@ -259,12 +259,12 @@ describe('Search and replace - the editor chooses the columns of the results, an
     it('names the Columns menu and its columns in French, and shows the end of a long path in French', () => {
         visitAs(frenchAdmin);
         searchQuokka(FRENCH);
-        expectHeaders(['', 'Nom', 'Propriété', 'Internationalisé', 'Type de contenu', 'Chemin', 'Statut actuel', 'Verrouillage', 'Travail en cours', 'Correspondance', '']);
+        expectHeaders(['', 'Nom', 'Propriété', 'Internationalisé', 'Type de contenu', 'Chemin', 'Statut actuel', 'Correspondance', '']);
         columnChooser().should('have.text', 'Colonnes').click();
         cy.get('[data-snr-role="column-menu"]').should('have.attr', 'aria-label', 'Colonnes');
         expectMenu([
             ['Nom', 'true', 'true'], ['Propriété', 'true', 'false'], ['Internationalisé', 'true', 'false'], ['Type de contenu', 'true', 'false'],
-            ['Chemin', 'true', 'false'], ['Statut actuel', 'true', 'false'], ['Verrouillage', 'true', 'false'], ['Travail en cours', 'true', 'false'],
+            ['Chemin', 'true', 'false'], ['Statut actuel', 'true', 'false'], ['Verrouillage', 'false', 'false'], ['Travail en cours', 'false', 'false'],
             ['Créé', 'false', 'false'], ['Modifié', 'false', 'false'], ['Correspondance', 'true', 'true']
         ]);
         columnItem('Nom').should('contain.text', 'Toujours visible');

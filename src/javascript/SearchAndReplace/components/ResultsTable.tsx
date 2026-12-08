@@ -170,7 +170,8 @@ const REASON_KEYS: Record<NotReplaceableReason, string> = {
     MISSING_LINK_TARGET: 'label.reasonMissingLinkTarget',
     PUBLICATION_WORKFLOW: 'label.reasonPublicationWorkflow',
     MARKED_FOR_DELETION: 'label.reasonMarkedForDeletion',
-    LOCKED: 'label.reasonLocked'
+    LOCKED: 'label.reasonLocked',
+    LOCKED_BY_ME: 'label.reasonLockedByMe'
 };
 
 const reasonKey = (row: ResultRow) => REASON_KEYS[row.notReplaceableReason || 'NOT_A_TEXT_FIELD'];

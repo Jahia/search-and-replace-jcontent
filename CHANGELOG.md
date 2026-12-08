@@ -180,10 +180,11 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   instead of 600 at 1600 px, 222 px at 880 px. In French at 880 px, the Search button no longer leaves the
   search card (Jahia/search-and-replace-jcontent#104).
 - The results table has three columns between Current status and Modified, and the filter bar two filters
-  after Publication status, shown by default (Jahia/search-and-replace-jcontent#108):
+  after Publication status (Jahia/search-and-replace-jcontent#108). The filters are shown by default. The
+  Lock and Work in progress columns are hidden by default, and the Columns menu shows them:
   - Lock ("Verrouillage"): nothing for an item that is not locked, as in jContent, else a grey chip with a
-    lock. "Locked by me" means the editor holds the lock, so a replacement still changes the item.
-    "Locked" means the editor cannot edit the item, so a replacement skips it; the chip is red on an item
+    lock. "Locked by me" means the editor holds the lock, and "Locked" means the editor cannot edit the
+    item. A replacement skips both; the chip is red on an item
     marked for deletion. The tooltip names the lock: "Locked by snr-editor", "Locked by a publication
     workflow" or "Locked: marked for deletion".
   - Work in progress ("Travail en cours"), in the language of the search: nothing when it is off, else a
@@ -212,8 +213,10 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   sideways on hover, as the Match cell does, and its tooltip holds the whole path.
 
 - A row whose item is locked cannot be selected, and says why: the item waits for publication approval,
-  it is marked for deletion, or another user locked it (Jahia/search-and-replace-jcontent#83). An item
-  the editor locked stays selectable. A selected item that fails shows its message in the language of the
+  it is marked for deletion, another user locked it, or the editor locked it
+  (Jahia/search-and-replace-jcontent#83). The Match cell ("Correspondance") gives the reason, such as
+  "you locked the item". The API gives an item that the caller locked the reason `LOCKED_BY_ME`, and the
+  preview and the replacement refuse it with the failure `LOCKED_BY_ME`. A selected item that fails shows its message in the language of the
   UI, in the preview and after the replacement, and the message names the property at fault and what to
   do: "Le remplacement rendrait Text (text) plus long que 10 240 caractères : utilisez un terme de
   remplacement plus court." (Jahia/search-and-replace-jcontent#84). The preview no longer says that

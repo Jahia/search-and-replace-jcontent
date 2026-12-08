@@ -145,6 +145,7 @@
     "reasonPublicationWorkflow": "le contenu attend l'approbation de sa publication",
     "reasonMarkedForDeletion": "le contenu est marqué pour suppression",
     "reasonLocked": "un autre utilisateur a verrouillé le contenu",
+    "reasonLockedByMe": "vous avez verrouillé le contenu",
     "lockTooltip": {
       "USER": "Verrouillé par {{owners}}",
       "UNKNOWN": "Verrouillé",
@@ -159,6 +160,7 @@
       "publicationWorkflow": "Ce contenu attend l'approbation de sa publication : remplacez une fois le workflow terminé.",
       "markedForDeletion": "Ce contenu est marqué pour suppression : restaurez-le dans jContent avant de remplacer.",
       "locked": "Un autre utilisateur a verrouillé ce contenu : remplacez une fois qu'il est déverrouillé.",
+      "lockedByMe": "Vous avez verrouillé ce contenu : déverrouillez-le dans jContent avant de remplacer.",
       "valueTooLong": "Le remplacement rendrait {{property}} plus long que {{maxLength}} caractères : utilisez un terme de remplacement plus court.",
       "missingLinkTarget": "{{property}} a un lien ou une image vers un élément qui n'existe plus, et un remplacement le supprimerait : corrigez d'abord le lien dans l'éditeur.",
       "linkChanged": "Le remplacement changerait un lien ou une image de {{property}} : modifiez ce texte dans l'éditeur.",

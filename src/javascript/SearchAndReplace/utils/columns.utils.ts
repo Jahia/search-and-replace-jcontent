@@ -22,7 +22,7 @@ export const COLUMN_LABEL_KEYS: Record<ResultColumn, string> = {
 // A row names its item and shows its match: the editor cannot hide them
 export const ALWAYS_SHOWN_COLUMNS: ReadonlyArray<ResultColumn> = ['displayName', 'value'];
 
-const HIDDEN_BY_DEFAULT: ReadonlyArray<ResultColumn> = ['created', 'lastModified'];
+const HIDDEN_BY_DEFAULT: ReadonlyArray<ResultColumn> = ['lockStatus', 'workInProgress', 'created', 'lastModified'];
 
 // The browser keeps the choice, for every site and every account that signs in to it, as jContent keeps its view mode
 const STORAGE_KEY = 'search-and-replace-columns';

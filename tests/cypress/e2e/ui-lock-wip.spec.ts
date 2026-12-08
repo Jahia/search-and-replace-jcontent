@@ -157,7 +157,7 @@ describe('Search and replace - the lock and work in progress filters and columns
 
     it('shows Lock, Work in progress and Created between Current status and Modified, with the chips of jContent and whole at 1600, 1280 and 880 px', () => {
         searchIn(admin, 'en', ENGLISH);
-        showColumns('Created', 'Modified');
+        showColumns('Lock', 'Work in progress', 'Created', 'Modified');
         expectHeadersAfterTheStatus(['Current status', 'Lock', 'Work in progress', 'Created', 'Modified']);
         expectBadges('Lock', 'lock-status', {
             'by-admin': ['LOCKED_BY_ME', 'Locked by me', `Locked by ${admin.username}`, 'default'],
@@ -175,7 +175,7 @@ describe('Search and replace - the lock and work in progress filters and columns
 
     it('names the columns, the chips and their titles in French, with the whole chips at 1600, 1280 and 880 px', () => {
         searchIn(frenchAdmin, 'en', FRENCH);
-        showColumns('Créé', 'Modifié');
+        showColumns('Verrouillage', 'Travail en cours', 'Créé', 'Modifié');
         expectHeadersAfterTheStatus(['Statut actuel', 'Verrouillage', 'Travail en cours', 'Créé', 'Modifié']);
         expectBadges('Verrouillage', 'lock-status', {
             'by-admin': ['LOCKED', 'Verrouillé', `Verrouillé par ${admin.username}`, 'default'],
@@ -193,6 +193,7 @@ describe('Search and replace - the lock and work in progress filters and columns
 
     it('reads the work in progress in the language of the search: an item in work in progress in French only shows This language in French alone', () => {
         searchIn(admin, 'fr', ENGLISH);
+        showColumns('Work in progress');
         expectBadges('Work in progress', 'work-in-progress', {
             'wip-all': ['ALL_CONTENT', 'All content', 'Work in progress: all content (localized and non-localized properties)', 'warning'],
             'wip-fr': ['LANGUAGE', 'This language', 'Work in progress: fr (excluding non-localized properties)', 'warning'],
@@ -223,7 +224,7 @@ describe('Search and replace - the lock and work in progress filters and columns
         const locks = [...Array(6).fill('NOT_LOCKED'), 'LOCKED_BY_ME', 'LOCKED', 'LOCKED', 'LOCKED'];
         const progress = [...Array(7).fill('OFF'), 'LANGUAGE', 'LANGUAGE', 'ALL_CONTENT'];
         searchIn(admin, 'en', ENGLISH);
-        showColumns('Created');
+        showColumns('Lock', 'Work in progress', 'Created');
         sortBy('Lock', 'ascending');
         expectValues('lock-status', 'data-snr-lock', 'NOT_LOCKED', locks);
         sortBy('Lock', 'descending');

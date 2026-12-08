@@ -5,6 +5,7 @@ const FAILURE_KEYS: Record<Exclude<FailureReason, 'OTHER'>, string> = {
     PUBLICATION_WORKFLOW: 'label.failure.publicationWorkflow',
     MARKED_FOR_DELETION: 'label.failure.markedForDeletion',
     LOCKED: 'label.failure.locked',
+    LOCKED_BY_ME: 'label.failure.lockedByMe',
     VALUE_TOO_LONG: 'label.failure.valueTooLong',
     MISSING_LINK_TARGET: 'label.failure.missingLinkTarget',
     LINK_CHANGED: 'label.failure.linkChanged',
