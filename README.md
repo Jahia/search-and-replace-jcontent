@@ -195,8 +195,8 @@ It provides:
   changes". With no results, Clear filters empties the bar and runs the search again.
 - Under the search field, the Match case box and the list of "Whole word" (the default) and "Part of a
   word (slower)" apply to the next search too: changing one leaves the results and the selection as they
-  are. The results heading names the value of the list and the term, such as `2 results: texts with the
-  whole word "lux"` or `5 results: texts containing "lux"`. An empty result names them too. The results shown, their highlight,
+  are. The results heading names the value of the list and the term, such as `2 results with the
+  whole word "lux"` or `5 results containing "lux"`. An empty result names them too. The results shown, their highlight,
   their edit links and the replacement keep the language and the options of the search that found them.
   - Content type: one or more of the editorial types of the site and of the types of the results, with
     a search above a long list.
@@ -270,7 +270,7 @@ It provides:
     for deletion" or "2026-12-05 13:48". Current status holds the badge of its longest label: 168 px in
     English, 200 px in French. Lock holds "Locked by me" (144 px) or "Verrouillé par moi" (160 px), and
     Work in progress its header (168 px). Name, Path and Match share the rest of the width, in proportion
-    to their minimums: 168 px and 210 px, about 20 characters, for Name and Match, and 280 px for Path.
+    to their minimums: 168 px for Name, about 20 characters, 260 px for Match, and 280 px for Path.
   - When the shown columns need more width than the card has, the table scrolls sideways, its header with
     its rows, and the page does not. The default columns need about 1730 px (1775 px in French), and
     Created and Modified add 280 px. The table then fits in the part of the page in view, with its header
@@ -278,7 +278,7 @@ It provides:
     wide, scroll the table to the right to read Match.
     Next to the side panel, the results keep half of the width.
   - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
-- The header line of the results: the heading, such as "40 results: texts with the whole word
+- The header line of the results: the heading, such as "40 results with the whole word
   "wallaby"", then a badge that counts the selected properties, such as "3 selected", right after it,
   and at the right end of the line the Columns button and a Replace with… button ("Remplacer par…") in
   Moonstone's big size, as the Search button. Without room for one line, in a narrow window or beside the

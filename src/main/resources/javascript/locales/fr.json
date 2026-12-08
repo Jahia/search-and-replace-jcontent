@@ -49,12 +49,12 @@
     "resultsTable": "Résultats de Recherche",
     "resultsHeading": {
       "WHOLE_WORD": {
-        "one": "1 résultat : un texte avec le mot entier \"{{term}}\"",
-        "many": "{{count}} résultats : textes avec le mot entier \"{{term}}\""
+        "one": "1 résultat avec le mot entier \"{{term}}\"",
+        "many": "{{count}} résultats avec le mot entier \"{{term}}\""
       },
       "PART_OF_WORD": {
-        "one": "1 résultat : un texte contenant \"{{term}}\"",
-        "many": "{{count}} résultats : textes contenant \"{{term}}\""
+        "one": "1 résultat contenant \"{{term}}\"",
+        "many": "{{count}} résultats contenant \"{{term}}\""
       }
     },
     "name": "Nom",

@@ -263,7 +263,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
         <>
             <ModalBody className={styles.modalReviewBody}>
                 <section className={`${styles.card} ${styles.termsCard}`} aria-labelledby="snr-replace-terms-heading" data-snr-role="replace-terms">
-                    <Typography component="h3" variant="heading" id="snr-replace-terms-heading">
+                    <Typography component="h3" variant="subheading" weight="bold" id="snr-replace-terms-heading">
                         {selectedRows.length === 1 ? t('label.replaceInOneProperty') : t('label.replaceInProperties', {count: selectedRows.length})}
                     </Typography>
                     <div className={styles.termsRow}>
@@ -299,7 +299,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                 </section>
 
                 <section className={`${styles.card} ${styles.previewCard}`} aria-labelledby="snr-replace-preview-heading" aria-busy={previewLoading} data-snr-role="replace-preview">
-                    <Typography component="h3" variant="heading" id="snr-replace-preview-heading">
+                    <Typography component="h3" variant="subheading" weight="bold" id="snr-replace-preview-heading">
                         {t('label.previewTitle')}
                     </Typography>
                     {isSummaryShown && summary && (

@@ -80,8 +80,8 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
     "part of a longer word" ("fait partie d'un mot plus long") and stays selectable.
   - Before, the search found a word through its root in the index: "lux" found "luxe" and missed
     "luxury". The box to find parts of words read the site only when the index found nothing.
-  - The results heading names the value and the term, such as `5 results: texts containing "lux"`
-    (`5 résultats : textes contenant "lux"`). An empty result names them too, and suggests Part of a
+  - The results heading names the value and the term, such as `5 results containing "lux"`
+    (`5 résultats contenant "lux"`). An empty result names them too, and suggests Part of a
     word after a whole-word search.
 - With Match case off, the replacement keeps the case of each hit: replacing "dwarf" with "dwarve" turns
   "Dwarf, DWARF and dwarf" into "Dwarve, DWARVE and dwarve". It wrote "dwarve" three times. A replacement
@@ -173,7 +173,7 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   its whole label (Jahia/search-and-replace-jcontent#102).
 - No column of the results table gets narrower than its minimum width: when the columns need more width
   than the card has, the table scrolls sideways, its header with its rows, and the page does not. Name,
-  Path and Match keep about 20 characters (168, 147 and 210 px); Property, Internationalized, Content
+  Path and Match keep about 20 characters (168, 147 and 260 px); Property, Internationalized, Content
   type, Current status and Modified show their whole header, with its sort arrow, and their whole values.
   The table needs about 1420 px (1450 px in French), so it fits from a window about 1920 px wide with
   jContent's menus open, and looks as before there: the columns share the width and the header sticks to

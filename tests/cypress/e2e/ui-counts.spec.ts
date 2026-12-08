@@ -116,7 +116,7 @@ describe('Search and replace - every count the editor reads agrees with what the
 
     it('counts rows, properties, items and occurrences each in its own unit, from the selection of every page to the values written', () => {
         search(admin, siteKey, 'bilby');
-        heading().should('have.text', '217 results: texts with the whole word "bilby"');
+        heading().should('have.text', '217 results with the whole word "bilby"');
         cy.get('table tbody tr').should('have.length', 100);
         pagingLine().should('contain.text', '1-100').and('contain.text', '217');
         cy.get('table tbody tr[data-snr-replaceable="false"]').should('not.exist');
@@ -165,13 +165,13 @@ describe('Search and replace - every count the editor reads agrees with what the
         cy.get('[role=dialog]').contains('button', 'Close').click();
         cy.get('[role=dialog]').should('not.exist');
         // The search runs again: the system names and the locked item are left
-        heading().should('have.text', '4 results: texts with the whole word "bilby"');
+        heading().should('have.text', '4 results with the whole word "bilby"');
         chip().should('not.exist');
     });
 
     it('writes a replacement that only changes the case as typed, in plain and rich text, and counts the selected row it leaves unchanged', () => {
         search(admin, siteKey, 'Deathless');
-        heading().should('have.text', '3 results: texts with the whole word "Deathless"');
+        heading().should('have.text', '3 results with the whole word "Deathless"');
         cy.get('table thead input[type=checkbox]').click();
         chip().should('have.text', '3 selected');
 

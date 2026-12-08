@@ -53,8 +53,8 @@ const SHORT_WIDTHS: Record<ShortColumn, (language?: string) => number> = {
 };
 
 // Name, Path and Match share what the other columns leave, each in proportion to its minimum: about 20 characters
-// of a name, the last 45 characters of a path, and a match with its context
-const LONG_MINIMUMS: Record<LongColumn, number> = {displayName: 168, path: 280, value: 210};
+// of a name, the last 45 characters of a path, and a match with its context under its helper line
+const LONG_MINIMUMS: Record<LongColumn, number> = {displayName: 168, path: 280, value: 260};
 const isLongColumn = (column: ResultColumn): column is LongColumn => column in LONG_MINIMUMS;
 
 interface ColumnWidths {

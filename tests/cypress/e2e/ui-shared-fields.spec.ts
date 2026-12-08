@@ -88,7 +88,7 @@ describe('Search and replace - the results and the preview say which fields ever
     // Below the width the columns need, the table scrolls sideways instead of narrowing a column under its minimum
     it('shows the values and the headers of Property, Internationalized, Content type, Current status and Modified whole, and keeps Name, Path and Match at their minimum, from 1600 to 1280 px', () => {
         const shortColumns = ['Property', 'Internationalized', 'Content Type', 'Current status', 'Modified'];
-        const longColumns: Array<[string, number]> = [['Name', 168], ['Path', 280], ['Match', 210]];
+        const longColumns: Array<[string, number]> = [['Name', 168], ['Path', 280], ['Match', 260]];
         // A part of a cell that ellipsis or overflow cuts is narrower than its content
         const isCut = (cell: Element) => [cell, ...cell.querySelectorAll('*')].some(part => part.clientWidth > 0 && part.scrollWidth > part.clientWidth);
         search(admin, siteKey, 'wombat');

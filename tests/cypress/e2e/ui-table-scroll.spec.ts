@@ -12,8 +12,8 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
 
     // The width of each column that searchAs shows in px, padding included, under which it never goes
     const MINIMUMS: Record<'en' | 'fr', Array<[string, number]>> = {
-        en: [['Name', 168], ['Property', 120], ['Internationalized', 168], ['Content Type', 160], ['Path', 280], ['Current status', 168], ['Lock', 144], ['Work in progress', 168], ['Match', 210]],
-        fr: [['Nom', 168], ['Propriété', 120], ['Internationalisé', 168], ['Type de contenu', 160], ['Chemin', 280], ['Statut actuel', 200], ['Verrouillage', 160], ['Travail en cours', 168], ['Correspondance', 210]]
+        en: [['Name', 168], ['Property', 120], ['Internationalized', 168], ['Content Type', 160], ['Path', 280], ['Current status', 168], ['Lock', 144], ['Work in progress', 168], ['Match', 260]],
+        fr: [['Nom', 168], ['Propriété', 120], ['Internationalisé', 168], ['Type de contenu', 160], ['Chemin', 280], ['Statut actuel', 200], ['Verrouillage', 160], ['Travail en cours', 168], ['Correspondance', 260]]
     };
     // Created and Modified, hidden by default
     const DATES: Array<[string, number]> = [['Created', 140], ['Modified', 140]];
@@ -200,7 +200,7 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
         checkWindow('en', 1280, 'open');
     });
 
-    // With the default columns, the table needs a box of 1726 px in English: more than a window 1920 px wide gives it
+    // With the default columns, the table needs a box of 1776 px in English: more than a window 1920 px wide gives it
     it('shows the table without a scrollbar in a window wide enough, with the columns growing to fill the width', () => {
         searchInEnglish();
         cy.viewport(2560, 900);
@@ -226,12 +226,12 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
         });
     });
 
-    // The default columns need a box of 1726 px, which a window 2200 px wide gives; Created and Modified add 280 px
+    // The default columns need a box of 1776 px, which a window 2200 px wide gives; Created and Modified add 280 px
     it('counts only the shown columns in the width the table needs before it scrolls', () => {
         searchInEnglish();
         cy.viewport(2200, 900);
         resultsBox().should($box => {
-            expect($box[0].getBoundingClientRect().width, 'the box').to.be.within(1726, 1726 + 280);
+            expect($box[0].getBoundingClientRect().width, 'the box').to.be.within(1776, 1776 + 280);
             expect($box[0].scrollWidth, 'no scrollbar with the default columns').to.eq($box[0].clientWidth);
         });
         showColumns('Created', 'Modified');
