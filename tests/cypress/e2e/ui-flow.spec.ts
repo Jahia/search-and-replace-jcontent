@@ -1186,6 +1186,9 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-sel-role="backButton"]').click();
         cy.get('#contenteditor-dialog-title').should('not.exist');
         cy.get('table').should('be.visible');
+        // The content editor locks the item, and Back may leave the lock past the logout: a locked row cannot be selected
+        gqlOk(asRoot(), 'mutation Clear($path: String!) { jcr { mutateNode(pathOrId: $path) { clearAllLocks } } }',
+            {path: `/sites/${siteKey}/contents/snr/sort-aardvark`});
 
         cy.get('[role=search] button[aria-label="Reset"]').click();
         cy.get('input[placeholder="Enter text to search for..."]').type('globex{enter}');
