@@ -9,6 +9,8 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
 - The results table shows its columns in this order: Name, Content Type, Path, Property,
   Internationalized, then Lock, Work in progress, Created and Modified when the editor shows them, and
   Match. The Columns menu lists them in the same order.
+- The Name column shows the name in the regular weight of the body text, not in bold.
+- Each item of the Columns menu shows a Moonstone checkbox, which is blue when the column is shown.
 - The app is listed in jContent's Additional accordion, with the other apps
   (`/jcontent/<site>/<language>/apps/SearchAndReplaceAction`). The module no longer adds a Content
   Tools accordion.

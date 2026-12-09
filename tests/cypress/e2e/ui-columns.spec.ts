@@ -73,6 +73,13 @@ describe('Search and replace - the editor chooses the columns of the results, an
         columnChooser().should('have.attr', 'aria-expanded', 'true');
         cy.get('[data-snr-role="column-menu"]').should('be.visible').and('have.attr', 'role', 'menu').and('have.attr', 'aria-label', 'Columns');
         expectMenu(MENU);
+        // Each item shows Moonstone's Checkbox, checked as the item
+        cy.get('[data-snr-role="column-menu"] [role="menuitemcheckbox"]').should($items => {
+            [...$items].forEach(item => {
+                const checkbox = item.querySelector<HTMLInputElement>('input[type=checkbox]');
+                expect(checkbox?.checked, item.textContent ?? '').to.eq(item.getAttribute('aria-checked') === 'true');
+            });
+        });
         columnItem('Name').should('contain.text', 'Always shown');
         columnItem('Match').should('contain.text', 'Always shown');
         // A column that is always shown does not respond
@@ -128,6 +135,10 @@ describe('Search and replace - the editor chooses the columns of the results, an
         columnItem('Path').click();
         cy.contains('table thead th', 'Name').should('have.attr', 'aria-sort', 'ascending');
         cy.get('table tbody tr').first().should('contain.text', 'Quokka short');
+        // The name is in the regular weight of the body text
+        cy.get('table tbody td[data-snr-column="displayName"] [title]').first().should($name => {
+            expect(getComputedStyle($name[0]).fontWeight, 'name weight').to.eq('400');
+        });
     });
 
     const pathCell = (path: string) => cy.contains('table tbody tr', path).find('td[data-snr-column="path"]');

@@ -312,11 +312,12 @@ export const ResultsTable = ({rows, shownColumns, searchTerm, options, selectedL
             label: t(COLUMN_LABEL_KEYS.displayName),
             width: longWidth(widths, 'displayName'),
             isSortable: true,
+            cellProps: {'data-snr-column': 'displayName'},
             // The name is always shown: its cell holds the publication status, on the left edge of the row
             render: ({data}) => (
                 <>
                     <PublicationStatusBorder row={data}/>
-                    <Typography isNowrap variant="body" weight="bold" title={data.displayName || data.name}>
+                    <Typography isNowrap variant="body" title={data.displayName || data.name}>
                         {data.displayName || data.name}
                     </Typography>
                 </>

@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import type {KeyboardEvent, MutableRefObject} from 'react';
 import {useTranslation} from 'react-i18next';
-import {CheckboxChecked, CheckboxUnchecked, ChevronDown, Menu, MenuItem, ViewColumn} from '@jahia/moonstone';
+import {Checkbox, ChevronDown, Menu, MenuItem, ViewColumn} from '@jahia/moonstone';
 import {Button} from '../../vendor/moonstone/Button.tsx';
 import styles from './ColumnChooser.module.scss';
 import {ALWAYS_SHOWN_COLUMNS, COLUMN_LABEL_KEYS, RESULT_COLUMNS} from '../utils/columns.utils.ts';
@@ -87,7 +87,8 @@ export const ColumnChooser = ({shownColumns, onToggle}: ColumnChooserProps) => {
                                 aria-checked={isShown}
                                 label={t(COLUMN_LABEL_KEYS[column])}
                                 description={isAlwaysShown ? t('label.columnAlwaysShown') : undefined}
-                                iconStart={isShown ? <CheckboxChecked/> : <CheckboxUnchecked/>}
+                                // Moonstone's Checkbox, blue when checked; the menu item takes the click and the focus
+                                iconStart={<Checkbox checked={isShown} isDisabled={isAlwaysShown} tabIndex={-1} aria-hidden="true" onChange={() => undefined}/>}
                                 isDisabled={isAlwaysShown}
                                 data-snr-column={column}
                                 onClick={() => onToggle(column)}
