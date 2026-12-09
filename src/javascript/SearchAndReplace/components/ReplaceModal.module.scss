@@ -1,7 +1,7 @@
 @use '../shared' as *;
 
 // Space left between the dialog and the edges of the screen
-$modal-margin: 32px;
+$modal-margin: 16px;
 
 // Replace dialog (Moonstone Modal, portaled to <body>: every token has a literal fallback), close to
 // the size of the screen at every step, whatever the number of results. Moonstone sizes it with one
@@ -43,8 +43,18 @@ $modal-margin: 32px;
     background-color: var(--moon-color-gray_light40, #dadada66);
 }
 
+// The cards of the dialog take the padding of its body, so the preview keeps the height of a short screen
 .card {
     @include card;
+    padding: var(--moon-spacing-medium, 16px);
+}
+
+// The title of the preview and its summary on one line, which wraps on a narrow dialog
+.previewTitleRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: $spacing-unit $spacing-unit * 4;
 }
 
 .termsCard {
@@ -134,9 +144,20 @@ $modal-margin: 32px;
     }
 }
 
-// The pagination of the preview, at the bottom of its card
+// The pagination of the preview, at the left of the footer, so the list keeps the height of the card
+.reviewFooter {
+    align-items: center;
+}
+
+// Moonstone pads the pagination as a bar of its own: in the footer, the footer's padding is enough
+.modalPagination:global(.moonstone-pagination),
 .modalPagination {
-    flex: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    margin-right: auto;
+    padding: 0;
 }
 
 // Progress and result, in the middle of the dialog

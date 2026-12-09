@@ -287,11 +287,11 @@ It provides:
   narrow for both. Replace with… shows whenever results show. It is greyed out until a row is selected,
   and opens the replace dialog, where the editor types the replacement; only the dialog's Replace button
   changes content. A search cut at 200 items says so in a warning under that line.
-- One replace dialog, the size of the screen but for a 32 px margin. A first card holds the search
+- One replace dialog, the size of the screen but for a 16 px margin. A first card holds the search
   term (read-only), the replacement field, both 360 px wide at most, and a Preview button, the accent
   button of the card; Enter in the field also previews. A second card below shows the preview per item
-  of the selected properties. Under its heading, a summary counts what the replacement changes in the
-  whole selection, on every page: "5 occurrences in 3 properties in 2 content items". The footer holds Cancel and
+  of the selected properties. On the line of its heading, a summary counts what the replacement changes in the
+  whole selection, on every page: "5 occurrences in 3 properties in 2 content items". The footer holds the pagination of the preview on the left, then Cancel and
   Replace, a big accent button that stays greyed out until the preview shown matches the replacement
   term in the field: a changed term marks the preview out of date, and a replacement always runs the
   term the editor checked. Once the preview is shown, the button names the items it changes, as the

@@ -110,10 +110,14 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   site; and Open in side panel, which shows the item in jContent's side panel. The panel opens below the
   search card, at the right of the results, and stays in view while the page scrolls the results. The
   link to the parent is gone from the Path column.
+- The replace dialog keeps more height for the preview on a short screen: 312 px for the list at
+  1440 x 700, instead of 134 px. The dialog leaves a 16 px margin instead of 32 px, its cards take 16 px
+  of padding instead of 24 px, the summary sits on the line of the preview heading, and the pagination
+  of the preview moves to the footer, left of Cancel and Replace.
 - The preview of the replace dialog folds each item: its header names the item. A click unfolds it, with
   each value before and after side by side.
 - The preview of the replace dialog shows one page of items at a time, 20 by default, with the Moonstone
-  pagination under the list. Each page asks the server for the preview of its items only, so a preview
+  pagination in the footer of the dialog. Each page asks the server for the preview of its items only, so a preview
   of 200 items no longer loads them all at once. The replacement still applies to every selected item,
   on every page, and the dialog says so when the selection takes more than one page.
 - Each item of the preview shows its content type as a badge next to its name, such as "Agence Paris"

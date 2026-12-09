@@ -566,8 +566,8 @@ describe('Search and replace - jContent app', () => {
         cy.get('[role=dialog]').should($dialog => {
             const dialog = $dialog[0].getBoundingClientRect();
             const atLeftEdge = $dialog[0].ownerDocument.elementFromPoint(dialog.left + 8, dialog.top + 40);
-            expect(dialog.width, 'width').to.be.closeTo(1440 - 64, 1);
-            expect(dialog.height, 'height').to.be.closeTo(900 - 64, 1);
+            expect(dialog.width, 'width').to.be.closeTo(1440 - 32, 1);
+            expect(dialog.height, 'height').to.be.closeTo(900 - 32, 1);
             expect($dialog[0].contains(atLeftEdge), 'the left edge of the dialog is in view').to.equal(true);
         });
         cy.get('input[placeholder="Enter replacement text..."]').type('numbat');
@@ -659,7 +659,7 @@ describe('Search and replace - jContent app', () => {
             expect(operationOf(body, 'ReplaceInNodesMutation')?.variables?.replacementTerm, 'the term of the preview shown').to.eq('thylacine');
         });
         cy.get('[role=dialog]').contains('Replace completed successfully!').should('be.visible');
-        cy.get('[role=dialog]').invoke('outerWidth').should('be.closeTo', 1440 - 64, 1);
+        cy.get('[role=dialog]').invoke('outerWidth').should('be.closeTo', 1440 - 32, 1);
         readProperty(`/sites/${siteKey}/contents/snr/howl`, 'text', 'en').its('value').should('eq', 'Thylacine howls at night');
         cy.get('[role=dialog]').contains('button', 'Close').click();
         cy.get('[role=dialog]').should('not.exist');
@@ -843,8 +843,9 @@ describe('Search and replace - jContent app', () => {
         cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 20);
         cy.get('[data-snr-role="preview-summary"]').should('have.text', `${rows} occurrences in ${rows} properties in ${PAGER_ITEMS.length} content items`);
         cy.get('[role=dialog]').contains(`The replacement applies to the ${PAGER_ITEMS.length} selected items, on every page.`).should('be.visible');
-        cy.get('[role=dialog]').contains(`1-20 of ${PAGER_ITEMS.length}`).should('be.visible');
-        cy.get('[role=dialog] [data-testid="pagination-button-next-page"]').click();
+        // The pagination sits in the footer, left of Cancel and Replace, so the list keeps the height of its card
+        cy.get('[role=dialog] .moonstone-modalFooter').contains(`1-20 of ${PAGER_ITEMS.length}`).should('be.visible');
+        cy.get('[role=dialog] .moonstone-modalFooter [data-testid="pagination-button-next-page"]').click();
         cy.wait('@preview').its('request.body').then(body => {
             expect(previewedItems(body), 'items').to.have.length(5);
             expect(previewedProperties(body), 'properties').to.have.length(10);
