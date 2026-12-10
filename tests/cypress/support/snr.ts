@@ -133,7 +133,7 @@ export const PREVIEW = `query Preview($siteKey: String!, $properties: [InputSear
         previewReplace(siteKey: $siteKey, properties: $properties, termToReplace: $term, replacementTerm: $replacement,
                 language: $language, searchMode: $mode, wordMatch: $wordMatch, replacementCase: $replacementCase) {
             nodeUuid nodePath error failure { message reason property propertyLabel maxLength }
-            propertyPreviews { name label currentValue newValue }
+            propertyPreviews { name label currentValue newValue written { start end } }
         }
     }
 }`;

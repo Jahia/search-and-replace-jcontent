@@ -201,6 +201,21 @@ describe('Search and replace - text fields only', () => {
         });
     });
 
+    it('previews the parts that the replacement writes in each value of a multiple field, and in a rich text', () => {
+        uuidOf(kindsPath).then(uuid => {
+            gqlOk(admin, PREVIEW, {siteKey, properties: props(uuid, 'multiText', 'richText'), term: 'wallaby', replacement: 'Numbat', language: 'en'})
+                .its('searchAndReplace.previewReplace.0.propertyPreviews').should(previews => {
+                    const shown = Object.fromEntries(previews.map((preview: {name: string}) => [preview.name, preview]));
+                    // The values of a multiple field are joined with a line break: "Numbat one\nTwo Numbat"
+                    expect(shown.multiText.newValue).to.eq('Numbat one\nTwo Numbat');
+                    expect(shown.multiText.written).to.deep.eq([{start: 0, end: 6}, {start: 15, end: 21}]);
+                    // The link keeps "wallaby" in its attributes: only the text is written
+                    expect(shown.richText.newValue).to.eq('<p>Numbat <a href="/wallaby" title="wallaby">rich</a></p>');
+                    expect(shown.richText.written).to.deep.eq([{start: 3, end: 9}]);
+                });
+        });
+    });
+
     it('changes the text fields of the same item: small text, text area, rich text and each value of a multiple one', () => {
         snapshot([folder]).then(before => {
             uuidOf(kindsPath).then(uuid => {

@@ -66,12 +66,14 @@ public final class ReplaceEngine {
         private final String oldValue;
         private final String newValue;
         private final int occurrences;
+        private final List<TextReplacer.Range> written;
 
-        Change(String propertyName, String oldValue, String newValue, int occurrences) {
+        Change(String propertyName, String oldValue, String newValue, int occurrences, List<TextReplacer.Range> written) {
             this.propertyName = propertyName;
             this.oldValue = oldValue;
             this.newValue = newValue;
             this.occurrences = occurrences;
+            this.written = written;
         }
 
         /** @return the property name */
@@ -92,6 +94,11 @@ public final class ReplaceEngine {
         /** @return the occurrences of the term the replacement replaces, in every value of a multiple property */
         public int getOccurrences() {
             return occurrences;
+        }
+
+        /** @return the parts of {@link #getNewValue()} that the replacement writes, in order */
+        public List<TextReplacer.Range> getWritten() {
+            return written;
         }
     }
 
@@ -255,12 +262,19 @@ public final class ReplaceEngine {
             String[] oldValues = new String[values.length];
             String[] newValues = new String[values.length];
             int occurrences = 0;
+            List<TextReplacer.Range> written = new ArrayList<>();
+            int offset = 0;
             for (int i = 0; i < values.length; i++) {
                 oldValues[i] = values[i] == null ? null : values[i].getString();
                 TextReplacer.Result result = TextReplacer.apply(oldValues[i], request.term, request.replacement, request.mode, request.wholeWord,
                         request.keepCase, kind, request.regexBudget);
                 newValues[i] = result.getValue();
                 occurrences += result.getOccurrences();
+                // The values are joined with a line break, as String.join writes them
+                for (TextReplacer.Range range : result.getWritten()) {
+                    written.add(range.shifted(offset));
+                }
+                offset += String.valueOf(newValues[i]).length() + 1;
             }
             if (!Arrays.equals(oldValues, newValues)) {
                 List<String> links = linksToKeep(node, name);
@@ -268,7 +282,7 @@ public final class ReplaceEngine {
                     node.setProperty(name, newValues);
                     requireLinksKept(node, name, links);
                 }
-                changes.add(new Change(name, String.join("\n", oldValues), String.join("\n", newValues), occurrences));
+                changes.add(new Change(name, String.join("\n", oldValues), String.join("\n", newValues), occurrences, written));
             }
             return;
         }
@@ -283,7 +297,7 @@ public final class ReplaceEngine {
                 node.setProperty(name, newValue);
                 requireLinksKept(node, name, links);
             }
-            changes.add(new Change(name, oldValue, newValue, result.getOccurrences()));
+            changes.add(new Change(name, oldValue, newValue, result.getOccurrences(), result.getWritten()));
         }
     }
 

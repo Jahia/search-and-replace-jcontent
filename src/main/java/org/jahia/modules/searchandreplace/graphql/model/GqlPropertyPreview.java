@@ -3,6 +3,8 @@ package org.jahia.modules.searchandreplace.graphql.model;
 import graphql.annotations.annotationTypes.GraphQLDescription;
 import graphql.annotations.annotationTypes.GraphQLField;
 import graphql.annotations.annotationTypes.GraphQLName;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * GraphQL type for property preview
@@ -16,6 +18,7 @@ public class GqlPropertyPreview {
     private String label;
     private int occurrences;
     private boolean sharedByAllLanguages;
+    private List<GqlTextRange> written = new ArrayList<>();
 
     public GqlPropertyPreview() {
     }
@@ -86,5 +89,17 @@ public class GqlPropertyPreview {
 
     public void setSharedByAllLanguages(boolean sharedByAllLanguages) {
         this.sharedByAllLanguages = sharedByAllLanguages;
+    }
+
+    @GraphQLField
+    @GraphQLDescription("The parts of newValue that the replacement writes, one for each occurrence that it changes, in order. "
+            + "Offsets count UTF-16 code units, as JavaScript string indexes do; the values of a multiple property are "
+            + "joined with a line break")
+    public List<GqlTextRange> getWritten() {
+        return written;
+    }
+
+    public void setWritten(List<GqlTextRange> written) {
+        this.written = written;
     }
 }

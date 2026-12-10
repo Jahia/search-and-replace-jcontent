@@ -108,6 +108,12 @@ export interface SiteNodeTypesData {
     } | null;
 }
 
+// A part of a text value, from start included to end excluded, in UTF-16 code units as string indexes count
+export interface TextRange {
+    start: number;
+    end: number;
+}
+
 export interface PropertyPreview {
     name: string;
     currentValue?: string | null;
@@ -115,6 +121,8 @@ export interface PropertyPreview {
     label?: string | null;
     occurrences: number;
     sharedByAllLanguages?: boolean | null;
+    // The parts of newValue that the replacement writes
+    written?: TextRange[] | null;
 }
 
 export interface NodePreview {

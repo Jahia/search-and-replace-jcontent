@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
-import type {SearchOptions} from '../SearchAndReplace.types.ts';
+import type {ReactNode} from 'react';
+import type {SearchOptions, TextRange} from '../SearchAndReplace.types.ts';
 
 export const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -128,6 +129,47 @@ export const sanitizeAndHighlightHtml = (rawHtml: string | null | undefined, ter
     });
 
     return doc.body.innerHTML;
+};
+
+// The ranges that fit in a value of this length, in order, with no empty one and no overlap
+const rangesWithin = (ranges: readonly TextRange[], length: number) => {
+    const fitting: TextRange[] = [];
+    [...ranges].sort((first, second) => first.start - second.start).forEach(range => {
+        const previousEnd = fitting.at(-1)?.end ?? 0;
+        if (range.start >= previousEnd && range.start < range.end && range.end <= length) {
+            fitting.push(range);
+        }
+    });
+    return fitting;
+};
+
+/**
+ * The rich text with each range marked, then sanitized. The ranges count in the raw HTML and fall in its text, as the
+ * server writes a replacement between tags only.
+ */
+export const sanitizeAndMarkHtml = (rawHtml: string | null | undefined, ranges: readonly TextRange[], highlightClassName: string) => {
+    const html = rawHtml || '';
+    const marked = rangesWithin(ranges, html.length).reduceRight((value, range) => (
+        `${value.slice(0, range.start)}<mark class="${highlightClassName}">${value.slice(range.start, range.end)}</mark>${value.slice(range.end)}`
+    ), html);
+    return sanitizePreviewHtml(marked);
+};
+
+export const renderMarkedText = (text: string | null | undefined, ranges: readonly TextRange[], highlightClassName: string) => {
+    if (!text) {
+        return text;
+    }
+
+    const parts: ReactNode[] = [];
+    let cursor = 0;
+    rangesWithin(ranges, text.length).forEach(range => {
+        parts.push(<span key={`text-${range.start}`}>{text.slice(cursor, range.start)}</span>);
+        parts.push(<mark key={`mark-${range.start}`} className={highlightClassName}>{text.slice(range.start, range.end)}</mark>);
+        cursor = range.end;
+    });
+    parts.push(<span key="text-end">{text.slice(cursor)}</span>);
+
+    return <span>{parts}</span>;
 };
 
 const BLOCK_TAGS = 'p, div, br, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, th, tr';

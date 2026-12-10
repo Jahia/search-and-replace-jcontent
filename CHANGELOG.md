@@ -255,6 +255,9 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   for some, nothing for none, and it is disabled on a page with no row to replace; it showed the whole
   selection. Once a preview is shown, the dialog's Replace button names the items it changes: "Replace in
   86 items" ("Remplacer dans 86 contenus").
+- The new value of the preview highlights only the text that the replacement writes. It highlighted
+  every word equal to the replacement, in any case, words that were there already included
+  (Jahia/search-and-replace-jcontent#116).
 
 ### API
 
@@ -382,6 +385,8 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
 - The errors of `replaceInNodes` and the new `failure` of a `previewReplace` item give a `reason`, and for
   a property at fault its `property`, its `propertyLabel` and, for `VALUE_TOO_LONG`, the `maxLength` of
   the value (Jahia/search-and-replace-jcontent#84). The message of a value too long names the property.
+- Each property preview of `previewReplace` gives `written`, the parts of `newValue` that the replacement
+  writes (Jahia/search-and-replace-jcontent#116).
 
 ### Build
 

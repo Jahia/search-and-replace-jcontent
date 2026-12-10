@@ -184,6 +184,10 @@ export const PREVIEW_REPLACE_QUERY = gql`
                     label
                     occurrences
                     sharedByAllLanguages
+                    written {
+                        start
+                        end
+                    }
                 }
             }
         }

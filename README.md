@@ -309,7 +309,9 @@ It provides:
   such as "3 occurrences in 2 properties", and gives its path at the right, cut on the left past 80
   characters (whole on hover). A click unfolds it: each property that changes, named
   by its label and its technical name, such as "Title (jcr:title)", with its current value on the
-  left and its new value on the right. A property that is not translated shows "All languages" beside
+  left and its new value on the right. The current value highlights each occurrence of the term; the
+  new value highlights the text that the replacement writes only, and no word that was there already.
+  A property that is not translated shows "All languages" beside
   its label, since the replacement changes it in every language of the site, and its item shows the
   mark in its header too. A site with one language shows no mark.
   The preview shows 20 items per page, or 10 or 50, with the Moonstone pagination under the list. The
@@ -375,9 +377,11 @@ graphql-java-annotations drops the `get` prefix of the Java methods: the fields 
   property preview count the occurrences of the term that the replacement changes in it, the way it
   matches: in its case with `EXACT_MATCH`, and in the text of rich text only, never in its markup. An
   occurrence that its replacement leaves as it is does not count. `sharedByAllLanguages` is true when
-  the property is not translated: the replacement changes it in every language of the item. The
-  replace dialog shows this preview, one page of items at a time: it sends the properties of the items
-  of the page shown only.
+  the property is not translated: the replacement changes it in every language of the item. `written`
+  lists the parts of `newValue` that the replacement writes, one `{start, end}` per occurrence that it
+  changes, in order, in UTF-16 code units as JavaScript string indexes count; the values of a multiple
+  property are joined with a line break, as in `newValue`. The replace dialog shows this preview, one
+  page of items at a time: it sends the properties of the items of the page shown only.
 - `previewReplaceSummary(siteKey, properties, termToReplace, replacementTerm, language, searchMode, wordMatch, replacementCase)`:
   the same arguments, rules and limits as `previewReplace`, summed up: `occurrences`, `properties` and
   `items` that the replacement changes. An item that cannot be previewed, a locked item included, counts in `failedItems` only,

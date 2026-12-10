@@ -230,8 +230,12 @@ public class SearchAndReplaceQueries {
                 preview.setNodePath(node.getPath());
                 for (ReplaceEngine.Change change : ReplaceEngine.apply(node, entry.getValue(), call.request, false)) {
                     String name = change.getPropertyName();
-                    preview.getPropertyPreviews().add(new GqlPropertyPreview(name, change.getOldValue(), change.getNewValue(),
-                            propertyLabel(node, name), change.getOccurrences(), isSharedByAllLanguages(node, name)));
+                    GqlPropertyPreview propertyPreview = new GqlPropertyPreview(name, change.getOldValue(), change.getNewValue(),
+                            propertyLabel(node, name), change.getOccurrences(), isSharedByAllLanguages(node, name));
+                    for (TextReplacer.Range range : change.getWritten()) {
+                        propertyPreview.getWritten().add(new GqlTextRange(range.getStart(), range.getEnd()));
+                    }
+                    preview.getPropertyPreviews().add(propertyPreview);
                 }
             } catch (RepositoryException | RuntimeException e) {
                 preview.setFailure(ReplaceFailures.of(uuid, node, e));

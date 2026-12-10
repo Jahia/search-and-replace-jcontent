@@ -2,6 +2,8 @@ package org.jahia.modules.searchandreplace.service;
 
 import org.junit.Test;
 
+import java.util.List;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.fail;
@@ -14,6 +16,34 @@ public class TextReplacerTest {
 
     private static String plain(String value, String term, String replacement, TextReplacer.Mode mode) {
         return TextReplacer.replace(value, term, replacement, mode, TextFields.Kind.PLAIN);
+    }
+
+    // The new value, with each part that the replacement writes in brackets
+    private static String written(TextReplacer.Result result) {
+        StringBuilder marked = new StringBuilder(result.getValue());
+        List<TextReplacer.Range> written = result.getWritten();
+        for (int i = written.size() - 1; i >= 0; i--) {
+            marked.insert(written.get(i).getEnd(), ']').insert(written.get(i).getStart(), '[');
+        }
+        return marked.toString();
+    }
+
+    @Test
+    public void givesThePartsThatTheReplacementWritesAndNoTextThatWasThere() {
+        assertEquals("[Elves] fight, Elves watch, elves sing, [Elves] flee", written(TextReplacer.apply(
+                "Orcs fight, Elves watch, elves sing, orcs flee", "orcs", "Elves", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.PLAIN)));
+        // In rich text, the escaped replacement is written whole, and the markup is never written
+        assertEquals("<p>[Tom &amp; Jerry] and <em title=\"orcs\">[Tom &amp; Jerry]</em></p>", written(TextReplacer.apply(
+                "<p>Orcs and <em title=\"orcs\">orcs</em></p>", "orcs", "Tom & Jerry", TextReplacer.Mode.CASE_INSENSITIVE, TextFields.Kind.HTML)));
+        // An occurrence that the replacement leaves as it is gets no part
+        assertEquals("Acme and [Acme]", written(TextReplacer.apply("Acme and acme", "acme", "Acme", TextReplacer.Mode.CASE_INSENSITIVE,
+                TextFields.Kind.PLAIN)));
+        assertEquals("[Wood Elves] and [WOOD ELVES]", written(TextReplacer.apply("Dwarves and DWARVES", "dwarves", "wood Elves",
+                TextReplacer.Mode.CASE_INSENSITIVE, false, true, TextFields.Kind.PLAIN, new TextReplacer.RegexBudget())));
+        // A group reference is written as the regular expression expands it
+        assertEquals("[b-a] and [d-c]", written(TextReplacer.apply("a-b and c-d", "(\\w)-(\\w)", "$2-$1", TextReplacer.Mode.REGEX,
+                TextFields.Kind.PLAIN)));
+        assertEquals(new TextReplacer.Range(15, 21), new TextReplacer.Range(4, 10).shifted(11));
     }
 
     @Test

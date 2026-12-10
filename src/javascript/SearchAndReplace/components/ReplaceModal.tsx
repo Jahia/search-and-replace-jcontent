@@ -30,14 +30,22 @@ import type {
     ReplaceSummary,
     ReplaceableRow,
     ReplacementCase,
-    SearchOptions
+    SearchOptions,
+    TextRange
 } from '../SearchAndReplace.types.ts';
 import {groupByItem, toPropertyRefs} from '../utils/rows.utils.ts';
 import {failureMessage} from '../utils/failures.utils.ts';
 import {PreviewItem} from './PreviewItem.tsx';
 import styles from './ReplaceModal.module.scss';
 import DOMPurify from 'dompurify';
-import {PREVIEW_HTML_CONFIG, isHtmlContent, renderHighlightedText, sanitizeAndHighlightHtml} from '../utils/highlight.utils.tsx';
+import {
+    PREVIEW_HTML_CONFIG,
+    isHtmlContent,
+    renderHighlightedText,
+    renderMarkedText,
+    sanitizeAndHighlightHtml,
+    sanitizeAndMarkHtml
+} from '../utils/highlight.utils.tsx';
 
 type Step = 'review' | 'progress' | 'complete';
 
@@ -226,14 +234,16 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
     const isSummaryShown = isPreviewShown && !summaryLoading && !summaryError && Boolean(summary?.occurrences);
     const replaceLabel = replaceLabelOf(t, canReplace, isSummaryShown, summary);
 
-    const renderPreviewValue = (value: string | null | undefined, highlightTerm: string, valueClassName: string) => {
+    // The current value highlights each hit of the term; the new value, given what the replacement writes, highlights that only
+    const renderPreviewValue = (value: string | null | undefined, valueClassName: string, written?: readonly TextRange[]) => {
         if (isHtmlContent(value)) {
+            const html = written ? sanitizeAndMarkHtml(value, written, styles.highlight) : sanitizeAndHighlightHtml(value, searchTerm, styles.highlight, options);
             // Rich text from the repository, sanitized with an allowlist before it is rendered:
             // nosemgrep: jahia-react-dangerouslysetinnerhtml-unsanitized - value passes DOMPurify.sanitize with PREVIEW_HTML_CONFIG (formatting tags only, no attribute but class)
             return (
                 <div
                     /* eslint-disable-next-line react/no-danger */
-                    dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(sanitizeAndHighlightHtml(value, highlightTerm, styles.highlight, options), PREVIEW_HTML_CONFIG)}}
+                    dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(html, PREVIEW_HTML_CONFIG)}}
                     className={`${valueClassName} ${styles.modalPreviewHtml}`}
                 />
             );
@@ -241,7 +251,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
 
         return (
             <Typography variant="body" className={valueClassName}>
-                {renderHighlightedText(value, highlightTerm, styles.highlight, options)}
+                {written ? renderMarkedText(value, written, styles.highlight) : renderHighlightedText(value, searchTerm, styles.highlight, options)}
             </Typography>
         );
     };
@@ -296,8 +306,8 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                                         {isShared(prop) && sharedChip('label.sharedFieldHint', 'shared-field')}
                                     </div>
                                     <div className={styles.modalPreviewValues}>
-                                        {renderPreviewValue(prop.currentValue, searchTerm, styles.modalOldValue)}
-                                        {renderPreviewValue(prop.newValue, shownTerm || searchTerm, styles.modalNewValue)}
+                                        {renderPreviewValue(prop.currentValue, styles.modalOldValue)}
+                                        {renderPreviewValue(prop.newValue, styles.modalNewValue, prop.written || [])}
                                     </div>
                                 </div>
                             ))}

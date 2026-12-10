@@ -2,7 +2,10 @@ package org.jahia.modules.searchandreplace.service;
 
 import org.apache.commons.lang.StringEscapeUtils;
 
+import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -139,13 +142,61 @@ public final class TextReplacer {
     /**
      * A value after the replacement, and how many occurrences of the term the replacement changed in it.
      */
+    /**
+     * A part of a value, from {@link #getStart()} included to {@link #getEnd()} excluded, counted in {@code char}s as
+     * {@link String} indexes are.
+     */
+    public static final class Range {
+        private final int start;
+        private final int end;
+
+        Range(int start, int end) {
+            this.start = start;
+            this.end = end;
+        }
+
+        public int getStart() {
+            return start;
+        }
+
+        public int getEnd() {
+            return end;
+        }
+
+        /** @return the same part, {@code offset} chars further */
+        public Range shifted(int offset) {
+            return new Range(start + offset, end + offset);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Range && ((Range) other).start == start && ((Range) other).end == end;
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * start + end;
+        }
+
+        @Override
+        public String toString() {
+            return "[" + start + ", " + end + ")";
+        }
+    }
+
     public static final class Result {
         private final String value;
         private final int occurrences;
+        private final List<Range> written;
 
         Result(String value, int occurrences) {
+            this(value, occurrences, Collections.emptyList());
+        }
+
+        Result(String value, int occurrences, List<Range> written) {
             this.value = value;
             this.occurrences = occurrences;
+            this.written = written;
         }
 
         /** @return the new value, equal to the current value when nothing matched */
@@ -159,6 +210,14 @@ public final class TextReplacer {
          */
         public int getOccurrences() {
             return occurrences;
+        }
+
+        /**
+         * @return the parts of the new value that the replacement writes, one for each occurrence that it changes, in
+         * order; empty when the value was not built
+         */
+        public List<Range> getWritten() {
+            return written;
         }
     }
 
@@ -308,7 +367,7 @@ public final class TextReplacer {
     private static Result replaceValue(String value, Rule rule, Deadline deadline, Output output) {
         if (!rule.html) {
             int occurrences = replaceText(value, rule, deadline, null, output);
-            return new Result(output.finish(), occurrences);
+            return new Result(output.finish(), occurrences, output.written());
         }
 
         int occurrences = 0;
@@ -328,7 +387,7 @@ public final class TextReplacer {
             cursor = end;
         }
         occurrences += replaceOutsideRawText(value.substring(cursor), rawTextElement, rule, deadline, output);
-        return new Result(output.finish(), occurrences);
+        return new Result(output.finish(), occurrences, output.written());
     }
 
     /**
@@ -399,6 +458,7 @@ public final class TextReplacer {
     private static final class Output {
         private final long maxLength;
         private final StringBuilder value;
+        private final List<Range> written = new ArrayList<>();
         private StringBuilder fragment;
         private long length;
 
@@ -439,6 +499,17 @@ public final class TextReplacer {
             length += gap + replaced.length();
             requireMaxLength();
             return replaced;
+        }
+
+        /** Records the replacement that the value ends with, {@code length} chars long, as written: when building only */
+        private void markWritten(int length) {
+            if (value != null) {
+                written.add(new Range(value.length() - length, value.length()));
+            }
+        }
+
+        private List<Range> written() {
+            return Collections.unmodifiableList(written);
         }
 
         /** @return the new value, {@code null} when counting */
@@ -510,6 +581,7 @@ public final class TextReplacer {
             copied = end;
             if (!replaced.equals(occurrence)) {
                 occurrences++;
+                output.markWritten(replaced.length());
             }
         }
         output.copy(text, copied);
