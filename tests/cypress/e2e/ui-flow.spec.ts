@@ -650,7 +650,7 @@ describe('Search and replace - jContent app', () => {
         cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 1);
         cy.get('[data-snr-role="run-replace"]').should('be.enabled');
         cy.get('#snr-replacement-term').clear().type('Thylacine');
-        cy.get('[data-snr-role="preview-outdated"]').should('be.visible');
+        cy.get('[data-snr-role="preview-outdated"]').should('be.visible').and('contain.text', 'The replacement term changed');
         cy.get('[data-snr-role="run-replace"]').should('be.disabled');
         cy.get('[data-snr-role="preview"]').click();
         cy.get('[data-snr-role="preview-outdated"]').should('not.exist');

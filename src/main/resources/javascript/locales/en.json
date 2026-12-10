@@ -98,6 +98,8 @@
     "previewHint": "Click Preview, or press Enter in the replacement field, to see each change before you replace.",
     "previewOutdatedTitle": "The preview is out of date",
     "previewOutdated": "The replacement term changed: click Preview to see the changes it makes before you replace.",
+    "previewOutdatedCase": "The case option changed: click Preview to see the changes before you replace.",
+    "previewOutdatedTermAndCase": "The replacement term and the case option changed: click Preview to see the changes before you replace.",
     "previewItemCounts": "{{occurrences}} in {{properties}}",
     "previewSummary": "{{occurrences}} in {{properties}} in {{items}}",
     "previewSummaryError": "The whole selection could not be previewed, so Replace stays disabled: {{message}}",

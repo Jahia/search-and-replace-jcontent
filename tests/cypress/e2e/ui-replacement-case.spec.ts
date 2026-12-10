@@ -159,8 +159,14 @@ describe('Search and replace - case of the replacement', () => {
         ]);
         chooseCase(AS_TYPED);
         caseShouldBe(AS_TYPED);
-        cy.get('[data-snr-role="preview-outdated"]').should('be.visible');
+        // The banner names what changed since the preview: the case option, then the term too
+        cy.get('[data-snr-role="preview-outdated"]').should('be.visible')
+            .and('contain.text', 'The case option changed').and('not.contain.text', 'replacement term');
         cy.get('[data-snr-role="run-replace"]').should('be.disabled');
+        cy.get('#snr-replacement-term').type('s');
+        cy.get('[data-snr-role="preview-outdated"]').should('contain.text', 'The replacement term and the case option changed');
+        cy.get('#snr-replacement-term').type('{backspace}');
+        cy.get('[data-snr-role="preview-outdated"]').should('contain.text', 'The case option changed');
         chooseCase(KEEP_ORIGINAL);
         cy.get('[data-snr-role="preview-outdated"]').should('not.exist');
         replaceAndExpectCase('KEEP_ORIGINAL');

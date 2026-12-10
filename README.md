@@ -301,8 +301,8 @@ It provides:
   of the selected properties. On the line of its heading, a summary counts what the replacement changes in the
   whole selection, on every page: "5 occurrences in 3 properties in 2 content items". The footer holds the pagination of the preview on the left, then Cancel and
   Replace, a big accent button that stays greyed out until the preview shown matches the replacement
-  term in the field: a changed term marks the preview out of date, and a replacement always runs the
-  term the editor checked. Once the preview is shown, the button names the items it changes, as the
+  term in the field and its case: a changed term or case option marks the preview out of date, with a
+  banner that says which one changed, and a replacement always runs the term and case the editor checked. Once the preview is shown, the button names the items it changes, as the
   summary does: "Replace in 2 items". The progress and the result show in the same dialog.
   Each item of the preview is folded: its header names the item, shows its content type as a badge,
   counts the occurrences of the term that the replacement changes and the properties that hold them,

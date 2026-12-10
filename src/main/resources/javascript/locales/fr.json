@@ -98,6 +98,8 @@
     "previewHint": "Cliquez sur Aperçu, ou appuyez sur Entrée dans le champ de remplacement, pour voir chaque modification avant de remplacer.",
     "previewOutdatedTitle": "L'aperçu n'est plus à jour",
     "previewOutdated": "Le terme de remplacement a changé : cliquez sur Aperçu pour voir ses modifications avant de remplacer.",
+    "previewOutdatedCase": "L'option de casse a changé : cliquez sur Aperçu pour voir les modifications avant de remplacer.",
+    "previewOutdatedTermAndCase": "Le terme de remplacement et l'option de casse ont changé : cliquez sur Aperçu pour voir les modifications avant de remplacer.",
     "previewItemCounts": "{{occurrences}} dans {{properties}}",
     "previewSummary": "{{occurrences}} dans {{properties}} de {{items}}",
     "previewSummaryError": "Toute la sélection n'a pas pu être prévisualisée, Remplacer reste donc désactivé : {{message}}",

@@ -53,9 +53,20 @@ const replaceLabelOf = (t: TFunction, canReplace: boolean, isSummaryShown: boole
     return t(summary.items === 1 ? 'label.replaceInOneItem' : 'label.replaceInItems', {count: summary.items});
 };
 
-// A preview shows the replacement and the case it was written in: changing either makes it outdated
-const isOutdatedPreview = (previewedTerm: string | null, previewedCase: ReplacementCase, replacementTerm: string, replacementCase: ReplacementCase) =>
-    previewedTerm !== null && (previewedTerm !== replacementTerm || previewedCase !== replacementCase);
+// A preview shows the replacement and the case it was written in: changing either makes it outdated, and the banner names which
+const outdatedPreviewKey = (previewedTerm: string | null, previewedCase: ReplacementCase, replacementTerm: string, replacementCase: ReplacementCase) => {
+    if (previewedTerm === null) {
+        return null;
+    }
+
+    const isTermChanged = previewedTerm !== replacementTerm;
+    const isCaseChanged = previewedCase !== replacementCase;
+    if (isTermChanged) {
+        return isCaseChanged ? 'label.previewOutdatedTermAndCase' : 'label.previewOutdated';
+    }
+
+    return isCaseChanged ? 'label.previewOutdatedCase' : null;
+};
 
 interface CaseChoice {
     readonly value: ReplacementCase;
@@ -136,7 +147,8 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
     const isPreviewShown = previewedTerm !== null;
     const shownTerm = previewedTerm ?? '';
     const caseChoice = caseChoiceOf(options.matchCase, searchTerm, replacementTerm, chosenCase);
-    const isPreviewOutdated = isOutdatedPreview(previewedTerm, previewedCase, replacementTerm, caseChoice.value);
+    const outdatedKey = outdatedPreviewKey(previewedTerm, previewedCase, replacementTerm, caseChoice.value);
+    const isPreviewOutdated = outdatedKey !== null;
     const canPreview = replacementTerm.trim() !== '' && properties.length > 0;
     const canReplace = isPreviewShown && !isPreviewOutdated && !previewLoading && !previewError && !summaryError && (hasChanges || !isOnePage);
 
@@ -383,9 +395,9 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                     {!isPreviewShown && (
                         <EmptyData className={styles.previewEmpty} message={t('label.previewHint')}/>
                     )}
-                    {isPreviewOutdated && (
+                    {outdatedKey && (
                         <Banner variant="warning" title={t('label.previewOutdatedTitle')} data-snr-role="preview-outdated">
-                            {t('label.previewOutdated')}
+                            {t(outdatedKey)}
                         </Banner>
                     )}
                     {isPreviewShown && renderPreviewList()}
