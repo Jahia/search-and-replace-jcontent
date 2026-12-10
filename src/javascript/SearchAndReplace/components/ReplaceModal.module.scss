@@ -1,0 +1,235 @@
+@use '../shared' as *;
+
+// Space left between the dialog and the edges of the screen
+$modal-margin: 16px;
+
+// Replace dialog (Moonstone Modal, portaled to <body>: every token has a literal fallback), close to
+// the size of the screen at every step, whatever the number of results. Moonstone sizes it with one
+// class; the Moonstone class next to ours outranks it.
+:global(.moonstone-modal).replaceModal {
+    max-width: calc(100vw - #{$modal-margin * 2});
+    height: calc(100vh - #{$modal-margin * 2});
+    max-height: calc(100vh - #{$modal-margin * 2});
+}
+
+// The overlay of the dialog has no z-index: jContent's primary nav (fixed, z-index 1) painted over the
+// left edge of the dialog. Under Moonstone's menus (z-index 8500 and up), such as the page size list.
+:global(.moonstone-modal_overlay):has(.replaceModal) {
+    z-index: 10;
+}
+
+.modalShell {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+
+    :global(.moonstone-modalBody) {
+        overflow-y: auto;
+    }
+}
+
+.highlight {
+    @include highlight;
+}
+
+// The two cards on the background of jContent's content area, as on the screen. The preview card takes
+// the height left; on a short screen the whole body scrolls instead.
+:global(.moonstone-modalBody).modalReviewBody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--moon-spacing-medium, 16px);
+    padding: var(--moon-spacing-medium, 16px);
+    background-color: var(--moon-color-gray_light40, #dadada66);
+}
+
+// The cards of the dialog take the padding of its body, so the preview keeps the height of a short screen
+.card {
+    @include card;
+    padding: var(--moon-spacing-medium, 16px);
+}
+
+// The title of the preview and its summary on one line, which wraps on a narrow dialog
+.previewTitleRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: $spacing-unit $spacing-unit * 4;
+}
+
+.termsCard {
+    flex: none;
+}
+
+// The search term, the replacement term and the Preview button on one line, which wraps on a narrow screen.
+// Both fields start at the top, so their labels and inputs line up above the option of the replacement.
+.termsRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--moon-spacing-medium, 16px);
+}
+
+// 360 px at most, so the Preview button sits right after the replacement field
+.termField {
+    display: grid;
+    flex: 0 1 360px;
+    gap: $spacing-unit;
+    min-width: 0;
+}
+
+// The replacement field, the Preview button right after it, and the option of the replacement under the field
+.replacementField {
+    display: grid;
+    flex: 0 1 auto;
+    grid-template-columns: minmax(0, 360px) auto;
+    gap: $spacing-unit var(--moon-spacing-medium, 16px);
+    align-items: center;
+    min-width: 0;
+}
+
+.replacementLabel {
+    grid-column: 1 / -1;
+}
+
+// The case of the replacement under the replacement field, then the line that says why an option does not apply
+.replacementCase {
+    display: grid;
+    grid-column: 1;
+    gap: $spacing-unit;
+}
+
+// The look of the Whole word dropdown of the search card
+.replacementCaseDropdown {
+    justify-self: start;
+    min-width: 200px;
+}
+
+.replacementCaseHint {
+    color: var(--color-gray, #6e6e6e);
+}
+
+.previewCard {
+    flex: 1 1 auto;
+    min-height: 320px;
+}
+
+.previewEmpty {
+    flex: 1 1 auto;
+}
+
+// One column as wide as the dialog: a long name ends with an ellipsis instead of widening the list.
+// The list scrolls inside its card, so the terms and the pagination stay in view.
+.modalPreviewSection {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: $spacing-unit;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+// The preview of another term than the field's: still readable, plainly not the current one
+.modalPreviewOutdated {
+    opacity: 0.5;
+}
+
+// The label of a field, then its marks
+.modalPreviewPropertyHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-unit;
+}
+
+.modalPreviewProperty + .modalPreviewProperty {
+    margin-top: $spacing-unit * 3;
+}
+
+// Before and after side by side when the dialog is wide enough
+.modalPreviewValues {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: $spacing-unit * 2;
+    margin-top: $spacing-unit;
+}
+
+// Each value takes its column, and a long word wraps instead of widening it
+.modalOldValue,
+.modalNewValue {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.modalPreviewHtml {
+    white-space: normal;
+    overflow-wrap: anywhere;
+
+    :global(p) {
+        margin: 0 0 $spacing-unit;
+    }
+
+    :global(p:last-child) {
+        margin-bottom: 0;
+    }
+}
+
+// The pagination of the preview, at the left of the footer, so the list keeps the height of the card
+.reviewFooter {
+    align-items: center;
+}
+
+// Moonstone pads the pagination as a bar of its own: in the footer, the footer's padding is enough
+.modalPagination:global(.moonstone-pagination),
+.modalPagination {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    margin-right: auto;
+    padding: 0;
+}
+
+// Progress and result, in the middle of the dialog
+:global(.moonstone-modalBody).modalCenteredBody {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.modalProgressSection {
+    display: grid;
+    gap: $spacing-unit * 2;
+    justify-items: center;
+    padding: $spacing-unit * 5 0;
+}
+
+.modalProgressBar {
+    width: 100%;
+}
+
+.modalCompleteSection {
+    display: grid;
+    gap: $spacing-unit * 2;
+    justify-items: center;
+    text-align: center;
+}
+
+.modalResultSummary {
+    display: flex;
+    gap: $spacing-unit;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.modalErrorList {
+    width: 100%;
+    display: grid;
+    gap: $spacing-unit;
+    text-align: left;
+    padding: $spacing-unit * 2;
+    border-radius: $spacing-unit;
+    border: 1px solid var(--color-danger, #e0182d);
+}
