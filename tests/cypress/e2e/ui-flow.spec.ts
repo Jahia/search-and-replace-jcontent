@@ -406,6 +406,12 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-snr-role="search"]').click();
         cy.get('table tbody tr').should('have.length', 3);
         cy.contains('tr', 'The Dwarves of Erebor').find('[data-snr-role="inside-word"]').should('be.visible').and('have.text', 'part of a longer word');
+        // The helper takes the first line of the Match cell, and the text of the match the second
+        cy.contains('tr', 'The Dwarves of Erebor').find('[data-snr-role="inside-word"]').should($helper => {
+            const value = $helper[0].nextElementSibling as HTMLElement;
+            expect(value.getBoundingClientRect().top, 'the match under the helper').to.be.at.least($helper[0].getBoundingClientRect().bottom - 1);
+            expect(value.getBoundingClientRect().left, 'both lines start at the left of the cell').to.be.closeTo($helper[0].getBoundingClientRect().left, 1);
+        });
         cy.contains('tr', 'A dwarve among the Dwarves').find('[data-snr-role="inside-word"]').should('be.visible');
         cy.contains('tr', 'a dwarve alone').find('[data-snr-role="inside-word"]').should('not.exist');
         cy.contains('tr', 'The Dwarves of Erebor').should('not.have.attr', 'data-snr-replaceable');
@@ -452,12 +458,12 @@ describe('Search and replace - jContent app', () => {
         };
         search(admin, siteKey, 'lux');
         cy.get('[data-snr-role="word-match"]').should('have.text', 'Whole word');
-        cy.get('#snr-results-heading').should('have.text', '2 results: texts with the whole word "lux"');
+        cy.get('#snr-results-heading').should('have.text', '2 results with the whole word "lux"');
         cy.get('[data-snr-role="inside-word"]').should('not.exist');
         rowsOf('lux', ['A lux finish', 'A lux lamp, a luxe shade']);
         rowsOf('luxe', ['A luxe villa', 'A lux lamp, a luxe shade']);
         rowsOf('luxury', ['A luxury manor']);
-        cy.get('#snr-results-heading').should('have.text', '1 result: a text with the whole word "luxury"');
+        cy.get('#snr-results-heading').should('have.text', '1 result with the whole word "luxury"');
         rowsOf('deluxe', ['A deluxe room']);
         cy.get('input[placeholder="Enter text to search for..."]').clear().type('lumen{enter}');
         cy.contains('No Matches Found').should('be.visible');
@@ -467,14 +473,14 @@ describe('Search and replace - jContent app', () => {
         getComponentByAttr(Dropdown, 'data-snr-role', 'word-match').select('Part of a word (slower)');
         cy.get('[data-snr-role="word-match"]').should('have.text', 'Part of a word (slower)');
         rowsOf('lux', ['A lux finish', 'A luxe villa', 'A luxury manor', 'A deluxe room', 'A lux lamp, a luxe shade']);
-        cy.get('#snr-results-heading').should('have.text', '5 results: texts containing "lux"');
+        cy.get('#snr-results-heading').should('have.text', '5 results containing "lux"');
         ['A luxe villa', 'A luxury manor', 'A deluxe room', 'A lux lamp, a luxe shade'].forEach(text => {
             cy.contains('tr', text).find('[data-snr-role="inside-word"]').should('have.text', 'part of a longer word');
         });
         cy.contains('tr', 'A lux finish').find('[data-snr-role="inside-word"]').should('not.exist');
         rowsOf('luxe', ['A luxe villa', 'A deluxe room', 'A lux lamp, a luxe shade']);
         rowsOf('luxury', ['A luxury manor']);
-        cy.get('#snr-results-heading').should('have.text', '1 result: a text containing "luxury"');
+        cy.get('#snr-results-heading').should('have.text', '1 result containing "luxury"');
         rowsOf('deluxe', ['A deluxe room']);
     });
 
@@ -514,13 +520,13 @@ describe('Search and replace - jContent app', () => {
         cy.get('.moonstone-menuItem').should($items => expect([...$items].map(item => item.textContent)).to.deep.eq(['Mot entier', 'Partie de mot (plus lent)']));
         cy.contains('.moonstone-menuItem', 'Mot entier').click();
         cy.get('input[placeholder="Entrez le texte à rechercher..."]').type('luxury{enter}');
-        cy.get('#snr-results-heading').should('have.text', '1 résultat : un texte avec le mot entier "luxury"');
+        cy.get('#snr-results-heading').should('have.text', '1 résultat avec le mot entier "luxury"');
         cy.get('input[placeholder="Entrez le texte à rechercher..."]').clear().type('xury{enter}');
         cy.contains('Aucun texte ne contient le mot entier "xury". Choisissez Partie de mot pour le trouver dans des mots plus longs, ou ajustez votre recherche ou vos filtres.')
             .should('be.visible');
         getComponentByAttr(Dropdown, 'data-snr-role', 'word-match').select('Partie de mot (plus lent)');
         cy.get('[data-snr-role="search"]').click();
-        cy.get('#snr-results-heading').should('have.text', '1 résultat : un texte contenant "xury"');
+        cy.get('#snr-results-heading').should('have.text', '1 résultat contenant "xury"');
     });
 
     it('keeps the case of each hit with Keep original case', () => {
@@ -562,8 +568,8 @@ describe('Search and replace - jContent app', () => {
         cy.get('[role=dialog]').should($dialog => {
             const dialog = $dialog[0].getBoundingClientRect();
             const atLeftEdge = $dialog[0].ownerDocument.elementFromPoint(dialog.left + 8, dialog.top + 40);
-            expect(dialog.width, 'width').to.be.closeTo(1440 - 64, 1);
-            expect(dialog.height, 'height').to.be.closeTo(900 - 64, 1);
+            expect(dialog.width, 'width').to.be.closeTo(1440 - 32, 1);
+            expect(dialog.height, 'height').to.be.closeTo(900 - 32, 1);
             expect($dialog[0].contains(atLeftEdge), 'the left edge of the dialog is in view').to.equal(true);
         });
         cy.get('input[placeholder="Enter replacement text..."]').type('numbat');
@@ -613,6 +619,11 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-snr-role="selected-count"]').should('have.text', '1 selected');
         cy.get('[data-snr-role="replace"]').click();
         cy.get('[role=dialog] [data-snr-role="replace-terms"]').as('terms').find('h3').should('have.text', 'Replace in 1 property');
+        // The title of each section is Moonstone's bold subheading, smaller than the title of the dialog
+        cy.get('[role=dialog] section h3').should('have.length', 2).each($title => {
+            expect(getComputedStyle($title[0]).fontSize, 'section title size').to.eq('16px');
+            expect(getComputedStyle($title[0]).fontWeight, 'section title weight').to.eq('700');
+        });
         cy.get('@terms').find('#snr-search-term').should('have.value', 'dingo').and('have.attr', 'readonly');
         cy.get('[role=dialog]').should($dialog => {
             const terms = $dialog.find('[data-snr-role="replace-terms"]')[0].getBoundingClientRect();
@@ -650,7 +661,7 @@ describe('Search and replace - jContent app', () => {
             expect(operationOf(body, 'ReplaceInNodesMutation')?.variables?.replacementTerm, 'the term of the preview shown').to.eq('Thylacine');
         });
         cy.get('[role=dialog]').contains('Replace completed successfully!').should('be.visible');
-        cy.get('[role=dialog]').invoke('outerWidth').should('be.closeTo', 1440 - 64, 1);
+        cy.get('[role=dialog]').invoke('outerWidth').should('be.closeTo', 1440 - 32, 1);
         readProperty(`/sites/${siteKey}/contents/snr/howl`, 'text', 'en').its('value').should('eq', 'Thylacine howls at night');
         cy.get('[role=dialog]').contains('button', 'Close').click();
         cy.get('[role=dialog]').should('not.exist');
@@ -834,8 +845,9 @@ describe('Search and replace - jContent app', () => {
         cy.get('[role=dialog] [data-snr-role="preview-item"]').should('have.length', 20);
         cy.get('[data-snr-role="preview-summary"]').should('have.text', `${rows} occurrences in ${rows} properties in ${PAGER_ITEMS.length} content items`);
         cy.get('[data-snr-role="replace-preview"]').should('not.contain.text', 'on every page');
-        cy.get('[role=dialog]').contains(`1-20 of ${PAGER_ITEMS.length}`).should('be.visible');
-        cy.get('[role=dialog] [data-testid="pagination-button-next-page"]').click();
+        // The pagination sits in the footer, left of Cancel and Replace, so the list keeps the height of its card
+        cy.get('[role=dialog] .moonstone-modalFooter').contains(`1-20 of ${PAGER_ITEMS.length}`).should('be.visible');
+        cy.get('[role=dialog] .moonstone-modalFooter [data-testid="pagination-button-next-page"]').click();
         cy.wait('@preview').its('request.body').then(body => {
             expect(previewedItems(body), 'items').to.have.length(5);
             expect(previewedProperties(body), 'properties').to.have.length(10);
@@ -1176,6 +1188,9 @@ describe('Search and replace - jContent app', () => {
         cy.get('[data-sel-role="backButton"]').click();
         cy.get('#contenteditor-dialog-title').should('not.exist');
         cy.get('table').should('be.visible');
+        // The content editor locks the item, and Back may leave the lock past the logout: a locked row cannot be selected
+        gqlOk(asRoot(), 'mutation Clear($path: String!) { jcr { mutateNode(pathOrId: $path) { clearAllLocks } } }',
+            {path: `/sites/${siteKey}/contents/snr/sort-aardvark`});
 
         cy.get('[role=search] button[aria-label="Reset"]').click();
         cy.get('input[placeholder="Enter text to search for..."]').type('globex{enter}');

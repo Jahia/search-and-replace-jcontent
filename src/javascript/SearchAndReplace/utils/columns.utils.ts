@@ -1,7 +1,7 @@
 import {useCallback, useMemo, useState} from 'react';
 
 /** The columns of the results table that the editor chooses, in their order: every column but the checkbox and the row actions */
-export const RESULT_COLUMNS = ['displayName', 'property', 'internationalized', 'nodeTypeLabel', 'path', 'publicationStatus', 'lockStatus', 'workInProgress', 'created', 'lastModified', 'value'] as const;
+export const RESULT_COLUMNS = ['displayName', 'nodeTypeLabel', 'path', 'property', 'internationalized', 'lockStatus', 'workInProgress', 'created', 'lastModified', 'value'] as const;
 
 export type ResultColumn = typeof RESULT_COLUMNS[number];
 
@@ -11,7 +11,6 @@ export const COLUMN_LABEL_KEYS: Record<ResultColumn, string> = {
     internationalized: 'label.internationalized',
     nodeTypeLabel: 'label.contentType',
     path: 'label.path',
-    publicationStatus: 'label.currentStatus',
     lockStatus: 'label.lock',
     workInProgress: 'label.workInProgress',
     created: 'label.created',
@@ -22,7 +21,7 @@ export const COLUMN_LABEL_KEYS: Record<ResultColumn, string> = {
 // A row names its item and shows its match: the editor cannot hide them
 export const ALWAYS_SHOWN_COLUMNS: ReadonlyArray<ResultColumn> = ['displayName', 'value'];
 
-const HIDDEN_BY_DEFAULT: ReadonlyArray<ResultColumn> = ['created', 'lastModified'];
+const HIDDEN_BY_DEFAULT: ReadonlyArray<ResultColumn> = ['lockStatus', 'workInProgress', 'created', 'lastModified'];
 
 // The browser keeps the choice, for every site and every account that signs in to it, as jContent keeps its view mode
 const STORAGE_KEY = 'search-and-replace-columns';

@@ -299,7 +299,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
         <>
             <ModalBody className={styles.modalReviewBody}>
                 <section className={`${styles.card} ${styles.termsCard}`} aria-labelledby="snr-replace-terms-heading" data-snr-role="replace-terms">
-                    <Typography component="h3" variant="heading" id="snr-replace-terms-heading">
+                    <Typography component="h3" variant="subheading" weight="bold" id="snr-replace-terms-heading">
                         {selectedRows.length === 1 ? t('label.replaceInOneProperty') : t('label.replaceInProperties', {count: selectedRows.length})}
                     </Typography>
                     <div className={styles.termsRow}>
@@ -360,18 +360,20 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                 </section>
 
                 <section className={`${styles.card} ${styles.previewCard}`} aria-labelledby="snr-replace-preview-heading" aria-busy={previewLoading} data-snr-role="replace-preview">
-                    <Typography component="h3" variant="heading" id="snr-replace-preview-heading">
-                        {t('label.previewTitle')}
-                    </Typography>
-                    {isSummaryShown && summary && (
-                        <Typography variant="body" weight="bold" className={isPreviewOutdated ? styles.modalPreviewOutdated : undefined} data-snr-role="preview-summary">
-                            {t('label.previewSummary', {
-                                occurrences: occurrencesOf(summary.occurrences),
-                                properties: propertiesOf(summary.properties),
-                                items: countOf(summary.items, 'label.countOneItem', 'label.countItems')
-                            })}
+                    <div className={styles.previewTitleRow}>
+                        <Typography component="h3" variant="subheading" weight="bold" id="snr-replace-preview-heading">
+                            {t('label.previewTitle')}
                         </Typography>
-                    )}
+                        {isSummaryShown && summary && (
+                            <Typography variant="body" weight="bold" className={isPreviewOutdated ? styles.modalPreviewOutdated : undefined} data-snr-role="preview-summary">
+                                {t('label.previewSummary', {
+                                    occurrences: occurrencesOf(summary.occurrences),
+                                    properties: propertiesOf(summary.properties),
+                                    items: countOf(summary.items, 'label.countOneItem', 'label.countItems')
+                                })}
+                            </Typography>
+                        )}
+                    </div>
                     {renderFailedItems()}
                     {isPreviewShown && summaryError && (
                         <Typography variant="body" color="danger" data-snr-role="preview-summary-error">
@@ -387,21 +389,21 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                         </Banner>
                     )}
                     {isPreviewShown && renderPreviewList()}
-                    {isPreviewShown && (
-                        <Pagination
-                            className={styles.modalPagination}
-                            currentPage={previewPage}
-                            itemsPerPage={previewItemsPerPage}
-                            itemsPerPageOptions={PREVIEW_ITEMS_PER_PAGE_OPTIONS}
-                            totalOfItems={items.length}
-                            i18n={{itemsPerPage: t('label.previewItemsPerPage'), of: t('label.of')}}
-                            onPageChange={page => loadPreviewPage(shownTerm, previewedCase, page, previewItemsPerPage)}
-                            onItemsPerPageChange={size => loadPreviewPage(shownTerm, previewedCase, 1, size)}
-                        />
-                    )}
                 </section>
             </ModalBody>
-            <ModalFooter>
+            <ModalFooter className={styles.reviewFooter}>
+                {isPreviewShown && (
+                    <Pagination
+                        className={styles.modalPagination}
+                        currentPage={previewPage}
+                        itemsPerPage={previewItemsPerPage}
+                        itemsPerPageOptions={PREVIEW_ITEMS_PER_PAGE_OPTIONS}
+                        totalOfItems={items.length}
+                        i18n={{itemsPerPage: t('label.previewItemsPerPage'), of: t('label.of')}}
+                        onPageChange={page => loadPreviewPage(shownTerm, previewedCase, page, previewItemsPerPage)}
+                        onItemsPerPageChange={size => loadPreviewPage(shownTerm, previewedCase, 1, size)}
+                    />
+                )}
                 <Button
                     label={t('label.cancel')}
                     size="big"

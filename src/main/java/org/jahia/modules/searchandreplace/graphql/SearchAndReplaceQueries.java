@@ -705,6 +705,9 @@ public class SearchAndReplaceQueries {
                 return null;
             }
             resultNode.setPublicationStatus(publicationStatus);
+            PublicationStatuses.Change change = PublicationStatuses.changeOf(publicationStatus, node, translationNode);
+            resultNode.setPublicationStatusUser(change.user);
+            resultNode.setPublicationStatusDate(formatDate(change.date));
             resultNode.setLockStatus(lock.status);
             resultNode.setLockKind(lock.kind);
             resultNode.setLockOwners(lock.owners);
@@ -778,14 +781,15 @@ public class SearchAndReplaceQueries {
     }
 
     /**
-     * Marks the replaceable matches of an item locked against the user with its lock: the replacement refuses the item.
-     * A lock that cannot be read counts as a lock.
+     * Marks the replaceable matches of a locked item with its lock, the user's own lock included: the replacement
+     * refuses the item. A lock that cannot be read counts as a lock.
      */
     private static void markLocked(LockStatuses.Lock lock, List<GqlPropertyMatch> matches) {
-        if (lock.status != GqlLockStatus.LOCKED) {
+        if (lock.status == GqlLockStatus.NOT_LOCKED) {
             return;
         }
-        GqlNotReplaceableReason reason = notReplaceableOf(lock.kind);
+        GqlNotReplaceableReason reason = lock.status == GqlLockStatus.LOCKED_BY_ME
+                ? GqlNotReplaceableReason.LOCKED_BY_ME : notReplaceableOf(lock.kind);
         for (GqlPropertyMatch match : matches) {
             if (match.isReplaceable()) {
                 match.setReplaceable(false);

@@ -1,5 +1,5 @@
 export type NotReplaceableReason = 'DIFFERENT_SPELLING' | 'NOT_A_TEXT_FIELD' | 'SYSTEM_NAME' | 'REFERENCE' | 'MISSING_LINK_TARGET'
-    | 'PUBLICATION_WORKFLOW' | 'MARKED_FOR_DELETION' | 'LOCKED';
+    | 'PUBLICATION_WORKFLOW' | 'MARKED_FOR_DELETION' | 'LOCKED' | 'LOCKED_BY_ME';
 
 export interface MatchingProperty {
     name: string;
@@ -21,6 +21,8 @@ export interface SearchNode {
     created?: string | null;
     lastModified?: string | null;
     publicationStatus?: PublicationStatus | null;
+    publicationStatusUser?: string | null;
+    publicationStatusDate?: string | null;
     lockStatus?: LockStatus | null;
     lockKind?: LockKind | null;
     lockOwners?: string[] | null;
@@ -45,6 +47,8 @@ export interface ResultRow {
     created?: string | null;
     lastModified?: string | null;
     publicationStatus?: PublicationStatus | null;
+    publicationStatusUser?: string | null;
+    publicationStatusDate?: string | null;
     lockStatus?: LockStatus | null;
     lockKind?: LockKind | null;
     lockOwners?: string[] | null;
@@ -140,7 +144,7 @@ export interface PreviewReplaceSummaryData {
     } | null;
 }
 
-export type FailureReason = 'PUBLICATION_WORKFLOW' | 'MARKED_FOR_DELETION' | 'LOCKED' | 'VALUE_TOO_LONG' | 'MISSING_LINK_TARGET'
+export type FailureReason = 'PUBLICATION_WORKFLOW' | 'MARKED_FOR_DELETION' | 'LOCKED' | 'LOCKED_BY_ME' | 'VALUE_TOO_LONG' | 'MISSING_LINK_TARGET'
     | 'LINK_CHANGED' | 'REGEX_TIMEOUT' | 'NOT_FOUND' | 'ACCESS_DENIED' | 'OTHER';
 
 /** A selected item that could not be previewed or replaced: the message of the server, in English, and why */

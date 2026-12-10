@@ -10,20 +10,20 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
     const admin: TestUser = {username: 'snr-ui-table-scroll-admin', password: 'snrAdmin1234'};
     const frenchAdmin: TestUser = {username: 'snr-ui-table-scroll-fr', password: 'snrAdmin1234'};
 
-    // The width of each column shown by default in px, padding included, under which it never goes
+    // The width of each column that searchAs shows in px, padding included, under which it never goes
     const MINIMUMS: Record<'en' | 'fr', Array<[string, number]>> = {
-        en: [['Name', 168], ['Property', 120], ['Internationalized', 168], ['Content Type', 160], ['Path', 280], ['Current status', 168], ['Lock', 144], ['Work in progress', 168], ['Match', 210]],
-        fr: [['Nom', 168], ['Propriété', 120], ['Internationalisé', 168], ['Type de contenu', 160], ['Chemin', 280], ['Statut actuel', 200], ['Verrouillage', 160], ['Travail en cours', 168], ['Correspondance', 210]]
+        en: [['Name', 168], ['Property', 120], ['Internationalized', 168], ['Content Type', 160], ['Path', 280], ['Lock', 144], ['Work in progress', 168], ['Match', 260]],
+        fr: [['Nom', 168], ['Propriété', 120], ['Internationalisé', 168], ['Type de contenu', 160], ['Chemin', 280], ['Verrouillage', 160], ['Travail en cours', 168], ['Correspondance', 260]]
     };
     // Created and Modified, hidden by default
     const DATES: Array<[string, number]> = [['Created', 140], ['Modified', 140]];
     // Columns whose values show whole at their minimum, and whose headers show whole with their sort arrow
     const SHORT_COLUMNS = {
-        en: ['Property', 'Internationalized', 'Content Type', 'Current status', 'Lock', 'Work in progress', 'Created', 'Modified'],
-        fr: ['Propriété', 'Internationalisé', 'Type de contenu', 'Statut actuel', 'Verrouillage', 'Travail en cours', 'Créé', 'Modifié']
+        en: ['Property', 'Internationalized', 'Content Type', 'Lock', 'Work in progress', 'Created', 'Modified'],
+        fr: ['Propriété', 'Internationalisé', 'Type de contenu', 'Verrouillage', 'Travail en cours', 'Créé', 'Modifié']
     };
 
-    // 30 items, so a page of 25 rows leaves a second page; the last one is marked for deletion, the longest badge
+    // 30 items, so a page of 25 rows leaves a second page; the last one is marked for deletion
     before(() => {
         createTestSite(siteKey);
         addNodeTree(`/sites/${siteKey}/contents`, {
@@ -53,15 +53,17 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
         deleteTestSite(siteKey);
     });
 
-    const searchAs = (user: TestUser, placeholder: string) => {
+    // Lock and Work in progress are hidden by default: each search shows them, so the widths below count them
+    const searchAs = (user: TestUser, placeholder: string, stateColumns: string[]) => {
         cy.login(user.username, user.password);
         cy.visit(`/jahia/jcontent/${siteKey}/en/apps/SearchAndReplaceAction`);
         cy.get(`input[placeholder="${placeholder}"]`).should('be.visible').type('dwarves{enter}');
         cy.get('table tbody tr').should('have.length', 30);
+        showColumns(...stateColumns);
     };
 
-    const searchInEnglish = () => searchAs(admin, 'Enter text to search for...');
-    const searchInFrench = () => searchAs(frenchAdmin, 'Entrez le texte à rechercher...');
+    const searchInEnglish = () => searchAs(admin, 'Enter text to search for...', ['Lock', 'Work in progress']);
+    const searchInFrench = () => searchAs(frenchAdmin, 'Entrez le texte à rechercher...', ['Verrouillage', 'Travail en cours']);
 
     const openSidePanelOnFirstRow = () => {
         cy.get('table tbody tr').first().find('[data-snr-role="open-in-side-panel"]').then(clickWithPointer);
@@ -184,7 +186,8 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
         checkWindow('fr', 880, 'closed');
         openSidePanelOnFirstRow();
         checkWindow('fr', 880, 'open');
-        cy.get('table tbody [data-snr-status="MARKED_FOR_DELETION"]').should('have.text', 'Marqué pour suppression');
+        cy.get('table tbody [data-snr-status="MARKED_FOR_DELETION"] [data-snr-role="publication-status-details"]')
+            .invoke('text').should('match', /^Marqué pour suppression par root le /);
     });
 
     it('keeps every column at its minimum at 1280 and 1600 px, with the side panel closed and open', () => {
@@ -198,7 +201,7 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
         checkWindow('en', 1280, 'open');
     });
 
-    // With the default columns, the table needs a box of 1726 px in English: more than a window 1920 px wide gives it
+    // With the default columns, the table needs a box of 1608 px in English: more than a window 1920 px wide gives it
     it('shows the table without a scrollbar in a window wide enough, with the columns growing to fill the width', () => {
         searchInEnglish();
         cy.viewport(2560, 900);
@@ -224,12 +227,12 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
         });
     });
 
-    // The default columns need a box of 1726 px, which a window 2200 px wide gives; Created and Modified add 280 px
+    // The default columns need a box of 1608 px, which a window 2200 px wide gives; Created and Modified add 280 px
     it('counts only the shown columns in the width the table needs before it scrolls', () => {
         searchInEnglish();
         cy.viewport(2200, 900);
         resultsBox().should($box => {
-            expect($box[0].getBoundingClientRect().width, 'the box').to.be.within(1726, 1726 + 280);
+            expect($box[0].getBoundingClientRect().width, 'the box').to.be.within(1608, 1608 + 280);
             expect($box[0].scrollWidth, 'no scrollbar with the default columns').to.eq($box[0].clientWidth);
         });
         showColumns('Created', 'Modified');
@@ -251,7 +254,8 @@ describe('Search and replace - the results table scrolls sideways and keeps a mi
         cy.get('table tbody tr').first().should('contain.text', 'hall-30');
 
         // The eye and the three dots stay at the right edge of the box
-        cy.get('table tbody tr').eq(1).then(movePointerOver);
+        // The pointer goes to the Path cell, which the click on its header keeps in view: the middle of the row may be out of the box
+        cy.get('table tbody tr').eq(1).find('[data-snr-column="path"]').then(movePointerOver);
         cy.get('table tbody tr').eq(1).find('[data-snr-role="open-in-side-panel"]').should('be.visible').then($eye => {
             const box = $eye.closest('[data-snr-role="results-scroll-box"]')[0];
             const cell = $eye.closest('td')[0].getBoundingClientRect();

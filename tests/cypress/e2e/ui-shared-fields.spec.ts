@@ -59,7 +59,8 @@ describe('Search and replace - the results and the preview say which fields ever
     it('says in the Internationalized column of each result whether its property is translated or shared, and sorts by it', () => {
         search(admin, siteKey, 'wombat');
         cy.get('table tbody tr').should('have.length', 5);
-        cy.contains('table thead th', 'Internationalized').should('be.visible').click();
+        // At 1440 px the table scrolls sideways, and Internationalized sits past Path
+        cy.contains('table thead th', 'Internationalized').scrollIntoView().should('be.visible').click();
         cy.contains('table thead th', 'Internationalized').should('have.attr', 'aria-sort', 'ascending');
         // A translated property first, then the shared ones; within each, by path, then by property
         cy.get('table tbody tr').should($rows => {
@@ -85,9 +86,9 @@ describe('Search and replace - the results and the preview say which fields ever
     });
 
     // Below the width the columns need, the table scrolls sideways instead of narrowing a column under its minimum
-    it('shows the values and the headers of Property, Internationalized, Content type, Current status and Modified whole, and keeps Name, Path and Match at their minimum, from 1600 to 1280 px', () => {
-        const shortColumns = ['Property', 'Internationalized', 'Content Type', 'Current status', 'Modified'];
-        const longColumns: Array<[string, number]> = [['Name', 168], ['Path', 280], ['Match', 210]];
+    it('shows the values and the headers of Property, Internationalized, Content type and Modified whole, and keeps Name, Path and Match at their minimum, from 1600 to 1280 px', () => {
+        const shortColumns = ['Property', 'Internationalized', 'Content Type', 'Modified'];
+        const longColumns: Array<[string, number]> = [['Name', 168], ['Path', 280], ['Match', 260]];
         // A part of a cell that ellipsis or overflow cuts is narrower than its content
         const isCut = (cell: Element) => [cell, ...cell.querySelectorAll('*')].some(part => part.clientWidth > 0 && part.scrollWidth > part.clientWidth);
         search(admin, siteKey, 'wombat');

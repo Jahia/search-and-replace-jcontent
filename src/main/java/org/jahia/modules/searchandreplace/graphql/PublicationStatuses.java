@@ -1,5 +1,6 @@
 package org.jahia.modules.searchandreplace.graphql;
 
+import org.jahia.api.Constants;
 import org.jahia.modules.searchandreplace.graphql.model.GqlPublicationStatus;
 import org.jahia.osgi.BundleUtils;
 import org.jahia.services.content.ComplexPublicationService;
@@ -7,6 +8,7 @@ import org.jahia.services.content.JCRNodeWrapper;
 import org.jahia.services.content.PublicationInfo;
 
 import javax.jcr.RepositoryException;
+import java.util.Calendar;
 
 /**
  * Reads the publication status of an item in a language, as jContent shows it on the left edge of a row in its lists:
@@ -16,6 +18,20 @@ import javax.jcr.RepositoryException;
 final class PublicationStatuses {
 
     private static final String MARKED_FOR_DELETION = "jmix:markedForDeletion";
+    private static final String MARKED_FOR_DELETION_ROOT = "jmix:markedForDeletionRoot";
+
+    /** Who changed the status of an item last, and when, as jContent names them on the left edge of a row */
+    static final class Change {
+        static final Change NONE = new Change(null, null);
+
+        final String user;
+        final Calendar date;
+
+        Change(String user, Calendar date) {
+            this.user = user;
+            this.date = date;
+        }
+    }
 
     private PublicationStatuses() {
     }
@@ -50,5 +66,52 @@ final class PublicationStatuses {
             default:
                 return null;
         }
+    }
+
+    /**
+     * Who set the status and when: the last publication of a published item, the last modification of a modified item,
+     * and the mark of the item, or of the ancestor that the editor marked, for an item marked for deletion. An item
+     * never published or unpublished has none. A publication or a modification reads the later of the item and of its
+     * translation in the language of the search.
+     */
+    static Change changeOf(GqlPublicationStatus status, JCRNodeWrapper item, JCRNodeWrapper translation) throws RepositoryException {
+        if (status == null) {
+            return Change.NONE;
+        }
+        switch (status) {
+            case PUBLISHED:
+                return latest(item, translation, "j:lastPublished", "j:lastPublishedBy");
+            case MODIFIED:
+                return latest(item, translation, Constants.JCR_LASTMODIFIED, "jcr:lastModifiedBy");
+            case MARKED_FOR_DELETION:
+                return deletionOf(item);
+            default:
+                return Change.NONE;
+        }
+    }
+
+    private static Change latest(JCRNodeWrapper item, JCRNodeWrapper translation, String dateProperty, String userProperty)
+            throws RepositoryException {
+        Change own = changeOn(item, dateProperty, userProperty);
+        Change translated = translation != null ? changeOn(translation, dateProperty, userProperty) : Change.NONE;
+        return own.date == null || (translated.date != null && translated.date.after(own.date)) ? translated : own;
+    }
+
+    private static Change changeOn(JCRNodeWrapper node, String dateProperty, String userProperty) throws RepositoryException {
+        Calendar date = node.hasProperty(dateProperty) ? node.getProperty(dateProperty).getDate() : null;
+        String user = node.hasProperty(userProperty) ? node.getProperty(userProperty).getString() : null;
+        return date == null && user == null ? Change.NONE : new Change(user, date);
+    }
+
+    // The mark of a subtree sits on its root: an item below it reads the mark of its nearest marked ancestor
+    private static Change deletionOf(JCRNodeWrapper item) throws RepositoryException {
+        JCRNodeWrapper node = item;
+        while (node != null && node.isNodeType(MARKED_FOR_DELETION)) {
+            if (node.isNodeType(MARKED_FOR_DELETION_ROOT)) {
+                return changeOn(node, "j:deletionDate", "j:deletionUser");
+            }
+            node = "/".equals(node.getPath()) ? null : node.getParent();
+        }
+        return Change.NONE;
     }
 }

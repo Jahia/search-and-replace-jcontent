@@ -15,6 +15,8 @@ public enum GqlFailureReason {
     MARKED_FOR_DELETION,
     @GraphQLDescription("Another user locked the item")
     LOCKED,
+    @GraphQLDescription("The user locked the item")
+    LOCKED_BY_ME,
     @GraphQLDescription("The replacement would make the value of `property` longer than `maxLength` characters")
     VALUE_TOO_LONG,
     @GraphQLDescription("A link or an image of the rich text `property` points to an item that no longer exists, and a "

@@ -14,7 +14,7 @@ import java.util.Map;
 /**
  * Tells whether a content item is locked against the user of its session, as jContent shows it with a lock: by a
  * publication workflow, by a mark for deletion, or by another user. Jahia's own check of the item and of its
- * translation in the language of the session decides; a lock that the user holds does not count. A write of a
+ * translation in the language of the session decides. A replacement also refuses a lock that the user holds. A write of a
  * translated text passes the lock of the item itself, so the replacement asks here first. Stateless; a call must
  * stay on the thread that owns the session.
  */
@@ -27,7 +27,9 @@ public final class ItemLocks {
         /** The item is marked for deletion: Jahia's {@code deletion} lock. */
         MARKED_FOR_DELETION,
         /** Another lock, such as an editor's: Jahia's {@code user} lock. */
-        OTHER
+        OTHER,
+        /** A lock that the user of the session holds: Jahia lets the user write, and the replacement refuses it. */
+        MINE
     }
 
     /** Thrown when the user of the session may not change a locked item; nothing of the item changes. */
@@ -70,12 +72,15 @@ public final class ItemLocks {
     }
 
     /**
-     * Fails when the item is locked against the user of the session.
+     * Fails when the item holds a lock: against the user of the session, or held by that user.
      *
-     * @throws ItemLockedException when it is
+     * @throws ItemLockedException when it does
      */
     public static void requireUnlocked(JCRNodeWrapper node) throws RepositoryException {
         Kind kind = lockOf(node);
+        if (kind == null && !locksOf(node).isEmpty()) {
+            kind = Kind.MINE;
+        }
         if (kind != null) {
             throw new ItemLockedException(kind);
         }
@@ -133,6 +138,8 @@ public final class ItemLocks {
                 return "This item waits for publication approval: replace once the workflow ends";
             case MARKED_FOR_DELETION:
                 return "This item is marked for deletion: restore it in jContent before you replace";
+            case MINE:
+                return "You locked this item: unlock it in jContent before you replace";
             default:
                 return "This item is locked by another user: replace once it is unlocked";
         }

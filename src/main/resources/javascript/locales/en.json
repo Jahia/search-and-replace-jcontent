@@ -49,12 +49,12 @@
     "resultsTable": "Search Results",
     "resultsHeading": {
       "WHOLE_WORD": {
-        "one": "1 result: a text with the whole word \"{{term}}\"",
-        "many": "{{count}} results: texts with the whole word \"{{term}}\""
+        "one": "1 result with the whole word \"{{term}}\"",
+        "many": "{{count}} results with the whole word \"{{term}}\""
       },
       "PART_OF_WORD": {
-        "one": "1 result: a text containing \"{{term}}\"",
-        "many": "{{count}} results: texts containing \"{{term}}\""
+        "one": "1 result containing \"{{term}}\"",
+        "many": "{{count}} results containing \"{{term}}\""
       }
     },
     "name": "Name",
@@ -67,7 +67,13 @@
     "created": "Created",
     "columns": "Columns",
     "columnAlwaysShown": "Always shown",
-    "currentStatus": "Current status",
+    "publicationStatusDetails": {
+      "NEVER_PUBLISHED": "This content has never been published",
+      "UNPUBLISHED": "This content has been unpublished",
+      "MARKED_FOR_DELETION": "Marked for deletion by {{userName}} on {{timestamp}}",
+      "PUBLISHED": "Published by {{userName}} on {{timestamp}}",
+      "MODIFIED": "Modified by {{userName}} on {{timestamp}}"
+    },
     "lock": "Lock",
     "workInProgress": "Work in progress",
     "modified": "Modified",
@@ -149,6 +155,7 @@
     "reasonPublicationWorkflow": "the item waits for publication approval",
     "reasonMarkedForDeletion": "the item is marked for deletion",
     "reasonLocked": "another user locked the item",
+    "reasonLockedByMe": "you locked the item",
     "lockTooltip": {
       "USER": "Locked by {{owners}}",
       "UNKNOWN": "Locked",
@@ -163,6 +170,7 @@
       "publicationWorkflow": "This item waits for publication approval: replace once the workflow ends.",
       "markedForDeletion": "This item is marked for deletion: restore it in jContent before you replace.",
       "locked": "Another user locked this item: replace once it is unlocked.",
+      "lockedByMe": "You locked this item: unlock it in jContent before you replace.",
       "valueTooLong": "The replacement would make {{property}} longer than {{maxLength}} characters: use a shorter replacement term.",
       "missingLinkTarget": "{{property}} has a link or an image to an item that no longer exists, and a replacement would remove it: fix the link in the editor first.",
       "linkChanged": "The replacement would change a link or an image of {{property}}: change this text in the editor.",

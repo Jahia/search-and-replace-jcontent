@@ -13,9 +13,9 @@ import {ROW_ACTIONS_MENU} from '../rowActions/RowActions.register.tsx';
 import {isResultSortKey, sortResults} from '../utils/sort.utils.ts';
 import {selectionCountsOf, selectionLineOf} from '../utils/selection.utils.ts';
 import {SelectionLine} from './SelectionLine.tsx';
-import {PublicationStatusBadge} from './PublicationStatusBadge.tsx';
+import {PublicationStatusBorder} from './PublicationStatusBorder.tsx';
 import {LockBadge, WorkInProgressBadge} from './ItemStateBadges.tsx';
-import {COLUMN_LABEL_KEYS} from '../utils/columns.utils.ts';
+import {COLUMN_LABEL_KEYS, RESULT_COLUMNS} from '../utils/columns.utils.ts';
 import type {ResultSortKey} from '../utils/sort.utils.ts';
 import type {ResultColumn} from '../utils/columns.utils.ts';
 import type {NotReplaceableReason, ResultRow, SearchOptions} from '../SearchAndReplace.types.ts';
@@ -31,8 +31,6 @@ const CONTENT_TYPE_WIDTH = 160;
 const MODIFIED_WIDTH = 140;
 const CREATED_WIDTH = MODIFIED_WIDTH;
 const isFrench = (language?: string) => Boolean(language?.startsWith('fr'));
-// The whole badge of the longest label, "Marked for deletion" (136 px) or "Marqué pour suppression" (168 px), and its padding
-const statusWidthOf = (language?: string) => (isFrench(language) ? 200 : 168);
 // The whole badge of "Locked by me" (137 px) or "Verrouillé par moi" (159 px), padding included
 const lockWidthOf = (language?: string) => (isFrench(language) ? 160 : 144);
 // The header "Work in progress" with its sort arrow (164 px), wider than every badge and than "Travail en cours"
@@ -45,7 +43,6 @@ const SHORT_WIDTHS: Record<ShortColumn, (language?: string) => number> = {
     property: () => PROPERTY_WIDTH,
     internationalized: () => INTERNATIONALIZED_WIDTH,
     nodeTypeLabel: () => CONTENT_TYPE_WIDTH,
-    publicationStatus: statusWidthOf,
     lockStatus: lockWidthOf,
     workInProgress: () => WORK_IN_PROGRESS_WIDTH,
     created: () => CREATED_WIDTH,
@@ -53,8 +50,8 @@ const SHORT_WIDTHS: Record<ShortColumn, (language?: string) => number> = {
 };
 
 // Name, Path and Match share what the other columns leave, each in proportion to its minimum: about 20 characters
-// of a name, the last 45 characters of a path, and a match with its context
-const LONG_MINIMUMS: Record<LongColumn, number> = {displayName: 168, path: 280, value: 210};
+// of a name, the last 45 characters of a path, and a match with its context under its helper line
+const LONG_MINIMUMS: Record<LongColumn, number> = {displayName: 168, path: 280, value: 260};
 const isLongColumn = (column: ResultColumn): column is LongColumn => column in LONG_MINIMUMS;
 
 interface ColumnWidths {
@@ -170,7 +167,8 @@ const REASON_KEYS: Record<NotReplaceableReason, string> = {
     MISSING_LINK_TARGET: 'label.reasonMissingLinkTarget',
     PUBLICATION_WORKFLOW: 'label.reasonPublicationWorkflow',
     MARKED_FOR_DELETION: 'label.reasonMarkedForDeletion',
-    LOCKED: 'label.reasonLocked'
+    LOCKED: 'label.reasonLocked',
+    LOCKED_BY_ME: 'label.reasonLockedByMe'
 };
 
 const reasonKey = (row: ResultRow) => REASON_KEYS[row.notReplaceableReason || 'NOT_A_TEXT_FIELD'];
@@ -314,10 +312,15 @@ export const ResultsTable = ({rows, shownColumns, searchTerm, options, selectedL
             label: t(COLUMN_LABEL_KEYS.displayName),
             width: longWidth(widths, 'displayName'),
             isSortable: true,
+            cellProps: {'data-snr-column': 'displayName'},
+            // The name is always shown: its cell holds the publication status, on the left edge of the row
             render: ({data}) => (
-                <Typography isNowrap variant="body" weight="bold" title={data.displayName || data.name}>
-                    {data.displayName || data.name}
-                </Typography>
+                <>
+                    <PublicationStatusBorder row={data}/>
+                    <Typography isNowrap variant="body" title={data.displayName || data.name}>
+                        {data.displayName || data.name}
+                    </Typography>
+                </>
             )
         },
         {
@@ -370,13 +373,6 @@ export const ResultsTable = ({rows, shownColumns, searchTerm, options, selectedL
                     <span className={styles.pathText}>{data.path}</span>
                 </Typography>
             )
-        },
-        {
-            key: 'publicationStatus',
-            label: t(COLUMN_LABEL_KEYS.publicationStatus),
-            width: px(statusWidthOf(language)),
-            isSortable: true,
-            render: ({data}) => <PublicationStatusBadge status={data.publicationStatus}/>
         },
         {
             key: 'lockStatus',
@@ -436,11 +432,13 @@ export const ResultsTable = ({rows, shownColumns, searchTerm, options, selectedL
         }
     ], [t, language, widths, siteKey, selectedLanguage, searchTerm, options, onOpenSidePanel]);
 
-    // The row actions have no column to choose: the id names the row
-    const shownTableColumns = useMemo(
-        () => columns.filter(column => column.key === 'id' || shownColumns.includes(column.key as ResultColumn)),
-        [columns, shownColumns]
-    );
+    // The shown columns in the order of RESULT_COLUMNS, then the row actions, which have no column to choose: the id names the row
+    const shownTableColumns = useMemo(() => {
+        const orderOf = (key: string) => (key === 'id' ? RESULT_COLUMNS.length : RESULT_COLUMNS.indexOf(key as ResultColumn));
+        return columns
+            .filter(column => column.key === 'id' || shownColumns.includes(column.key as ResultColumn))
+            .sort((first, second) => orderOf(String(first.key)) - orderOf(String(second.key)));
+    }, [columns, shownColumns]);
 
     return (
         <>

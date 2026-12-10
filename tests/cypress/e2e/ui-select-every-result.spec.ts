@@ -269,7 +269,7 @@ describe('Search and replace - the selection line says what the selection holds 
 
     it('selects every result of a search cut at 200 items, and replaces them in one request', () => {
         search(admin, siteKey, 'kowari');
-        cy.get('h2#snr-results-heading').should('have.text', '200 results: texts with the whole word "kowari"');
+        cy.get('h2#snr-results-heading').should('have.text', '200 results with the whole word "kowari"');
         cy.contains('.moonstone-chip', 'Only the matches of the first 200 items are shown').should('be.visible');
         header().click();
         chip().should('have.text', '100 selected');
@@ -298,7 +298,7 @@ describe('Search and replace - the selection line says what the selection holds 
         cy.contains('[role=dialog] button', 'Close').click();
 
         // The search runs again: the 5 items past the cap are left
-        cy.get('h2#snr-results-heading').should('have.text', '5 results: texts with the whole word "kowari"');
+        cy.get('h2#snr-results-heading').should('have.text', '5 results with the whole word "kowari"');
         chip().should('not.exist');
         expectNoLine();
     });

@@ -33,8 +33,10 @@
     pointer-events: none;
 }
 
-// A row stays on one line, as in jContent's lists, and no cell gets narrower than its width: the box scrolls
+// A row stays on one line, as in jContent's lists, and no cell gets narrower than its width: the box scrolls.
+// The row holds the publication status on its left edge.
 .resultsTable :global(tr) {
+    position: relative;
     flex-wrap: nowrap;
 }
 
@@ -74,11 +76,12 @@
     }
 }
 
-// The reason and the text of a match the replacement never changes, on one line; the cell scrolls on hover
+// A helper line, such as the reason a match is not replaced or "part of a longer word", above the text of the match;
+// the text keeps one line and the cell scrolls on hover
 .match {
     display: inline-flex;
-    gap: $spacing-unit;
-    align-items: baseline;
+    flex-direction: column;
+    align-items: flex-start;
 }
 
 .highlight {

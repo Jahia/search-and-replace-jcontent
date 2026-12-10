@@ -66,7 +66,7 @@ It provides:
     Example: an item published in English and French, then changed in English, is `MODIFIED` in a
     search in English and `PUBLISHED` in a search in French.
   - `lockStatuses`: a result with one of these locks, for the user of the search and in its language, is
-    kept: `NOT_LOCKED`, `LOCKED_BY_ME` (the user holds the lock, and can still edit the item), `LOCKED`
+    kept: `NOT_LOCKED`, `LOCKED_BY_ME` (the user holds the lock: a replacement refuses the item), `LOCKED`
     (the user cannot edit the item: another user, a publication workflow or a mark for deletion locks it).
     Example: `NOT_LOCKED` with the `publicationStatuses` `PUBLISHED` keeps the published items that a
     replacement can change.
@@ -79,7 +79,8 @@ It provides:
   `offset` items (at most 10,000); `truncated` tells that more exist. Each item lists its own matching properties, one
   match per property; the matching values of a multiple property make one match. Each item has its
   `publicationStatus` in the language of the search, one of the values of the `publicationStatuses`
-  filter, or null for an item in no such state. It has its `lockStatus` and its `workInProgress`, as these
+  filter, or null for an item in no such state, with `publicationStatusUser` and `publicationStatusDate`
+  (who set the status and when, null for an item never published or unpublished). It has its `lockStatus` and its `workInProgress`, as these
   filters read them, with `lockKind` (`USER`, `PUBLICATION_WORKFLOW` or `MARKED_FOR_DELETION`),
   `lockOwners` (the users who hold a user lock) and `workInProgressLanguages`. The UI asks for 200
   items and shows one row per matching property, so it can show more rows than items; it says so when
@@ -114,9 +115,10 @@ It provides:
   whose target no longer exists, which a replacement would remove). The UI shows such a row muted, with the reason, and its
   checkbox greyed out: it cannot be selected. Filters, sorting and paging treat it as any other row.
 - A match of a **locked item** is not replaceable either: `PUBLICATION_WORKFLOW` (the item waits for
-  publication approval), `MARKED_FOR_DELETION` or `LOCKED` (another user locked it). An item is locked
-  when Jahia refuses the caller on the item or on its translation in the language of the search, as
-  jContent shows it with a lock. An item that the caller locked stays replaceable.
+  publication approval), `MARKED_FOR_DELETION`, `LOCKED` (another user locked it) or `LOCKED_BY_ME` (the
+  caller locked it). An item is locked when it holds a lock on the item or on its translation in the
+  language of the search, as jContent shows it with a lock. The preview and the replacement refuse an item
+  that the caller locked with the failure `LOCKED_BY_ME`.
 - A replaceable match carries `insideWord` true when the replacement changes a hit inside a longer word,
   such as "dwarve" in "Dwarves". The UI then says "part of a longer word" in the row, which stays
   selectable. It is always false with `WHOLE_WORD`.
@@ -198,8 +200,8 @@ It provides:
   changes". With no results, Clear filters empties the bar and runs the search again.
 - Under the search field, the Match case box and the list of "Whole word" (the default) and "Part of a
   word (slower)" apply to the next search too: changing one leaves the results and the selection as they
-  are. The results heading names the value of the list and the term, such as `2 results: texts with the
-  whole word "lux"` or `5 results: texts containing "lux"`. An empty result names them too. The results shown, their highlight,
+  are. The results heading names the value of the list and the term, such as `2 results with the
+  whole word "lux"` or `5 results containing "lux"`. An empty result names them too. The results shown, their highlight,
   their edit links and the replacement keep the language and the options of the search that found them.
   - Content type: one or more of the editorial types of the site and of the types of the results, with
     a search above a long list.
@@ -211,11 +213,11 @@ It provides:
   - Lock: one or more of Not locked, Locked by me and Locked, in the language of the search.
   - Work in progress: one or more of Off, This language and All content, in the language of the search.
 - Result table, the Moonstone DataTable as in jContent's tables, one row per matching property:
-  - Name of the item, property, content type, full path, current status, lock, work in progress, creation
-    date, modification date, and the matching text.
+  - The columns, in this order: name of the item, content type, current status, full path, property,
+    internationalized, lock, work in progress, creation date, modification date, and the matching text.
   - A Columns button ("Colonnes"), left of Replace with…, opens the list of the columns, each with a
     checkbox. A click, Enter or Space shows or hides a column, and Escape closes the list. Name and Match
-    always stay shown. Created and Modified are hidden by default. The browser keeps the choice in its
+    always stay shown. Lock, Work in progress, Created and Modified are hidden by default. The browser keeps the choice in its
     local storage, under `search-and-replace-columns`, for every site and every account that signs in to
     it. Hiding the column that sorts the table sorts it by name.
   - The Path column shows the end of the path, which names the item, and cuts its start with an
@@ -252,14 +254,16 @@ It provides:
     such as a field that is not translated or the system name. A replacement of a shared property changes
     it in every language; the tooltip of "no (shared)" says so. Sorted ascending, translated properties
     come first.
-  - The Current status column ("Statut actuel") shows a badge with the publication status of the item in
-    the language of the search, with the label of the publication status filter, in the colours of
-    jContent's chips: grey for Never published and Unpublished, red for Marked for deletion, green for
-    Published, orange for Modified. An item in no such state shows no badge. Sorted ascending, the
-    statuses come in the order of the filter, from Never published to Modified.
+  - The left edge of each row shows the publication status of the item in the language of the search,
+    as jContent's lists do: a 6 px border in jContent's colour of the status, dark grey for Never
+    published, grey for Unpublished, red for Marked for deletion, green for Published and orange for
+    Modified. Under the pointer, the border opens on jContent's message, such as "Published by root on
+    December 8, 2026 at 10:42 AM" ("Publié par root le 8 décembre 2026 à 10:42"). An item in no such state
+    shows no border.
   - The Lock column ("Verrouillage") shows nothing for an item that is not locked, as jContent does, and
     otherwise a grey chip with a lock: "Locked by me" when the editor holds the lock, "Locked" when the
-    editor cannot edit the item, red on an item marked for deletion. Its tooltip names the lock: "Locked by
+    editor cannot edit the item, red on an item marked for deletion. A row of a locked item cannot be
+    selected, and its Match cell says why, such as "you locked the item". Its tooltip names the lock: "Locked by
     snr-editor", "Locked by a publication workflow" or "Locked: marked for deletion".
   - The Work in progress column ("Travail en cours") shows nothing when it is off in the language of the
     search, and otherwise a yellow chip with a wrench, "All content" or "This language", with jContent's
@@ -267,20 +271,19 @@ It provides:
   - The Created column ("Créé") shows when the item was created, as Modified shows its last change.
   - Lock sorts in the order of its filter, from Not locked to Locked, Work in progress from Off to All
     content, and Created by date.
-  - Property, Internationalized, Content type, Current status, Lock, Work in progress, Created and Modified
+  - Property, Internationalized, Content type, Lock, Work in progress, Created and Modified
     are as wide as their headers, with the sort arrow, and their values, such as "replacement", "Marked
-    for deletion" or "2026-12-05 13:48". Current status holds the badge of its longest label: 168 px in
-    English, 200 px in French. Lock holds "Locked by me" (144 px) or "Verrouillé par moi" (160 px), and
+    for deletion" or "2026-12-05 13:48". Lock holds "Locked by me" (144 px) or "Verrouillé par moi" (160 px), and
     Work in progress its header (168 px). Name, Path and Match share the rest of the width, in proportion
-    to their minimums: 168 px and 210 px, about 20 characters, for Name and Match, and 280 px for Path.
+    to their minimums: 168 px for Name, about 20 characters, 260 px for Match, and 280 px for Path.
   - When the shown columns need more width than the card has, the table scrolls sideways, its header with
-    its rows, and the page does not. The default columns need about 1730 px (1775 px in French), and
+    its rows, and the page does not. The default columns need about 1560 px (1575 px in French), and
     Created and Modified add 280 px. The table then fits in the part of the page in view, with its header
     and its scrollbar, and the eye and the three dots stay at its right edge. Example: in a window 1280 px
     wide, scroll the table to the right to read Match.
     Next to the side panel, the results keep half of the width.
   - The Moonstone pagination under the table: 100 rows per page by default, or 25, 50 or 200.
-- The header line of the results: the heading, such as "40 results: texts with the whole word
+- The header line of the results: the heading, such as "40 results with the whole word
   "wallaby"", then a badge that counts the selected properties, such as "3 selected", right after it,
   and at the right end of the line the Columns button and a Replace with… button ("Remplacer par…") in
   Moonstone's big size, as the Search button. Without room for one line, in a narrow window or beside the
@@ -288,15 +291,15 @@ It provides:
   narrow for both. Replace with… shows whenever results show. It is greyed out until a row is selected,
   and opens the replace dialog, where the editor types the replacement; only the dialog's Replace button
   changes content. A search cut at 200 items says so in a warning under that line.
-- One replace dialog, the size of the screen but for a 32 px margin. A first card holds the search
+- One replace dialog, the size of the screen but for a 16 px margin. A first card holds the search
   term (read-only), the replacement field, both 360 px wide at most, and a Preview button, the accent
   button of the card; Enter in the field also previews. Under the replacement field, a dropdown with the
   look of the Whole word one sets its case: "Keep original case" or "Strictly apply case", which is
   selected each time the dialog opens. With Match case checked, the dropdown is greyed out, since the
   replacement is written as typed. A replacement that only changes the case greys out Keep original case
   in the list. A line under the dropdown says why. A second card below shows the preview per item
-  of the selected properties. Under its heading, a summary counts what the replacement changes in the
-  whole selection, on every page: "5 occurrences in 3 properties in 2 content items". The footer holds Cancel and
+  of the selected properties. On the line of its heading, a summary counts what the replacement changes in the
+  whole selection, on every page: "5 occurrences in 3 properties in 2 content items". The footer holds the pagination of the preview on the left, then Cancel and
   Replace, a big accent button that stays greyed out until the preview shown matches the replacement
   term in the field: a changed term marks the preview out of date, and a replacement always runs the
   term the editor checked. Once the preview is shown, the button names the items it changes, as the
@@ -454,6 +457,8 @@ query SearchNodesQuery(
         created
         lastModified
         publicationStatus
+        publicationStatusUser
+        publicationStatusDate
         lockStatus
         workInProgress
         parentContainerPath

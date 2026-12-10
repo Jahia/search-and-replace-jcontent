@@ -43,7 +43,7 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   typed apostrophe or accent against the character reference that the rich text editor stores
   (`&#39;`, `&rsquo;`, `&eacute;`) is a different spelling and is not replaced.
 - `replace-locked-items.spec.ts`: the lock types as reasons, in the search, the preview, the summary
-  and the replacement; an item the caller locked is replaced and keeps its lock; in the jContent app
+  and the replacement; an item the caller locked is refused with `LOCKED_BY_ME` and keeps its lock; in the jContent app
   (French), a lock taken after the search shows at the preview, and a lock taken after the preview
   shows after Replace.
 - `replace-text-fields.spec.ts`: each kind of property that is not a text field (system name, system

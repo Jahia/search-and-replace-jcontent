@@ -100,11 +100,11 @@ describe('Search and replace - locked items and the messages of a failed item', 
         deleteTestSite(siteKey);
     });
 
-    it('gives a match of an item locked against the caller its lock as the reason it cannot be replaced', () => {
+    it('gives a match of a locked item, the caller\'s own lock included, its lock as the reason it cannot be replaced', () => {
         gqlOk(admin, SEARCH, {siteKey, term: 'heron', language: 'en'}).then(data => {
             const nodes = data.searchAndReplace.searchNodes.nodes;
             expect(matchOf(nodes, 'free')).to.include({replaceable: true, notReplaceableReason: null});
-            expect(matchOf(nodes, 'by-admin'), 'the caller holds the lock').to.include({replaceable: true, notReplaceableReason: null});
+            expect(matchOf(nodes, 'by-admin'), 'the caller holds the lock').to.include({replaceable: false, notReplaceableReason: 'LOCKED_BY_ME'});
             expect(matchOf(nodes, 'by-editor')).to.include({replaceable: false, notReplaceableReason: 'LOCKED'});
             expect(matchOf(nodes, 'deleted')).to.include({replaceable: false, notReplaceableReason: 'MARKED_FOR_DELETION'});
             expect(matchOf(nodes, 'workflow')).to.include({replaceable: false, notReplaceableReason: 'PUBLICATION_WORKFLOW'});
@@ -158,17 +158,17 @@ describe('Search and replace - locked items and the messages of a failed item', 
         const reasons: Record<string, string> = {
             'Heron locked by the editor': 'un autre utilisateur a verrouillé le contenu',
             'Heron marked for deletion': 'le contenu est marqué pour suppression',
-            'Heron waiting for approval': 'le contenu attend l\'approbation de sa publication'
+            'Heron waiting for approval': 'le contenu attend l\'approbation de sa publication',
+            'Heron locked by the admin': 'vous avez verrouillé le contenu'
         };
-        Object.entries(reasons).forEach(([value, reason]) => {
-            cy.contains('table tbody tr', value).as('row');
-            cy.get('@row').should('have.attr', 'data-snr-replaceable', 'false');
-            cy.get('@row').contains(reason).should('be.visible');
-            cy.get('@row').find('input[type=checkbox]').should('have.css', 'pointer-events', 'none').and('not.be.checked');
+        cy.contains('table thead th', 'Correspondance').invoke('index').then(column => {
+            Object.entries(reasons).forEach(([value, reason]) => {
+                cy.contains('table tbody tr', value).as('row');
+                cy.get('@row').should('have.attr', 'data-snr-replaceable', 'false');
+                cy.get('@row').find('td').eq(Number(column)).contains(reason).should('be.visible');
+                cy.get('@row').find('input[type=checkbox]').should('have.css', 'pointer-events', 'none').and('not.be.checked');
+            });
         });
-        cy.contains('table tbody tr', 'Heron locked by the admin').as('ownLock');
-        cy.get('@ownLock').should('not.have.attr', 'data-snr-replaceable');
-        cy.get('@ownLock').find('input[type=checkbox]').should('not.have.css', 'pointer-events', 'none');
     });
 
     it('says in the language of the UI which property a replacement would make too long, in the preview and after the replacement', () => {
@@ -197,23 +197,24 @@ describe('Search and replace - locked items and the messages of a failed item', 
         readProperty(item('long'), 'text', 'en').its('value').should('eq', longText);
     });
 
-    it('previews and replaces an item that the caller locked, and keeps the lock', () => {
+    it('refuses an item that the caller locked in the preview, the summary and the replacement, and keeps the lock', () => {
         const lockOwner = () => readProperty(item('by-admin'), 'jcr:lockOwner').its('value');
         lockOwner().should('eq', admin.username);
         uuidOf(item('by-admin')).then(uuid => {
             const variables = {siteKey, properties: textOf(uuid), term: 'admin', replacement: 'owner', language: 'en'};
             gqlOk(admin, PREVIEW, variables).its('searchAndReplace.previewReplace.0').should(preview => {
-                expect(preview.failure).to.be.null;
-                expect(preview.propertyPreviews[0].newValue).to.eq('Heron locked by the owner');
+                expect(preview.failure.reason).to.eq('LOCKED_BY_ME');
+                expect(preview.error).to.eq('You locked this item: unlock it in jContent before you replace');
+                expect(preview.propertyPreviews).to.be.empty;
             });
             gqlOk(admin, PREVIEW_SUMMARY, variables).its('searchAndReplace.previewReplaceSummary')
-                .should('deep.eq', {occurrences: 1, properties: 1, items: 1, failedItems: 0});
+                .should('deep.eq', {occurrences: 0, properties: 0, items: 0, failedItems: 1});
             gqlOk(admin, REPLACE, variables).its('searchAndReplace.replaceInNodes').should(result => {
-                expect(result.successfulNodes).to.deep.eq([uuid]);
-                expect(result.failedNodes).to.be.empty;
+                expect(result.successfulNodes).to.be.empty;
+                expect(result.failedNodes).to.deep.eq([uuid]);
             });
         });
-        readProperty(item('by-admin'), 'text', 'en').its('value').should('eq', 'Heron locked by the owner');
+        readProperty(item('by-admin'), 'text', 'en').its('value').should('eq', 'Heron locked by the admin');
         lockOwner().should('eq', admin.username);
     });
 

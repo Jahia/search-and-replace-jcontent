@@ -16,10 +16,10 @@ describe('Search and replace - the editor chooses the columns of the results, an
     ]});
     const folder = (name: string, children: Array<Record<string, unknown>>) => ({name, primaryNodeType: 'jnt:contentFolder', children});
 
-    const DEFAULT_HEADERS = ['', 'Name', 'Property', 'Internationalized', 'Content Type', 'Path', 'Current status', 'Lock', 'Work in progress', 'Match', ''];
+    const DEFAULT_HEADERS = ['', 'Name', 'Content Type', 'Path', 'Property', 'Internationalized', 'Match', ''];
     const MENU = [
-        ['Name', 'true', 'true'], ['Property', 'true', 'false'], ['Internationalized', 'true', 'false'], ['Content Type', 'true', 'false'],
-        ['Path', 'true', 'false'], ['Current status', 'true', 'false'], ['Lock', 'true', 'false'], ['Work in progress', 'true', 'false'],
+        ['Name', 'true', 'true'], ['Content Type', 'true', 'false'], ['Path', 'true', 'false'],
+        ['Property', 'true', 'false'], ['Internationalized', 'true', 'false'], ['Lock', 'false', 'false'], ['Work in progress', 'false', 'false'],
         ['Created', 'false', 'false'], ['Modified', 'false', 'false'], ['Match', 'true', 'true']
     ];
 
@@ -65,7 +65,7 @@ describe('Search and replace - the editor chooses the columns of the results, an
             item.getAttribute('aria-disabled')])).to.deep.eq(items);
     });
 
-    it('shows every column but Created and Modified by default, and lists every column in the Columns menu, Name and Match always shown', () => {
+    it('shows every column but Lock, Work in progress, Created and Modified by default, and lists every column in the Columns menu, Name and Match always shown', () => {
         visitAs(admin);
         searchQuokka(ENGLISH);
         expectHeaders(DEFAULT_HEADERS);
@@ -73,6 +73,13 @@ describe('Search and replace - the editor chooses the columns of the results, an
         columnChooser().should('have.attr', 'aria-expanded', 'true');
         cy.get('[data-snr-role="column-menu"]').should('be.visible').and('have.attr', 'role', 'menu').and('have.attr', 'aria-label', 'Columns');
         expectMenu(MENU);
+        // Each item shows Moonstone's Checkbox, checked as the item
+        cy.get('[data-snr-role="column-menu"] [role="menuitemcheckbox"]').should($items => {
+            [...$items].forEach(item => {
+                const checkbox = item.querySelector<HTMLInputElement>('input[type=checkbox]');
+                expect(checkbox?.checked, item.textContent ?? '').to.eq(item.getAttribute('aria-checked') === 'true');
+            });
+        });
         columnItem('Name').should('contain.text', 'Always shown');
         columnItem('Match').should('contain.text', 'Always shown');
         // A column that is always shown does not respond
@@ -81,16 +88,18 @@ describe('Search and replace - the editor chooses the columns of the results, an
     });
 
     it('hides and shows columns with the mouse and the keyboard, and keeps the choice at the next search and after a reload', () => {
-        const chosen = ['', 'Name', 'Internationalized', 'Content Type', 'Path', 'Current status', 'Lock', 'Work in progress', 'Modified', 'Match', ''];
+        const chosen = ['', 'Name', 'Path', 'Internationalized', 'Modified', 'Match', ''];
         visitAs(admin);
         searchQuokka(ENGLISH);
         columnChooser().click();
         // The menu opens on the first column the editor can hide
-        cy.focused().should('have.attr', 'data-snr-column', 'property');
+        cy.focused().should('have.attr', 'data-snr-column', 'nodeTypeLabel');
         cy.focused().type(' ');
-        columnItem('Property').should('have.attr', 'aria-checked', 'false');
+        columnItem('Content Type').should('have.attr', 'aria-checked', 'false');
         cy.focused().type('{enter}');
-        columnItem('Property').should('have.attr', 'aria-checked', 'true');
+        columnItem('Content Type').should('have.attr', 'aria-checked', 'true');
+        cy.focused().type(' ');
+        columnItem('Content Type').should('have.attr', 'aria-checked', 'false');
         columnItem('Property').click();
         columnItem('Modified').click();
         // The menu stays open while the editor chooses
@@ -110,7 +119,7 @@ describe('Search and replace - the editor chooses the columns of the results, an
         // A click outside, on the overlay of the menu, closes it: at its centre, over the results, as jContent's navigation
         // covers its top-left corner
         columnChooser().click();
-        expectMenu(MENU.map(([label, checked, disabled]) => [label, label === 'Property' ? 'false' : label === 'Modified' ? 'true' : checked, disabled]));
+        expectMenu(MENU.map(([label, checked, disabled]) => [label, ['Content Type', 'Property'].includes(label) ? 'false' : label === 'Modified' ? 'true' : checked, disabled]));
         cy.get('.moonstone-menu_overlay').click('center');
         cy.get('[data-snr-role="column-menu"]').should('not.exist');
     });
@@ -126,6 +135,10 @@ describe('Search and replace - the editor chooses the columns of the results, an
         columnItem('Path').click();
         cy.contains('table thead th', 'Name').should('have.attr', 'aria-sort', 'ascending');
         cy.get('table tbody tr').first().should('contain.text', 'Quokka short');
+        // The name is in the regular weight of the body text
+        cy.get('table tbody td[data-snr-column="displayName"] [title]').first().should($name => {
+            expect(getComputedStyle($name[0]).fontWeight, 'name weight').to.eq('400');
+        });
     });
 
     const pathCell = (path: string) => cy.contains('table tbody tr', path).find('td[data-snr-column="path"]');
@@ -259,12 +272,12 @@ describe('Search and replace - the editor chooses the columns of the results, an
     it('names the Columns menu and its columns in French, and shows the end of a long path in French', () => {
         visitAs(frenchAdmin);
         searchQuokka(FRENCH);
-        expectHeaders(['', 'Nom', 'Propriété', 'Internationalisé', 'Type de contenu', 'Chemin', 'Statut actuel', 'Verrouillage', 'Travail en cours', 'Correspondance', '']);
+        expectHeaders(['', 'Nom', 'Type de contenu', 'Chemin', 'Propriété', 'Internationalisé', 'Correspondance', '']);
         columnChooser().should('have.text', 'Colonnes').click();
         cy.get('[data-snr-role="column-menu"]').should('have.attr', 'aria-label', 'Colonnes');
         expectMenu([
-            ['Nom', 'true', 'true'], ['Propriété', 'true', 'false'], ['Internationalisé', 'true', 'false'], ['Type de contenu', 'true', 'false'],
-            ['Chemin', 'true', 'false'], ['Statut actuel', 'true', 'false'], ['Verrouillage', 'true', 'false'], ['Travail en cours', 'true', 'false'],
+            ['Nom', 'true', 'true'], ['Type de contenu', 'true', 'false'], ['Chemin', 'true', 'false'],
+            ['Propriété', 'true', 'false'], ['Internationalisé', 'true', 'false'], ['Verrouillage', 'false', 'false'], ['Travail en cours', 'false', 'false'],
             ['Créé', 'false', 'false'], ['Modifié', 'false', 'false'], ['Correspondance', 'true', 'true']
         ]);
         columnItem('Nom').should('contain.text', 'Toujours visible');

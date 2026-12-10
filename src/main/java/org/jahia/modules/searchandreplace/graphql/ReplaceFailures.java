@@ -56,6 +56,8 @@ final class ReplaceFailures {
                 return GqlFailureReason.PUBLICATION_WORKFLOW;
             case MARKED_FOR_DELETION:
                 return GqlFailureReason.MARKED_FOR_DELETION;
+            case MINE:
+                return GqlFailureReason.LOCKED_BY_ME;
             default:
                 return GqlFailureReason.LOCKED;
         }

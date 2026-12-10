@@ -1,8 +1,8 @@
 import type {SortDirection} from '@jahia/moonstone/DataTable';
-import {LOCK_STATUSES, PUBLICATION_STATUSES, WORK_IN_PROGRESS} from '../SearchAndReplace.types.ts';
+import {LOCK_STATUSES, WORK_IN_PROGRESS} from '../SearchAndReplace.types.ts';
 import type {ResultRow} from '../SearchAndReplace.types.ts';
 
-const RESULT_SORT_KEYS = ['displayName', 'property', 'internationalized', 'nodeTypeLabel', 'path', 'publicationStatus', 'lockStatus', 'workInProgress', 'created', 'lastModified'] as const;
+const RESULT_SORT_KEYS = ['displayName', 'property', 'internationalized', 'nodeTypeLabel', 'path', 'lockStatus', 'workInProgress', 'created', 'lastModified'] as const;
 
 export type ResultSortKey = typeof RESULT_SORT_KEYS[number];
 
@@ -12,16 +12,14 @@ const time = (value: string | null | undefined) => (value ? Date.parse(value) : 
 
 const rankIn = <T extends string>(values: ReadonlyArray<T>, value: T | null | undefined) => (value ? values.indexOf(value) : Number.NaN);
 
-type NumericKey = 'publicationStatus' | 'lockStatus' | 'workInProgress' | 'created' | 'lastModified';
+type NumericKey = 'lockStatus' | 'workInProgress' | 'created' | 'lastModified';
 
 const isNumericKey = (key: ResultSortKey): key is NumericKey =>
-    ['publicationStatus', 'lockStatus', 'workInProgress', 'created', 'lastModified'].includes(key);
+    ['lockStatus', 'workInProgress', 'created', 'lastModified'].includes(key);
 
-// A date sorts by time, a state in its filter's order: from never published to modified, not locked to locked, off to all content
+// A date sorts by time, a state in its filter's order: from not locked to locked, off to all content
 const numberOf = (row: ResultRow, sortBy: NumericKey) => {
     switch (sortBy) {
-        case 'publicationStatus':
-            return rankIn(PUBLICATION_STATUSES, row.publicationStatus);
         case 'lockStatus':
             return rankIn(LOCK_STATUSES, row.lockStatus);
         case 'workInProgress':

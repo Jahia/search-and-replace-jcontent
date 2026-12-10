@@ -6,6 +6,11 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
 
 ### Interface
 
+- The results table shows its columns in this order: Name, Content Type, Path, Property,
+  Internationalized, then Lock, Work in progress, Created and Modified when the editor shows them, and
+  Match. The Columns menu lists them in the same order.
+- The Name column shows the name in the regular weight of the body text, not in bold.
+- Each item of the Columns menu shows a Moonstone checkbox, which is blue when the column is shown.
 - The app is listed in jContent's Additional accordion, with the other apps
   (`/jcontent/<site>/<language>/apps/SearchAndReplaceAction`). The module no longer adds a Content
   Tools accordion.
@@ -77,8 +82,8 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
     "part of a longer word" ("fait partie d'un mot plus long") and stays selectable.
   - Before, the search found a word through its root in the index: "lux" found "luxe" and missed
     "luxury". The box to find parts of words read the site only when the index found nothing.
-  - The results heading names the value and the term, such as `5 results: texts containing "lux"`
-    (`5 résultats : textes contenant "lux"`). An empty result names them too, and suggests Part of a
+  - The results heading names the value and the term, such as `5 results containing "lux"`
+    (`5 résultats contenant "lux"`). An empty result names them too, and suggests Part of a
     word after a whole-word search.
 - A dropdown under the replacement field, with the look of the Whole word dropdown of the search card,
   sets its case: "Keep original case" ("Conserver la casse d'origine") or "Strictly apply case"
@@ -111,10 +116,14 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   site; and Open in side panel, which shows the item in jContent's side panel. The panel opens below the
   search card, at the right of the results, and stays in view while the page scrolls the results. The
   link to the parent is gone from the Path column.
+- The replace dialog keeps more height for the preview on a short screen: 312 px for the list at
+  1440 x 700, instead of 134 px. The dialog leaves a 16 px margin instead of 32 px, its cards take 16 px
+  of padding instead of 24 px, the summary sits on the line of the preview heading, and the pagination
+  of the preview moves to the footer, left of Cancel and Replace.
 - The preview of the replace dialog folds each item: its header names the item. A click unfolds it, with
   each value before and after side by side.
 - The preview of the replace dialog shows one page of items at a time, 20 by default, with the Moonstone
-  pagination under the list. Each page asks the server for the preview of its items only, so a preview
+  pagination in the footer of the dialog. Each page asks the server for the preview of its items only, so a preview
   of 200 items no longer loads them all at once. The replacement still applies to every selected item,
   on every page. The heading, the summary, the pager and the Replace button give the count, and no
   sentence repeats it (Jahia/search-and-replace-jcontent#114).
@@ -169,16 +178,16 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   deletion, Published and Modified, the statuses jContent shows in its lists, in the language of the
   search. The editor can tick several. Example: Modified keeps the items published, then changed in this
   language (Jahia/search-and-replace-jcontent#93).
-- The results table has a Current status column ("Statut actuel"), before Modified: a badge per row with
-  the status of the publication status filter, in the language of the search, in the colours of
-  jContent's chips: grey for Never published and Unpublished, red for Marked for deletion, green for
-  Published, orange for Modified. It sorts in the order of the filter. The column holds the whole badge of
-  "Marked for deletion" (168 px) or "Marqué pour suppression" (200 px), and the tooltip of a badge holds
-  its whole label (Jahia/search-and-replace-jcontent#102).
+- Each row of the results table shows the publication status of its item in the language of the search
+  as jContent's lists do: a 6 px border on the left edge of the row, in jContent's colour of the status.
+  Under the pointer, the border opens on jContent's message, such as "Published by root on December 8,
+  2026 at 10:42 AM" or "This content has never been published". The colours are dark grey for Never
+  published, grey for Unpublished, red for Marked for deletion, green for Published and orange for
+  Modified (Jahia/search-and-replace-jcontent#102).
 - No column of the results table gets narrower than its minimum width: when the columns need more width
   than the card has, the table scrolls sideways, its header with its rows, and the page does not. Name,
-  Path and Match keep about 20 characters (168, 147 and 210 px); Property, Internationalized, Content
-  type, Current status and Modified show their whole header, with its sort arrow, and their whole values.
+  Path and Match keep about 20 characters (168, 147 and 260 px); Property, Internationalized, Content
+  type and Modified show their whole header, with its sort arrow, and their whole values.
   The table needs about 1420 px (1450 px in French), so it fits from a window about 1920 px wide with
   jContent's menus open, and looks as before there: the columns share the width and the header sticks to
   the top of the page. When it scrolls, the table fits in the part of the page in view, with its header
@@ -186,11 +195,12 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   to the side panel, the results keep half of the width, so the panel gives way in a narrow window: 582 px
   instead of 600 at 1600 px, 222 px at 880 px. In French at 880 px, the Search button no longer leaves the
   search card (Jahia/search-and-replace-jcontent#104).
-- The results table has three columns between Current status and Modified, and the filter bar two filters
-  after Publication status, shown by default (Jahia/search-and-replace-jcontent#108):
+- The results table has three columns between Internationalized and Modified, and the filter bar two filters
+  after Publication status (Jahia/search-and-replace-jcontent#108). The filters are shown by default. The
+  Lock and Work in progress columns are hidden by default, and the Columns menu shows them:
   - Lock ("Verrouillage"): nothing for an item that is not locked, as in jContent, else a grey chip with a
-    lock. "Locked by me" means the editor holds the lock, so a replacement still changes the item.
-    "Locked" means the editor cannot edit the item, so a replacement skips it; the chip is red on an item
+    lock. "Locked by me" means the editor holds the lock, and "Locked" means the editor cannot edit the
+    item. A replacement skips both; the chip is red on an item
     marked for deletion. The tooltip names the lock: "Locked by snr-editor", "Locked by a publication
     workflow" or "Locked: marked for deletion".
   - Work in progress ("Travail en cours"), in the language of the search: nothing when it is off, else a
@@ -211,7 +221,7 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   click, Enter or Space shows or hides a column, and Escape closes the list. Name and Match always stay
   shown ("Always shown"). The browser keeps the choice across searches and reloads, for every site and
   every account that signs in to it. Created and Modified are hidden by default. Only the shown columns
-  count in the width the table needs before it scrolls: about 1730 px with the default columns (1775 px
+  count in the width the table needs before it scrolls: about 1560 px with the default columns (1575 px
   in French), 280 px more with Created and Modified. Hiding the column that sorts the table sorts it by
   name.
 - The Path column keeps 280 px instead of 147 px. It shows the end of the path, which names the item, and
@@ -219,8 +229,10 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   sideways on hover, as the Match cell does, and its tooltip holds the whole path.
 
 - A row whose item is locked cannot be selected, and says why: the item waits for publication approval,
-  it is marked for deletion, or another user locked it (Jahia/search-and-replace-jcontent#83). An item
-  the editor locked stays selectable. A selected item that fails shows its message in the language of the
+  it is marked for deletion, another user locked it, or the editor locked it
+  (Jahia/search-and-replace-jcontent#83). The Match cell ("Correspondance") gives the reason, such as
+  "you locked the item". The API gives an item that the caller locked the reason `LOCKED_BY_ME`, and the
+  preview and the replacement refuse it with the failure `LOCKED_BY_ME`. A selected item that fails shows its message in the language of the
   UI, in the preview and after the replacement, and the message names the property at fault and what to
   do: "Le remplacement rendrait Text (text) plus long que 10 240 caractères : utilisez un terme de
   remplacement plus court." (Jahia/search-and-replace-jcontent#84). The preview no longer says that
@@ -254,7 +266,10 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   deletion has `MARKED_FOR_DELETION`, published or not (Jahia/search-and-replace-jcontent#93).
 - `SearchAndReplaceSearchResultNode` has `publicationStatus`, the status of the item in the language of
   the search, as the `publicationStatuses` filter reads it; null for an item in no such state
-  (Jahia/search-and-replace-jcontent#102).
+  (Jahia/search-and-replace-jcontent#102). `publicationStatusUser` and `publicationStatusDate` name who
+  set the status and when: the last publication of a published item, the last modification of a modified
+  item, the mark of an item marked for deletion, such as `root` and `2026-12-08T09:42:18Z`. Both are null
+  for an item never published or unpublished.
 - `SearchAndReplaceSearchFiltersInput` has `lockStatuses`, a list of the new enum
   `SearchAndReplaceLockStatus` (`NOT_LOCKED`, `LOCKED_BY_ME`, `LOCKED`), and `workInProgress`, a list of
   the new enum `SearchAndReplaceWorkInProgress` (`OFF`, `LANGUAGE`, `ALL_CONTENT`). The search keeps a
