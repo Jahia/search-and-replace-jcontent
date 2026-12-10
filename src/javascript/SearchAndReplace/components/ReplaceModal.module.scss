@@ -82,11 +82,17 @@ $modal-margin: 32px;
     grid-column: 1 / -1;
 }
 
-// The case options under the replacement field, then the line that says why they do not apply
+// The case of the replacement under the replacement field, then the line that says why an option does not apply
 .replacementCase {
     display: grid;
     grid-column: 1;
     gap: $spacing-unit;
+}
+
+// The look of the Whole word dropdown of the search card
+.replacementCaseDropdown {
+    justify-self: start;
+    min-width: 200px;
 }
 
 .replacementCaseHint {

@@ -1,4 +1,4 @@
-import {deleteUser} from '@jahia/cypress';
+import {Dropdown, deleteUser, getComponentByAttr} from '@jahia/cypress';
 import {TestUser, addNodeTree, createTestSite, createTestUser, deleteTestSite, readProperty} from '../support/snr';
 import {numbers, operationOf, search} from '../support/ui';
 
@@ -10,9 +10,13 @@ const richText = (name: string, value: string) => ({name, primaryNodeType: 'jnt:
 const KEEP_ORIGINAL = 'Keep original case';
 const AS_TYPED = 'Strictly apply case';
 
-const keepOriginal = () => cy.get('#snr-replacement-case-keep-original');
-const asTyped = () => cy.get('#snr-replacement-case-as-typed');
-const chooseCase = (label: string) => cy.contains('[data-snr-role="replacement-case"] label', label).click();
+// The case dropdown of the dialog, the option it shows, and its menu, opened and closed as an editor does
+const caseDropdown = () => cy.get('[role=dialog] [data-snr-role="replacement-case"]');
+const caseShouldBe = (label: string) => caseDropdown().should('have.text', label);
+const chooseCase = (label: string) => getComponentByAttr(Dropdown, 'data-snr-role', 'replacement-case').select(label);
+const caseOption = (label: string) => cy.contains('.moonstone-menu [role=option]', label);
+const openCaseMenu = () => caseDropdown().click();
+const closeCaseMenu = (shown: string) => caseOption(shown).click();
 const hint = () => cy.get('[data-snr-role="replacement-case-hint"]');
 const replacementField = () => cy.get('#snr-replacement-term');
 
@@ -82,36 +86,43 @@ describe('Search and replace - case of the replacement', () => {
         deleteTestSite(siteKey);
     });
 
-    it('shows the two options under the replacement field, left-aligned with it, at every width', () => {
+    it('shows the case in a dropdown under the replacement field, left-aligned with it and with the look of Whole word, at every width', () => {
         cy.viewport(1440, 900);
         search(admin, siteKey, 'hobbits');
         cy.get('table tbody tr').should('have.length', 1);
         openReplace('halflings');
-        cy.get('[role=dialog] [data-snr-role="replacement-case"] label').should('have.length', 2).then($labels => {
-            expect([...$labels].map(label => label.textContent)).to.deep.equal([KEEP_ORIGINAL, AS_TYPED]);
+        caseShouldBe(AS_TYPED);
+        openCaseMenu();
+        cy.get('.moonstone-menu [role=option]').should($options => {
+            expect([...$options].map(option => option.textContent)).to.deep.equal([KEEP_ORIGINAL, AS_TYPED]);
         });
+        closeCaseMenu(AS_TYPED);
         hint().should('not.exist');
-        cy.get('[data-snr-role="replace-terms"]').should($card => {
-            const rect = (selector: string) => ($card[0].querySelector(selector) as HTMLElement).getBoundingClientRect();
+        // The Whole word dropdown of the search card stays in the page under the dialog: the case dropdown takes its look
+        cy.document().should(doc => {
+            const rect = (selector: string) => (doc.querySelector(selector) as HTMLElement).getBoundingClientRect();
+            const listbox = (role: string) => doc.querySelector(`[data-snr-role="${role}"] [role=listbox]`) as HTMLElement;
             const field = rect('#snr-replacement-term');
             const label = rect('label[for="snr-replacement-term"]');
-            const preview = rect('[data-snr-role="preview"]');
-            const [first, second] = [...$card[0].querySelectorAll('[data-snr-role="replacement-case"] label')].map(item => item.getBoundingClientRect());
+            const preview = rect('[role=dialog] [data-snr-role="preview"]');
+            const dropdown = rect('[role=dialog] [data-snr-role="replacement-case"]');
+            const wordMatch = rect('[data-snr-role="word-match"]');
             expect({
-                underTheField: first.top >= field.bottom,
-                alignedWithTheLabel: Math.abs(first.left - label.left) <= 1,
-                oneUnderTheOther: second.top >= first.bottom,
-                previewRightAfterTheField: preview.left > field.right && preview.left - field.right <= 24 && preview.top < field.bottom
-            }).to.deep.equal({underTheField: true, alignedWithTheLabel: true, oneUnderTheOther: true, previewRightAfterTheField: true});
+                underTheField: dropdown.top >= field.bottom,
+                alignedWithTheLabel: Math.abs(dropdown.left - label.left) <= 1,
+                previewRightAfterTheField: preview.left > field.right && preview.left - field.right <= 24 && preview.top < field.bottom,
+                sizeOfWholeWord: [dropdown.width, dropdown.height].join('x') === [wordMatch.width, wordMatch.height].join('x'),
+                lookOfWholeWord: listbox('replacement-case').className === listbox('word-match').className
+            }).to.deep.equal({underTheField: true, alignedWithTheLabel: true, previewRightAfterTheField: true, sizeOfWholeWord: true, lookOfWholeWord: true});
         });
         cy.viewport(400, 800);
         cy.get('[data-snr-role="replace-terms"]').should($card => {
             const card = $card[0].getBoundingClientRect();
             const field = ($card[0].querySelector('#snr-replacement-term') as HTMLElement).getBoundingClientRect();
-            const labels = [...$card[0].querySelectorAll('[data-snr-role="replacement-case"] label')].map(item => item.getBoundingClientRect());
+            const dropdown = ($card[0].querySelector('[data-snr-role="replacement-case"]') as HTMLElement).getBoundingClientRect();
             expect({
-                underTheField: labels.every(label => label.top >= field.bottom),
-                insideTheCard: labels.every(label => label.left >= card.left && label.right <= card.right && label.bottom <= card.bottom)
+                underTheField: dropdown.top >= field.bottom,
+                insideTheCard: dropdown.left >= card.left && dropdown.right <= card.right && dropdown.bottom <= card.bottom
             }).to.deep.equal({underTheField: true, insideTheCard: true});
         });
     });
@@ -120,8 +131,8 @@ describe('Search and replace - case of the replacement', () => {
         search(admin, siteKey, 'gnomes');
         cy.get('table tbody tr').should('have.length', 2);
         openReplace('wood Elves');
-        asTyped().should('be.checked').and('be.enabled');
-        keepOriginal().should('not.be.checked').and('be.enabled');
+        caseShouldBe(AS_TYPED);
+        caseDropdown().find('[role=listbox]').should('have.attr', 'aria-disabled', 'false');
         cy.get('[data-snr-role="preview"]').click();
         cy.get('[data-snr-role="preview-summary"]').should('have.text', '7 occurrences in 2 properties in 2 content items');
         unfoldPreview();
@@ -139,8 +150,7 @@ describe('Search and replace - case of the replacement', () => {
         cy.get('table tbody tr').should('have.length', 2);
         openReplace('wood Elves');
         chooseCase(KEEP_ORIGINAL);
-        keepOriginal().should('be.checked');
-        asTyped().should('not.be.checked');
+        caseShouldBe(KEEP_ORIGINAL);
         cy.get('[data-snr-role="preview"]').click();
         unfoldPreview();
         previewValuesShouldBe([
@@ -148,6 +158,7 @@ describe('Search and replace - case of the replacement', () => {
             'Wood Elves dig. The wood elves sing. WOOD ELVES march.'
         ]);
         chooseCase(AS_TYPED);
+        caseShouldBe(AS_TYPED);
         cy.get('[data-snr-role="preview-outdated"]').should('be.visible');
         cy.get('[data-snr-role="run-replace"]').should('be.disabled');
         chooseCase(KEEP_ORIGINAL);
@@ -157,7 +168,7 @@ describe('Search and replace - case of the replacement', () => {
         valueOf('keep-rich').should('eq', '<p>Wood Elves dig. The <em>wood elves</em> sing. <strong>WOOD ELVES</strong> march.</p>');
     });
 
-    it('greys both options out with Match case, says why, and writes the replacement as typed', () => {
+    it('greys the dropdown out with Match case, says why, and writes the replacement as typed', () => {
         search(admin, siteKey, 'trolls');
         cy.get('table tbody tr').should('have.length', 2);
         cy.contains('label', 'Match case').find('input[type=checkbox]').click();
@@ -165,9 +176,10 @@ describe('Search and replace - case of the replacement', () => {
         cy.get('[data-snr-role="search"]').click();
         cy.get('table tbody tr').should('have.length', 2);
         openReplace('wood Elves');
-        keepOriginal().should('be.disabled').and('not.be.checked');
-        asTyped().should('be.disabled').and('be.checked');
-        cy.get('[data-snr-role="replacement-case"] label').each($label => cy.wrap($label).should('have.attr', 'aria-disabled', 'true'));
+        caseShouldBe(AS_TYPED);
+        caseDropdown().find('[role=listbox]').should('have.attr', 'aria-disabled', 'true');
+        caseDropdown().click();
+        cy.get('.moonstone-menu').should('not.exist');
         hint().should('have.text', 'Match case is on: the replacement is written as typed.');
         cy.get('[data-snr-role="preview"]').click();
         cy.get('[data-snr-role="preview-summary"]').should('have.text', '2 occurrences in 2 properties in 2 content items');
@@ -183,16 +195,20 @@ describe('Search and replace - case of the replacement', () => {
         cy.get('table tbody tr').should('have.length', 2);
         openReplace('Uruks');
         chooseCase(KEEP_ORIGINAL);
-        keepOriginal().should('be.checked');
+        caseShouldBe(KEEP_ORIGINAL);
         replacementField().clear().type('ORCS');
-        keepOriginal().should('be.disabled').and('not.be.checked');
-        asTyped().should('be.enabled').and('be.checked');
+        caseShouldBe(AS_TYPED);
+        caseDropdown().find('[role=listbox]').should('have.attr', 'aria-disabled', 'false');
+        openCaseMenu();
+        caseOption(KEEP_ORIGINAL).should('have.attr', 'aria-disabled', 'true');
+        caseOption(AS_TYPED).should('have.attr', 'aria-disabled', 'false');
+        closeCaseMenu(AS_TYPED);
         hint().should('have.text', 'The replacement only changes the case: it is written as typed.');
         replacementField().clear().type('Uruks');
-        keepOriginal().should('be.enabled').and('be.checked');
+        caseShouldBe(KEEP_ORIGINAL);
         hint().should('not.exist');
         replacementField().clear().type('ORCS');
-        asTyped().should('be.checked');
+        caseShouldBe(AS_TYPED);
         cy.get('[data-snr-role="preview"]').click();
         unfoldPreview();
         previewValuesShouldBe(['ORCS march, the ORCS camp', 'ORCS march. The ORCS camp.']);
@@ -209,9 +225,12 @@ describe('Search and replace - case of the replacement', () => {
         cy.get('table thead input[type=checkbox]').click();
         cy.get('[data-snr-role="replace"]').click();
         cy.get('[role=dialog] [data-snr-role="replace-terms"] h3').should('have.text', 'Remplacer dans 21 propriétés');
-        cy.get('[role=dialog] [data-snr-role="replacement-case"] label').then($labels => {
-            expect([...$labels].map(label => label.textContent)).to.deep.equal(["Conserver la casse d'origine", 'Appliquer strictement la casse']);
+        caseShouldBe('Appliquer strictement la casse');
+        openCaseMenu();
+        cy.get('.moonstone-menu [role=option]').should($options => {
+            expect([...$options].map(option => option.textContent)).to.deep.equal(["Conserver la casse d'origine", 'Appliquer strictement la casse']);
         });
+        closeCaseMenu('Appliquer strictement la casse');
         replacementField().type('KOBOLD');
         hint().should('have.text', 'Le remplacement ne change que la casse : il est écrit tel que saisi.');
         replacementField().clear().type('lutin');
@@ -230,7 +249,7 @@ describe('Search and replace - case of the replacement', () => {
         cy.get('table thead input[type=checkbox]').click();
         cy.get('[data-snr-role="replace"]').click();
         hint().should('have.text', 'Respecter la casse est activé : le remplacement est écrit tel que saisi.');
-        keepOriginal().should('be.disabled');
-        asTyped().should('be.disabled').and('be.checked');
+        caseShouldBe('Appliquer strictement la casse');
+        caseDropdown().find('[role=listbox]').should('have.attr', 'aria-disabled', 'true');
     });
 });

@@ -528,8 +528,8 @@ describe('Search and replace - jContent app', () => {
         cy.get('table tbody tr').should('have.length', 1).find('input[type=checkbox]').click();
         cy.get('[data-snr-role="replace"]').click();
         cy.get('input[placeholder="Enter replacement text..."]').type('possum');
-        cy.contains('[data-snr-role="replacement-case"] label', 'Keep original case').click();
-        cy.get('#snr-replacement-case-keep-original').should('be.checked');
+        getComponentByAttr(Dropdown, 'data-snr-role', 'replacement-case').select('Keep original case');
+        cy.get('[role=dialog] [data-snr-role="replacement-case"]').should('have.text', 'Keep original case');
         cy.get('[data-snr-role="preview"]').click();
         cy.get('[data-snr-role="preview-summary"]').should('have.text', '3 occurrences in 1 property in 1 content item');
         cy.contains('[role=dialog] [data-snr-role="preview-item"] button', 'Glider').click();

@@ -80,14 +80,15 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   - The results heading names the value and the term, such as `5 results: texts containing "lux"`
     (`5 résultats : textes contenant "lux"`). An empty result names them too, and suggests Part of a
     word after a whole-word search.
-- Two options under the replacement field set its case: "Keep original case" ("Conserver la casse
-  d'origine") and "Strictly apply case" ("Appliquer strictement la casse"), selected each time the dialog
-  opens. Strictly apply case writes the replacement as typed. Keep original case writes it in the case of
-  each hit: replacing "dwarves" with "wood Elves" turns "Dwarves, dwarves, DWARVES and dWARVES" into "Wood
-  Elves, wood elves, WOOD ELVES and wood Elves". With Match case checked, both options are greyed out and
-  the replacement is written as typed. A replacement that only changes the case, such as "Deathless" to
-  "deathless", greys out Keep original case. A line under the options says why. The preview shows each
-  replacement as it will be written, and a change of option marks it out of date
+- A dropdown under the replacement field, with the look of the Whole word dropdown of the search card,
+  sets its case: "Keep original case" ("Conserver la casse d'origine") or "Strictly apply case"
+  ("Appliquer strictement la casse"), selected each time the dialog opens. Strictly apply case writes the
+  replacement as typed. Keep original case writes it in the case of each hit: replacing "dwarves" with
+  "wood Elves" turns "Dwarves, dwarves, DWARVES and dWARVES" into "Wood Elves, wood elves, WOOD ELVES and
+  wood Elves". With Match case checked, the dropdown is greyed out and the replacement is written as typed.
+  A replacement that only changes the case, such as "Deathless" to "deathless", greys out Keep original
+  case in the list. A line under the dropdown says why. The preview shows each replacement as it will be
+  written, and a change of option marks it out of date
   (Jahia/search-and-replace-jcontent#89, Jahia/search-and-replace-jcontent#114).
 - A search with one apostrophe also lists the hits with the other, straight (') or typographic (’), as a
   different spelling that cannot be selected, as for accents: `Durin's` lists "Durin’s Bane" too. The

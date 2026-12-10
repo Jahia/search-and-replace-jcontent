@@ -290,11 +290,11 @@ It provides:
   changes content. A search cut at 200 items says so in a warning under that line.
 - One replace dialog, the size of the screen but for a 32 px margin. A first card holds the search
   term (read-only), the replacement field, both 360 px wide at most, and a Preview button, the accent
-  button of the card; Enter in the field also previews. Under the replacement field, two options set
-  its case: "Keep original case" and "Strictly apply case", which is selected each time the dialog opens.
-  With Match case checked, both are greyed out, since the replacement is written as typed. A replacement
-  that only changes the case greys out Keep original case. A line under the options says why. A
-  second card below shows the preview per item
+  button of the card; Enter in the field also previews. Under the replacement field, a dropdown with the
+  look of the Whole word one sets its case: "Keep original case" or "Strictly apply case", which is
+  selected each time the dialog opens. With Match case checked, the dropdown is greyed out, since the
+  replacement is written as typed. A replacement that only changes the case greys out Keep original case
+  in the list. A line under the dropdown says why. A second card below shows the preview per item
   of the selected properties. Under its heading, a summary counts what the replacement changes in the
   whole selection, on every page: "5 occurrences in 3 properties in 2 content items". The footer holds Cancel and
   Replace, a big accent button that stays greyed out until the preview shown matches the replacement

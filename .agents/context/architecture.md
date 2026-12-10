@@ -254,9 +254,11 @@
   an enum argument, `AS_TYPED` by default, as 1.1.0 wrote; `KEEP_ORIGINAL` is the case of each hit of #89,
   now asked for. A lower-case hit writes the replacement in lower case ("Elves" for "dwarves" writes
   "elves"), so #89's rule that kept the capital of a brand is gone. A hit with a capital first letter
-  capitalises the first letter only, so "Wood Elves" keeps its inner capital. `caseChoiceOf` derives the
-  options from Match case and the replacement: Match case greys both out, a case-only replacement greys
-  out Keep original case, and the editor's choice comes back once the replacement changes. The preview
+  capitalises the first letter only, so "Wood Elves" keeps its inner capital. The choice is a Moonstone
+  `Dropdown` with the size and look of the Whole word one (the developer's choice over radio buttons).
+  `caseChoiceOf` derives it from Match case and the replacement: Match case greys the dropdown out, a
+  case-only replacement greys out the Keep original case item, and the editor's choice comes back once
+  the replacement changes. The preview
   keeps the case it was built with and Replace sends that case, so a replacement writes what the preview
   showed.
 - 2026-12-05: a selection line says what the selection holds beyond the page, and selects every result

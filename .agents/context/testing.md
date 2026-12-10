@@ -125,11 +125,12 @@ JAHIA_URL=http://localhost:8080 SUPER_USER_PASSWORD=<password> yarn e2e:ci
   then wrapped inside the card at 880 px, and at 1600, 1280 and 880 px beside the side panel, in English
   and French; the badge count across pages, the selection line under the header line, and the Columns
   menu from its narrow place. Each window takes one assertion that lists every position.
-- `ui-replacement-case.spec.ts`: the case options of the replace dialog. Strictly apply case, Keep
+- `ui-replacement-case.spec.ts`: the case dropdown of the replace dialog. Strictly apply case, Keep
   original case, Match case and a case-only replacement each run to the end in plain and rich text: the
-  values of the preview, the `replacementCase` sent and the stored values. Also the options under the
-  replacement field at 1440 and 400 px, one assertion per window, and the French labels and counts with
-  no sentence that repeats the count.
+  values of the preview, the `replacementCase` sent and the stored values. Also the dropdown under the
+  replacement field, with the size and look of the Whole word dropdown, at 1440 and 400 px, one
+  assertion per window, and the French labels and counts with no sentence that repeats the count. The
+  Whole word dropdown stays in the page under the dialog, so the spec reads both.
 - A spec that reads Created or Modified shows them first with `showColumns` of `support/ui.ts`: test
   isolation empties the local storage before each test, so each starts on the default columns.
 - Fixture sites use `dx-base-demo-templates`; set `CYPRESS_SNR_TEMPLATE_SET` on an instance without it.

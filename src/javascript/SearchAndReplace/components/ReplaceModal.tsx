@@ -7,6 +7,7 @@ import {
     Banner,
     Button,
     Chip,
+    Dropdown,
     EmptyData,
     Input,
     Language,
@@ -16,8 +17,6 @@ import {
     ModalFooter,
     ModalHeader,
     Pagination,
-    RadioGroup,
-    RadioItem,
     Typography
 } from '@jahia/moonstone';
 import {PREVIEW_REPLACE_QUERY, PREVIEW_REPLACE_SUMMARY_QUERY, REPLACE_IN_NODES_MUTATION} from '../SearchAndReplace.gql-queries.ts';
@@ -331,27 +330,25 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                                 data-snr-role="preview"
                                 onClick={handlePreview}
                             />
-                            <div className={styles.replacementCase} data-snr-role="replacement-case">
-                                {/* Moonstone's RadioItem ignores its own isDisabled once the group sets one: each item sets its own */}
-                                <RadioGroup
-                                    name="snr-replacement-case"
+                            <div className={styles.replacementCase}>
+                                <Dropdown
+                                    className={styles.replacementCaseDropdown}
                                     aria-label={t('label.replacementCase')}
+                                    data-snr-role="replacement-case"
+                                    data={[
+                                        {label: t('label.replacementCaseKeepOriginal'), value: 'KEEP_ORIGINAL', isDisabled: caseChoice.isKeepOriginalDisabled},
+                                        {label: t('label.replacementCaseAsTyped'), value: 'AS_TYPED'}
+                                    ]}
                                     value={caseChoice.value}
-                                    onChange={(_event: ChangeEvent<HTMLInputElement>, value: string) => setChosenCase(value as ReplacementCase)}
-                                >
-                                    <RadioItem
-                                        id="snr-replacement-case-keep-original"
-                                        value="KEEP_ORIGINAL"
-                                        label={t('label.replacementCaseKeepOriginal')}
-                                        isDisabled={caseChoice.isKeepOriginalDisabled}
-                                    />
-                                    <RadioItem
-                                        id="snr-replacement-case-as-typed"
-                                        value="AS_TYPED"
-                                        label={t('label.replacementCaseAsTyped')}
-                                        isDisabled={caseChoice.isDisabled}
-                                    />
-                                </RadioGroup>
+                                    size="medium"
+                                    variant="outlined"
+                                    isDisabled={caseChoice.isDisabled}
+                                    onChange={(_event, item) => {
+                                        if (item?.value) {
+                                            setChosenCase(item.value as ReplacementCase);
+                                        }
+                                    }}
+                                />
                                 {caseChoice.hintKey && (
                                     <Typography variant="caption" className={styles.replacementCaseHint} data-snr-role="replacement-case-hint">
                                         {t(caseChoice.hintKey)}
