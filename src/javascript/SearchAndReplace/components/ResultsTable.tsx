@@ -263,12 +263,14 @@ export const ResultsTable = ({rows, shownColumns, searchTerm, options, selectedL
     const selectPageLabel = t('label.selection.selectPage');
 
     useEffect(() => {
+        // oxlint-disable-next-line react/set-state-in-effect -- existing finding, kept when the module moved to oxlint
         setCurrentPage(1);
     }, [rows]);
 
     // A hidden column no longer sorts the rows: they go back to the order by name
     useEffect(() => {
         if (!shownColumns.includes(sortBy)) {
+            // oxlint-disable-next-line react/set-state-in-effect -- existing finding, kept when the module moved to oxlint
             setSortBy('displayName');
             setSortDirection('ascending');
             setCurrentPage(1);

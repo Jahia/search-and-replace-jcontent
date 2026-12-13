@@ -15,6 +15,6 @@ The changes from the source are the imports only:
 Two changes for the build of this module, none in the code:
 
 - `CollectionBar.tsx` starts with `// @ts-nocheck`. Moonstone checks it without `strict`, and this module type-checks with `strict`.
-- `.eslintignore` leaves this folder out, so the copy keeps the code style of Moonstone.
+- The `ignorePatterns` of `oxlint.config.ts` leave this folder out, so the copy keeps the code style of Moonstone.
 
 Delete this folder when the module requires a Moonstone version that contains `CollectionBar`, and import it from `@jahia/moonstone`.

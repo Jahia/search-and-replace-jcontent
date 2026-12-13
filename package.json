@@ -9,7 +9,7 @@
     "build:dev": "yarn lint && yarn typecheck && vite build --mode development",
     "watch": "vite build --watch",
     "typecheck": "tsc",
-    "lint": "eslint --ext js,jsx,ts,tsx,json .",
+    "lint": "oxlint",
     "lint:fix": "yarn lint --fix"
   },
   "jahia": {
@@ -37,16 +37,12 @@
     "graphql-tag": "^2.12.6"
   },
   "devDependencies": {
-    "@jahia/eslint-config": "^2.2.0",
     "@jahia/ui-extender": "2.0.0",
     "@jahia/vite-federation-plugin": "^0.2.1",
     "@types/react": "~18.3",
     "@types/react-dom": "~18.3",
-    "@typescript-eslint/eslint-plugin": "^8.51.0",
-    "@typescript-eslint/parser": "^8.51.0",
-    "eslint": "^8.57.1",
-    "eslint-plugin-json": "^4.0.1",
     "i18next": "23.16.8",
+    "oxlint": "1.97.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-i18next": "15.7.4",

@@ -116,6 +116,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
 
     useEffect(() => {
         if (editedLanguage) {
+            // oxlint-disable-next-line react/set-state-in-effect -- existing finding, kept when the module moved to oxlint
             setSelectedLanguage(editedLanguage);
         }
     }, [editedLanguage]);
@@ -126,6 +127,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
         }
 
         if (!siteLanguages.includes(selectedLanguage)) {
+            // oxlint-disable-next-line react/set-state-in-effect -- existing finding, kept when the module moved to oxlint
             setSelectedLanguage(siteLanguages[0]);
         }
     }, [siteLanguages, selectedLanguage]);
@@ -264,6 +266,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 }}
                             />
                             <SearchInput
+                                // oxlint-disable-next-line jsx-a11y/no-autofocus -- existing finding, kept when the module moved to oxlint
                                 autoFocus
                                 className={styles.searchInput}
                                 aria-label={t('label.searchPlaceholder')}
@@ -312,6 +315,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                 />
                             </div>
                             <div className={styles.searchActions}>
+                                {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- existing finding, kept when the module moved to oxlint */}
                                 <div role="status">
                                     {searchPending && (
                                         <Typography variant="caption" data-snr-role="search-pending">{t('label.applyOnSearch')}</Typography>
@@ -387,6 +391,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
                                     )}
 
                                     {!loading && !error && !hasResults && (
+                                        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- existing finding, kept when the module moved to oxlint
                                         <div className={styles.state} role="status">
                                             <Typography variant="subheading">{t('label.noResultsTitle')}</Typography>
                                             <Typography variant="body">

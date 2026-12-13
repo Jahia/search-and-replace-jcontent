@@ -395,6 +395,9 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   peer dependencies.
 - The UI is TypeScript (the build runs the type check), with one CSS module per component; PropTypes are
   gone.
+- The build lints the UI with oxlint and the shared rules of `Jahia/jahia-dev` `v1.0.0`, which
+  `oxlint.config.ts` loads, instead of ESLint 8 and `@jahia/eslint-config`. Each finding of the new rules
+  in existing code is marked where it stands (Jahia/search-and-replace-jcontent#118).
 - Moonstone 2.21.1.
 - `@floating-ui/react` and `clsx`, which the copied `CollectionBar` imports.
 - A performance test, `node tests/performance/run.mjs`: it generates a site of 10,000 news in English

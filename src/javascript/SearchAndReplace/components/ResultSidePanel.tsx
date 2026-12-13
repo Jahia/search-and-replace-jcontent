@@ -44,6 +44,7 @@ export const useResultSidePanel = () => {
 
     useEffect(() => {
         if (!sidePanelSelection) {
+            // oxlint-disable-next-line react/set-state-in-effect -- existing finding, kept when the module moved to oxlint
             setNode(null);
         }
     }, [sidePanelSelection]);

@@ -587,7 +587,7 @@ mvn clean install
 
 This build:
 - Installs Node `v22.21.0` and Yarn `v1.22.22` via `frontend-maven-plugin`.
-- Runs `yarn build`: lint, type check (`tsc`), then `vite build` into `src/main/resources/javascript/apps`.
+- Runs `yarn build`: lint (oxlint, with the shared rules of `Jahia/jahia-dev` that `oxlint.config.ts` loads), type check (`tsc`), then `vite build` into `src/main/resources/javascript/apps`.
 - Packages OSGi bundle:
   - `target/search-and-replace-<version>.jar`
 

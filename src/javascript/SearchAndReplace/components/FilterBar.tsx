@@ -132,6 +132,7 @@ const ContentTypeSelector = ({options, hasLoadError, values, onChange}: ContentT
                 <Typography variant="caption">{t('label.filterBar.noContentType')}</Typography>
             )}
             {shown.length > 0 && (
+                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- existing finding, kept when the module moved to oxlint
                 <div className={styles.choiceOptions} role="group" aria-label={t('label.filterBar.contentType')}>
                     <CheckboxGroup
                         name="snr-filter-content-type"
@@ -168,6 +169,7 @@ interface ValuesSelectorProps<T extends string> {
 /** A list of values to tick, such as the publication statuses: the filter keeps the items that hold one of them */
 const ValuesSelector = <T extends string>({name, label, hint, choices, labelOf, values, onChange}: ValuesSelectorProps<T>) => (
     <div className={styles.selectorFields}>
+        {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- existing finding, kept when the module moved to oxlint */}
         <div className={styles.choiceOptions} role="group" aria-label={label}>
             <CheckboxGroup
                 name={name}
@@ -288,6 +290,7 @@ export const FilterBar = ({filters, nodeTypes, hasNodeTypesError, siteKey, langu
     const {t} = useTranslation('search-and-replace');
     // The picker sets its path after the bar has rendered again: it reads the filters from here
     const filtersRef = useRef(filters);
+    // oxlint-disable-next-line react/refs -- existing finding, kept when the module moved to oxlint
     filtersRef.current = filters;
 
     const withFields = (key: FilterKey, values: SearchFiltersValue) => {

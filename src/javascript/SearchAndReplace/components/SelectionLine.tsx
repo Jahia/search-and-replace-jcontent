@@ -43,6 +43,7 @@ export const SelectionLine = ({state, selectable, isEveryRowSelectable, onSelect
     const canClear = state !== null && state.rule !== 'pageSelected';
 
     return (
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- existing finding, kept when the module moved to oxlint
         <div role="status" className={state ? styles.selectionLine : styles.empty} data-snr-role="selection-line">
             {state && (
                 <>

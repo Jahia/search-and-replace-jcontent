@@ -191,12 +191,14 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
         }});
     }, [loadPreview, baseVariables, items]);
 
+    // oxlint-disable react/preserve-manual-memoization -- existing finding, kept when the module moved to oxlint
     const handlePreview = useCallback(() => {
         if (canPreview) {
             loadPreviewPage(replacementTerm, caseChoice.value, 1, previewItemsPerPage);
             loadSummary({variables: {...baseVariables, replacementTerm, replacementCase: caseChoice.value}});
         }
     }, [canPreview, loadPreviewPage, loadSummary, baseVariables, replacementTerm, caseChoice.value, previewItemsPerPage]);
+    // oxlint-enable react/preserve-manual-memoization
 
     const handleReplacementKeyDown = useCallback((event: KeyboardEvent<HTMLInputElement>) => {
         if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
@@ -336,6 +338,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
                                 {t('label.replacementTerm')}
                             </Typography>
                             <Input
+                                // oxlint-disable-next-line jsx-a11y/no-autofocus -- existing finding, kept when the module moved to oxlint
                                 autoFocus
                                 id="snr-replacement-term"
                                 size="big"
