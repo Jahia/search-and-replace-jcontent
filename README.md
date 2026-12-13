@@ -612,11 +612,25 @@ yarn build
 mvn -q -DskipTests compile
 ```
 
+### Format
+
+dprint formats the files that a change adds, with the shared configuration of `Jahia/jahia-dev` that
+`dprint.json` extends. A file that a change only edits keeps its format. mise installs dprint from
+`mise.toml`. A Java file also needs the native
+[palantir-java-format](https://repo1.maven.org/maven2/com/palantir/javaformat/palantir-java-format-native/)
+on the `PATH`, as `palantir-java-format`.
+
+```bash
+mise exec -- scripts/format-added-files.sh fmt     # format the files that the branch adds to origin/main
+mise exec -- scripts/format-added-files.sh check   # what the build workflow runs on a pull request
+```
+
 ### Continuous integration
 
 `.github/workflows/build.yml` builds the module and runs the unit tests on every pull request (stacked
 ones included) and on every push to `main`, with the toolchain of `mise.toml`, and keeps the bundle as a
-build artifact for 14 days. A second job, beside the build, runs `yarn typecheck` in `tests/`. A job
+build artifact for 14 days. A second job, beside the build, runs `yarn typecheck` in `tests/`. A third one
+checks the format of the files that the pull request adds, with `scripts/format-added-files.sh`. A job
 after the build starts the public `jahia/jahia-ee:8.2.3.7` image, installs the jar and the modules the
 suite needs (`tests/ci/provision.sh`), and runs the Cypress suite. It needs no secret, so a pull request
 from a fork runs it too. The suite also runs locally (below).

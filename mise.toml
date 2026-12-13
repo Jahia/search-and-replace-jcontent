@@ -5,3 +5,6 @@
 java = "temurin-17"
 maven = "3.8.8"
 node = "22.21.0"
+# The formatter of the files that a change adds (scripts/format-added-files.sh). From npm: the aqua
+# build of dprint 0.66 fails the attestation check of mise.
+"npm:dprint" = "0.66.3"

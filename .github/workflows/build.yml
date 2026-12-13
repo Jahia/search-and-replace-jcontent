@@ -4,7 +4,8 @@
 # GitHub release: a release jar never comes from a laptop build. The toolchain comes from mise.toml:
 # JDK 17 (frontend-maven-plugin 2.0.1 needs it; the classes still target Java 11), Maven 3.8 (3.9
 # writes a wrong Import-Package while the build stays green). A job beside the build checks the types of
-# the Cypress suite in tests/, and a job after it runs the suite on a Jahia container.
+# the Cypress suite in tests/, another one checks the format of the files that a pull request adds, and a
+# job after the build runs the suite on a Jahia container.
 name: Build
 
 on:
@@ -110,6 +111,38 @@ jobs:
 
       - name: Type check
         run: corepack yarn typecheck
+
+  format:
+    name: Format of the added files
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The whole history: the check compares the branch with its target
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # Node and dprint only: Java and Maven are for the build job
+      - uses: jdx/mise-action@v4
+        with:
+          install_args: node npm:dprint
+
+      # The formatter of Java that dprint.json runs, from Maven Central, checked against its SHA-256
+      - name: Install palantir-java-format
+        run: |
+          version=2.103.0
+          sha256=a121c1a7c0e1608b5d6ed3d7f4a3fbb01eb9d2f3f58f2d497f1284f801ae1896
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/palantir-java-format" \
+            "https://repo1.maven.org/maven2/com/palantir/javaformat/palantir-java-format-native/$version/palantir-java-format-native-$version-nativeImage-linux-glibc_x86-64.bin"
+          echo "$sha256  $RUNNER_TEMP/bin/palantir-java-format" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/palantir-java-format"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Check the format of the added files
+        run: scripts/format-added-files.sh check "origin/$GITHUB_BASE_REF"
 
   e2e:
     name: Cypress suite on Jahia

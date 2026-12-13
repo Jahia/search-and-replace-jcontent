@@ -398,6 +398,9 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
 - The build lints the UI with oxlint and the shared rules of `Jahia/jahia-dev` `v1.0.0`, which
   `oxlint.config.ts` loads, instead of ESLint 8 and `@jahia/eslint-config`. Each finding of the new rules
   in existing code is marked where it stands (Jahia/search-and-replace-jcontent#118).
+- dprint formats the files that a change adds, with the shared configuration of `Jahia/jahia-dev`
+  `v1.0.0` that `dprint.json` extends. The build workflow checks them on each pull request
+  (Jahia/search-and-replace-jcontent#120).
 - Moonstone 2.21.1.
 - `@floating-ui/react` and `clsx`, which the copied `CollectionBar` imports.
 - A performance test, `node tests/performance/run.mjs`: it generates a site of 10,000 news in English
