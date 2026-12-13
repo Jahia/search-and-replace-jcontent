@@ -1,0 +1,9 @@
+{
+  // What `gql.tada check` validates against the schema: the queries of SearchAndReplace.gql-queries.ts. The
+  // query of ResultSidePanel.tsx spreads a fragment of jContent's bundle, which the check cannot read; tsc types it.
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/javascript/SearchAndReplace/SearchAndReplace.gql-queries.ts",
+    "src/javascript/*.d.ts"
+  ]
+}

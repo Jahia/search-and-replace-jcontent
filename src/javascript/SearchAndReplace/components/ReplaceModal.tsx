@@ -22,10 +22,7 @@ import {
 import {PREVIEW_REPLACE_QUERY, PREVIEW_REPLACE_SUMMARY_QUERY, REPLACE_IN_NODES_MUTATION} from '../SearchAndReplace.gql-queries.ts';
 import type {
     NodePreview,
-    PreviewReplaceData,
-    PreviewReplaceSummaryData,
     PropertyPreview,
-    ReplaceInNodesData,
     ReplaceResult,
     ReplaceSummary,
     ReplaceableRow,
@@ -33,6 +30,8 @@ import type {
     SearchOptions,
     TextRange
 } from '../SearchAndReplace.types.ts';
+import {nodePreviewsOf, replaceResultOf, replaceSummaryOf} from '../SearchAndReplace.gql-results.ts';
+import type {PreviewReplaceData, PreviewReplaceSummaryData, ReplaceInNodesData} from '../SearchAndReplace.gql-results.ts';
 import {groupByItem, toPropertyRefs} from '../utils/rows.utils.ts';
 import {failureMessage} from '../utils/failures.utils.ts';
 import {PreviewItem} from './PreviewItem.tsx';
@@ -131,7 +130,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
 
     const [replaceInNodes] = useMutation<ReplaceInNodesData>(REPLACE_IN_NODES_MUTATION, {
         onCompleted: data => {
-            setReplaceResult(data.searchAndReplace.replaceInNodes);
+            setReplaceResult(replaceResultOf(data));
             setStep('complete');
         },
         onError: error => {
@@ -149,7 +148,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
     const properties = useMemo(() => toPropertyRefs(selectedRows), [selectedRows]);
     const items = useMemo(() => groupByItem(properties), [properties]);
     const isOnePage = items.length <= previewItemsPerPage;
-    const previews = previewResult?.searchAndReplace?.previewReplace || [];
+    const previews = useMemo(() => nodePreviewsOf(previewResult), [previewResult]);
     const hasChanges = previews.some(preview => (preview.propertyPreviews || []).length > 0);
     const hasFailures = previews.some(preview => preview.error);
     const isPreviewShown = previewedTerm !== null;
@@ -232,7 +231,7 @@ export const ReplaceModal = ({onClose, siteKey, selectedLanguage, selectedRows, 
         <Chip color="warning" icon={<Language/>} label={t('label.sharedByAllLanguages')} title={t(hintKey)} data-snr-role={role}/>
     );
 
-    const summary = summaryResult?.searchAndReplace?.previewReplaceSummary;
+    const summary = replaceSummaryOf(summaryResult);
     const isSummaryShown = isPreviewShown && !summaryLoading && !summaryError && Boolean(summary?.occurrences);
     const replaceLabel = replaceLabelOf(t, canReplace, isSummaryShown, summary);
 

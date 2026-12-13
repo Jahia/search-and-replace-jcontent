@@ -587,7 +587,7 @@ mvn clean install
 
 This build:
 - Installs Node `v22.21.0` and Yarn `v1.22.22` via `frontend-maven-plugin`.
-- Runs `yarn build`: lint (oxlint, with the shared rules of `Jahia/jahia-dev` that `oxlint.config.ts` loads), type check (`tsc`), then `vite build` into `src/main/resources/javascript/apps`.
+- Runs `yarn build`: lint (oxlint, with the shared rules of `Jahia/jahia-dev` that `oxlint.config.ts` loads), type check (`gql.tada check` of the queries against `schema.graphql`, then `tsc`), then `vite build` into `src/main/resources/javascript/apps`.
 - Packages OSGi bundle:
   - `target/search-and-replace-<version>.jar`
 
@@ -623,6 +623,20 @@ on the `PATH`, as `palantir-java-format`.
 ```bash
 mise exec -- scripts/format-added-files.sh fmt     # format the files that the branch adds to origin/main
 mise exec -- scripts/format-added-files.sh check   # what the build workflow runs on a pull request
+```
+
+### GraphQL schema
+
+The UI writes its queries with `graphql()` of [gql.tada](https://gql-tada.0no.co/), which types each
+query and its result from `schema.graphql`. `yarn typecheck` fails on a field that the schema lacks: for
+example, `uuidd` instead of `uuid` in `SEARCH_NODES_QUERY`. The result types are `ResultOf` of each query,
+in `SearchAndReplace.gql-results.ts`, which also reads each result into the types of the module.
+
+When the API of the module or of a module it queries changes, write `schema.graphql` again from a Jahia
+that runs the new module (Jahia answers an introspection for a signed-in user only):
+
+```bash
+JAHIA_PASSWORD=<root password> mise exec -- scripts/update-graphql-schema.sh http://localhost:8080
 ```
 
 ### Continuous integration

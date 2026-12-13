@@ -1,6 +1,6 @@
-import gql from 'graphql-tag';
+import {graphql} from 'gql.tada';
 
-export const SEARCH_NODES_QUERY = gql`
+export const SEARCH_NODES_QUERY = graphql(`
     query SearchNodesQuery($termToSearch: String!, $siteKey: String!, $language: String!, $filters: InputSearchAndReplaceSearchFiltersInput, $limit: Int, $matchCase: Boolean, $wordMatch: SearchAndReplaceWordMatch) {
         searchAndReplace {
             searchNodes(termToSearch: $termToSearch, siteKey: $siteKey, language: $language, filters: $filters, limit: $limit, matchCase: $matchCase, wordMatch: $wordMatch) {
@@ -36,27 +36,27 @@ export const SEARCH_NODES_QUERY = gql`
             }
         }
     }
-`;
+`);
 
 /**
  * Query to get available node types for filtering
  */
-export const GET_NODE_TYPES_QUERY = gql`
+export const GET_NODE_TYPES_QUERY = graphql(`
     query GetNodeTypesQuery($siteKey: String!) {
         searchAndReplace {
-            getNodeTypes(siteKey: $siteKey) {
+            nodeTypes(siteKey: $siteKey) {
                 name
                 label
                 count
             }
         }
     }
-`;
+`);
 
 /**
  * Query to get properties for a specific node type
  */
-export const GET_NODE_TYPE_PROPERTIES_QUERY = gql`
+export const GET_NODE_TYPE_PROPERTIES_QUERY = graphql(`
     query GetNodeTypePropertiesQuery($siteKey: String!, $nodeType: String!) {
         searchAndReplace {
             nodeTypeProperties(siteKey: $siteKey, nodeType: $nodeType) {
@@ -66,12 +66,12 @@ export const GET_NODE_TYPE_PROPERTIES_QUERY = gql`
             }
         }
     }
-`;
+`);
 
 /**
  * Query to retrieve site node types for filters dropdown
  */
-export const GET_SITE_NODE_TYPES_QUERY = gql`
+export const GET_SITE_NODE_TYPES_QUERY = graphql(`
     query GetSiteNodeTypesQuery($siteKey: String!, $language: String!) {
         jcr {
             nodeTypes(
@@ -89,9 +89,9 @@ export const GET_SITE_NODE_TYPES_QUERY = gql`
             }
         }
     }
-`;
+`);
 
-export const GET_SITE_LANGUAGES_QUERY = gql`
+export const GET_SITE_LANGUAGES_QUERY = graphql(`
     query GetSiteLanguages($workspace: Workspace!, $scope: String!) {
         jcr(workspace: $workspace) {
             nodeByPath(path: $scope) {
@@ -103,9 +103,9 @@ export const GET_SITE_LANGUAGES_QUERY = gql`
             }
         }
     }
-`;
+`);
 
-export const REPLACE_IN_NODES_MUTATION = gql`
+export const REPLACE_IN_NODES_MUTATION = graphql(`
     mutation ReplaceInNodesMutation(
         $siteKey: String!
         $properties: [InputSearchAndReplacePropertyRef!]!
@@ -143,9 +143,9 @@ export const REPLACE_IN_NODES_MUTATION = gql`
             }
         }
     }
-`;
+`);
 
-export const PREVIEW_REPLACE_QUERY = gql`
+export const PREVIEW_REPLACE_QUERY = graphql(`
     query PreviewReplaceQuery(
         $siteKey: String!
         $properties: [InputSearchAndReplacePropertyRef!]!
@@ -192,9 +192,9 @@ export const PREVIEW_REPLACE_QUERY = gql`
             }
         }
     }
-`;
+`);
 
-export const PREVIEW_REPLACE_SUMMARY_QUERY = gql`
+export const PREVIEW_REPLACE_SUMMARY_QUERY = graphql(`
     query PreviewReplaceSummaryQuery(
         $siteKey: String!
         $properties: [InputSearchAndReplacePropertyRef!]!
@@ -223,4 +223,4 @@ export const PREVIEW_REPLACE_SUMMARY_QUERY = gql`
             }
         }
     }
-`;
+`);

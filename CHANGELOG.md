@@ -401,6 +401,9 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
 - dprint formats the files that a change adds, with the shared configuration of `Jahia/jahia-dev`
   `v1.0.0` that `dprint.json` extends. The build workflow checks them on each pull request
   (Jahia/search-and-replace-jcontent#120).
+- The UI types its GraphQL queries from `schema.graphql` with gql.tada instead of `graphql-tag`, and
+  the build fails on a field that the schema lacks. `scripts/update-graphql-schema.sh` writes the schema
+  from a running Jahia (Jahia/search-and-replace-jcontent#121).
 - Moonstone 2.21.1.
 - `@floating-ui/react` and `clsx`, which the copied `CollectionBar` imports.
 - A performance test, `node tests/performance/run.mjs`: it generates a site of 10,000 news in English

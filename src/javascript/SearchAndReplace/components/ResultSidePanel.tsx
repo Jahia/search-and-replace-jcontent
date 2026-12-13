@@ -1,11 +1,11 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {useApolloClient} from '@apollo/client';
 import {shallowEqual, useDispatch, useSelector} from 'react-redux';
-import gql from 'graphql-tag';
+import {graphql} from 'gql.tada';
 import {ContentSidePanel, ContentSidePanelNodeFragment, cmSetSidePanelSelection} from '@jahia/jcontent';
 import type {ContentSidePanelNode, SidePanelThunk} from '@jahia/jcontent';
 
-const SIDE_PANEL_NODE_QUERY = ContentSidePanelNodeFragment ? gql`
+const SIDE_PANEL_NODE_QUERY = ContentSidePanelNodeFragment ? graphql(`
     query SearchAndReplaceSidePanelNode($uuid: String!) {
         jcr(workspace: EDIT) {
             nodeById(uuid: $uuid) {
@@ -13,8 +13,7 @@ const SIDE_PANEL_NODE_QUERY = ContentSidePanelNodeFragment ? gql`
             }
         }
     }
-    ${ContentSidePanelNodeFragment}
-` : null;
+`, [ContentSidePanelNodeFragment]) : null;
 
 /** Whether jContent exports its side panel: jContent 3.8.0 and later */
 const HAS_SIDE_PANEL = Boolean(ContentSidePanel && cmSetSidePanelSelection && SIDE_PANEL_NODE_QUERY);
@@ -24,10 +23,6 @@ interface JContentState {
         sidePanelSelection?: string | null;
         previewIsFullScreen?: boolean;
     };
-}
-
-interface SidePanelNodeData {
-    jcr?: {nodeById?: ContentSidePanelNode | null};
 }
 
 export const useResultSidePanel = () => {
@@ -64,7 +59,7 @@ export const useResultSidePanel = () => {
 
         requested.current = uuid;
         setFailedUuid(null);
-        client.query<SidePanelNodeData>({query: SIDE_PANEL_NODE_QUERY, variables: {uuid}, fetchPolicy: 'network-only'})
+        client.query({query: SIDE_PANEL_NODE_QUERY, variables: {uuid}, fetchPolicy: 'network-only'})
             .then(({data}) => {
                 if (requested.current !== uuid || !cmSetSidePanelSelection) {
                     return;

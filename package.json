@@ -8,7 +8,7 @@
     "build": "yarn lint && yarn typecheck && vite build",
     "build:dev": "yarn lint && yarn typecheck && vite build --mode development",
     "watch": "vite build --watch",
-    "typecheck": "tsc",
+    "typecheck": "gql.tada generate-output && gql.tada check -c tsconfig.gql-check.json && tsc",
     "lint": "oxlint",
     "lint:fix": "yarn lint --fix"
   },
@@ -33,8 +33,8 @@
     "clsx": "^2.1.1",
     "dayjs": "^1.11.19",
     "dompurify": "3.4.16",
-    "graphql": "^15.8.0",
-    "graphql-tag": "^2.12.6"
+    "gql.tada": "1.11.6",
+    "graphql": "^15.8.0"
   },
   "devDependencies": {
     "@jahia/ui-extender": "2.0.0",

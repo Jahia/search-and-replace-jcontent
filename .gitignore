@@ -40,5 +40,8 @@ buildNumber.properties
 # Vite federation temporary files
 .__*
 
+# The types of the GraphQL schema, which gql.tada generate-output writes before the type check
+/src/javascript/graphql-env.d.ts
+
 # Performance test reports
 /tests/performance/results/

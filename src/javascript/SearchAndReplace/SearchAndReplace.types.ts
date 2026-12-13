@@ -83,31 +83,6 @@ export interface PropertyRef {
     name: string;
 }
 
-export interface SearchNodesData {
-    searchAndReplace?: {
-        searchNodes?: {
-            truncated: boolean;
-            nodes?: Array<SearchNode | null> | null;
-        } | null;
-    } | null;
-}
-
-export interface SiteLanguagesData {
-    jcr?: {
-        nodeByPath?: {
-            languages?: {values?: string[] | null} | null;
-        } | null;
-    } | null;
-}
-
-export interface SiteNodeTypesData {
-    jcr?: {
-        nodeTypes?: {
-            nodes?: Array<{name: string; displayName?: string | null} | null> | null;
-        } | null;
-    } | null;
-}
-
 // A part of a text value, from start included to end excluded, in UTF-16 code units as string indexes count
 export interface TextRange {
     start: number;
@@ -133,23 +108,11 @@ export interface NodePreview {
     propertyPreviews?: PropertyPreview[] | null;
 }
 
-export interface PreviewReplaceData {
-    searchAndReplace?: {
-        previewReplace?: NodePreview[] | null;
-    } | null;
-}
-
 export interface ReplaceSummary {
     occurrences: number;
     properties: number;
     items: number;
     failedItems: number;
-}
-
-export interface PreviewReplaceSummaryData {
-    searchAndReplace?: {
-        previewReplaceSummary?: ReplaceSummary | null;
-    } | null;
 }
 
 export type FailureReason = 'PUBLICATION_WORKFLOW' | 'MARKED_FOR_DELETION' | 'LOCKED' | 'LOCKED_BY_ME' | 'VALUE_TOO_LONG' | 'MISSING_LINK_TARGET'
@@ -172,12 +135,6 @@ export interface ReplaceResult {
     failedNodes: string[];
     totalPropertiesUpdated: number;
     errors: ReplaceError[];
-}
-
-export interface ReplaceInNodesData {
-    searchAndReplace: {
-        replaceInNodes: ReplaceResult;
-    };
 }
 
 /** The publication statuses of an item in the language of the search, as jContent shows them in its lists, in the filter's order */

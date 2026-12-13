@@ -14,7 +14,9 @@ import {
     Loader
 } from '@jahia/moonstone';
 import {GET_SITE_LANGUAGES_QUERY, GET_SITE_NODE_TYPES_QUERY, SEARCH_NODES_QUERY} from './SearchAndReplace.gql-queries.ts';
-import type {ResultRow, SearchFiltersValue, SearchNode, SearchNodesData, SearchOptions, SiteLanguagesData, SiteNodeTypesData, WordMatch} from './SearchAndReplace.types.ts';
+import type {ResultRow, SearchFiltersValue, SearchOptions, WordMatch} from './SearchAndReplace.types.ts';
+import {searchResultsOf, siteLanguagesOf, siteNodeTypesOf} from './SearchAndReplace.gql-results.ts';
+import type {SearchNodesData, SiteLanguagesData, SiteNodeTypesData} from './SearchAndReplace.gql-results.ts';
 import {isReplaceableRow, toResultRows} from './utils/rows.utils.ts';
 import {sameFilters} from './utils/filters.utils.ts';
 import {Button as ButtonWithRef} from '../vendor/moonstone/Button.tsx';
@@ -72,7 +74,7 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     });
 
     const siteLanguages = useMemo(() => {
-        return siteLanguagesData?.jcr?.nodeByPath?.languages?.values || [];
+        return siteLanguagesOf(siteLanguagesData);
     }, [siteLanguagesData]);
     const languageOptions = useMemo(() => (siteLanguages.length > 0 ? siteLanguages : [selectedLanguage]), [siteLanguages, selectedLanguage]);
     const languageDisplayNames = useMemo(() => {
@@ -185,11 +187,8 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
         refetch();
     }, [refetch]);
 
-    const searchResults = data?.searchAndReplace?.searchNodes || null;
-    const resultNodes = useMemo(
-        () => (Array.isArray(searchResults?.nodes) ? searchResults.nodes : []).filter((node): node is SearchNode => Boolean(node)),
-        [searchResults]
-    );
+    const searchResults = useMemo(() => searchResultsOf(data), [data]);
+    const resultNodes = useMemo(() => searchResults?.nodes ?? [], [searchResults]);
     const resultRows = useMemo(() => toResultRows(resultNodes), [resultNodes]);
     const hasResults = resultRows.length > 0;
     const appliedFilterCount = Object.keys(appliedFilters).length;
@@ -208,10 +207,8 @@ export const SearchAndReplace = ({siteKey, editedLanguage}: SearchAndReplaceProp
     });
     const nodeTypeOptions = useMemo(() => {
         const options = new Map<string, string>();
-        (nodeTypesData?.jcr?.nodeTypes?.nodes || []).forEach(nodeType => {
-            if (nodeType?.name) {
-                options.set(nodeType.name, nodeType.displayName || nodeType.name);
-            }
+        siteNodeTypesOf(nodeTypesData).forEach(nodeType => {
+            options.set(nodeType.name, nodeType.displayName || nodeType.name);
         });
         resultNodes.forEach(node => {
             if (node.nodeType && !options.has(node.nodeType)) {
