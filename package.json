@@ -5,12 +5,13 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "yarn lint && yarn typecheck && vite build",
-    "build:dev": "yarn lint && yarn typecheck && vite build --mode development",
+    "build": "yarn lint && yarn typecheck && yarn test && vite build",
+    "build:dev": "yarn lint && yarn typecheck && yarn test && vite build --mode development",
     "watch": "vite build --watch",
     "typecheck": "gql.tada generate-output && gql.tada check -c tsconfig.gql-check.json && tsc",
     "lint": "oxlint",
-    "lint:fix": "yarn lint --fix"
+    "lint:fix": "yarn lint --fix",
+    "test": "vitest run"
   },
   "jahia": {
     "remotes": {
@@ -49,6 +50,7 @@
     "react-redux": "9.3.0",
     "sass-embedded": "^1.93.2",
     "typescript": "^5.9.3",
-    "vite": "^8.2.2"
+    "vite": "^8.2.2",
+    "vitest": "5.1.2"
   }
 }

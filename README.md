@@ -587,7 +587,7 @@ mvn clean install
 
 This build:
 - Installs Node `v22.21.0` and Yarn `v1.22.22` via `frontend-maven-plugin`.
-- Runs `yarn build`: lint (oxlint, with the shared rules of `Jahia/jahia-dev` that `oxlint.config.ts` loads), type check (`gql.tada check` of the queries against `schema.graphql`, then `tsc`), then `vite build` into `src/main/resources/javascript/apps`.
+- Runs `yarn build`: lint (oxlint, with the shared rules of `Jahia/jahia-dev` that `oxlint.config.ts` loads), type check (`gql.tada check` of the queries against `schema.graphql`, then `tsc`), the unit tests of the UI (Vitest), then `vite build` into `src/main/resources/javascript/apps`.
 - Packages OSGi bundle:
   - `target/search-and-replace-<version>.jar`
 
@@ -607,6 +607,7 @@ yarn build
 yarn lint
 yarn lint:fix
 yarn typecheck
+yarn test
 yarn watch
 yarn build
 mvn -q -DskipTests compile
@@ -653,6 +654,10 @@ from a fork runs it too. The suite also runs locally (below).
 
 - Unit tests (`src/test/java`, run by `mvn install`): plain and rich text replacement, system names,
   which property definitions are text fields, the arguments of a search and of a replacement.
+- Unit tests of the UI (`src/javascript/**/*.test.ts`, Vitest, run by `yarn build` and so by `mvn install`):
+  the selection line, the rows and their sort, the filters, the link to the parent, the failure messages
+  and the reading of the GraphQL results. Each test checks a rule that the editor or the server relies on,
+  with no snapshot. `yarn test` runs them alone.
 - Cypress (`tests/`, against a running Jahia with the module deployed): who may search and replace
   (site administrator allowed; an editor without the permission, another site's administrator and a
   write sent as a query refused, each checked past the API filter), one match per property, the

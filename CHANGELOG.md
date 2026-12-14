@@ -404,6 +404,8 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
 - The UI types its GraphQL queries from `schema.graphql` with gql.tada instead of `graphql-tag`, and
   the build fails on a field that the schema lacks. `scripts/update-graphql-schema.sh` writes the schema
   from a running Jahia (Jahia/search-and-replace-jcontent#121).
+- Vitest 5 tests the functions of the UI that React does not render, and `yarn build` runs them
+  (Jahia/search-and-replace-jcontent#124).
 - Moonstone 2.21.1.
 - `@floating-ui/react` and `clsx`, which the copied `CollectionBar` imports.
 - A performance test, `node tests/performance/run.mjs`: it generates a site of 10,000 news in English

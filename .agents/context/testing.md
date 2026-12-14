@@ -4,7 +4,8 @@
 
 ```bash
 mise install                      # JDK 17, Maven 3.8, Node 22
-mvn clean install                 # lint, type check, Vite, unit tests, bundle
+mvn clean install                 # lint, type check, UI unit tests, Vite, Java unit tests, bundle
+yarn test                         # the UI unit tests alone (Vitest, src/javascript/**/*.test.ts)
 curl -u root:<password> -F 'script=[{"installAndStartBundle":"search-and-replace-<version>.jar","forceUpdate":true}];type=application/json' \
   -F file=@target/search-and-replace-<version>.jar http://localhost:8080/modules/api/provisioning
 ```

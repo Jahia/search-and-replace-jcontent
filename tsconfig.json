@@ -12,6 +12,7 @@
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "noUncheckedSideEffectImports": true,
+    "resolveJsonModule": true,
     "plugins": [
       {
         "name": "gql.tada/ts-plugin",
