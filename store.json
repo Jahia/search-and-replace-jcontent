@@ -1,0 +1,37 @@
+{
+  "name": "search-and-replace",
+  "groupId": "org.jahia.se.modules",
+  "title": "Search And Replace",
+  "description": "store/description.md",
+  "license": "MIT",
+  "icon": "store/icon.png",
+  "author": "Jahia Solutions Group",
+  "authorUrl": "https://www.jahia.com",
+  "requiredVersion": "8.2.0.0",
+  "versions": [
+    {
+      "version": "1.1.0",
+      "artifact": "https://github.com/Jahia/search-and-replace-jcontent/releases/download/search-and-replace-1.1.0/search-and-replace-1.1.0.jar",
+      "sha256": "0aa6a6a3571c3e4e5e98b1171d6f071858e23bca976f3262e7c46d9a9ce53037",
+      "date": "2026-10-25",
+      "tag": "search-and-replace-1.1.0",
+      "notes": "store/1.1.0/notes.md"
+    },
+    {
+      "version": "1.0.1",
+      "artifact": "https://github.com/Jahia/search-and-replace-jcontent/releases/download/search-and-replace-1.0.1/search-and-replace-1.0.1.jar",
+      "sha256": "418523aa227d8c3156a7b8a5716bed2a92adb855d4f47b9f008b2b9f7534feb2",
+      "date": "2026-03-12",
+      "tag": "search-and-replace-1.0.1",
+      "notes": "store/1.0.1/notes.md"
+    },
+    {
+      "version": "1.0.0",
+      "artifact": "https://github.com/Jahia/search-and-replace-jcontent/releases/download/search-and-replace-1.0.0/search-and-replace-1.0.0.jar",
+      "sha256": "e426b653b7ec9d1c1127ebfddb9e707f9bb5cf8764fc1d488aa557dca15767da",
+      "date": "2026-03-11",
+      "tag": "search-and-replace-1.0.0",
+      "notes": "store/1.0.0/notes.md"
+    }
+  ]
+}
