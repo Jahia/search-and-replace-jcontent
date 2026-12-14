@@ -258,6 +258,9 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
 - The new value of the preview highlights only the text that the replacement writes. It highlighted
   every word equal to the replacement, in any case, words that were there already included
   (Jahia/search-and-replace-jcontent#116).
+- The preview of a rich text shows each heading in bold, at the size of the text, on every page load.
+  The headings were bold or plain from one load to the next, depending on the CSS that other modules
+  added to the page (Jahia/search-and-replace-jcontent#126).
 
 ### API
 
