@@ -1,0 +1,9 @@
+// A cell narrower than the badge cuts its label with an ellipsis; the title tells the whole state
+.badge {
+    max-width: 100%;
+
+    > :global(.moonstone-typography) {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}

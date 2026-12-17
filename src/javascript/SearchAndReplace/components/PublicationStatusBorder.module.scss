@@ -1,0 +1,85 @@
+// jContent's PublicationStatus: a 6 px border on the left edge of the row, and a panel that opens to its right
+.root {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+
+    display: flex;
+}
+
+.border {
+    width: 6px;
+
+    cursor: pointer;
+}
+
+.details {
+    display: flex;
+    gap: var(--spacing-nano);
+    align-items: center;
+    overflow: hidden;
+
+    max-width: 0;
+
+    transition: max-width 0.2s;
+
+    :global(.moonstone-icon) {
+        flex-shrink: 0;
+        fill: currentColor;
+    }
+}
+
+// Under the pointer, the panel takes the width of its message, with jContent's margin on each side
+.border:hover ~ .details,
+.details:hover {
+    max-width: 640px;
+    padding: 0 var(--spacing-small);
+}
+
+// The border takes the plain colour of the status, the panel its light shade, as in jContent
+.border.published {
+    background-color: var(--color-success);
+}
+
+.details.published {
+    color: var(--color-success_dark);
+    background-color: var(--color-success_plain20);
+}
+
+.border.modified {
+    background-color: var(--color-warning);
+}
+
+.details.modified {
+    color: var(--color-warning_dark);
+    background-color: var(--color-warning_plain20);
+}
+
+.border.notPublished {
+    background-color: var(--color-gray_dark);
+}
+
+.details.notPublished {
+    color: var(--color-gray_dark);
+    background-color: var(--color-gray_dark_plain20);
+}
+
+.border.unPublished {
+    background-color: var(--color-gray);
+}
+
+.details.unPublished {
+    color: var(--color-gray_dark);
+    background-color: var(--color-gray_plain20);
+}
+
+.border.markedForDeletion {
+    background-color: var(--color-danger);
+}
+
+.details.markedForDeletion {
+    color: var(--color-danger_dark);
+    background-color: var(--color-danger_plain20);
+}

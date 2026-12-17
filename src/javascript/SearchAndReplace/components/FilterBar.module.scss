@@ -1,0 +1,54 @@
+// The bar sits in the search card, below the search options: the card gives the spacing
+.filterBar {
+    padding: 0;
+}
+
+.selectorControl {
+    min-width: 260px;
+}
+
+// The controls of a selector, laid out by the body of the selector around them
+.selectorFields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small);
+    width: 100%;
+}
+
+// A long list of content types scrolls inside the selector, so its footer stays in view
+.choiceOptions {
+    // The gap between two checkbox squares, and between the search field and the first square
+    --snr-choice-gap: 14px;
+
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+// A Moonstone CheckboxItem centres its 16 px square in a 19 px line: 1.5 px above and below the square
+.choiceOptions :global(.moonstone-checkboxItem + .moonstone-checkboxItem) {
+    margin-top: calc(var(--snr-choice-gap) - 3px);
+}
+
+// The flex gap of the fields already puts 8 px under the search field
+.selectorControl + .choiceOptions {
+    margin-top: calc(var(--snr-choice-gap) - var(--spacing-small) - 1.5px);
+}
+
+.dateRange {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-small);
+}
+
+.pathSelector {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spacing-small);
+    width: 100%;
+    max-width: 420px;
+}
+
+.pathSelector .selectorControl {
+    width: 100%;
+}
