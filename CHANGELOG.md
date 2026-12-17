@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 (unreleased)
+## 2.0.0 (2026-12-17)
 
 A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new arguments (Breaking, under API).
 
