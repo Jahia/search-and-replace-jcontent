@@ -445,6 +445,8 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
 
 ### Breaking
 
+- The module requires Jahia 8.2.2.0 or later, instead of 8.2.0.0: the oldest Jahia version that still
+  receives module updates. `package.json` declares it as `jahia.required-version`.
 - `searchNodes` takes `wordMatch` instead of `deepSearch` and `wholeWord`. `previewReplace`,
   `previewReplaceSummary` and `replaceInNodes` take it instead of `wholeWord`. A call that sends
   `deepSearch` or `wholeWord` fails validation. A call that sends no `wordMatch` matches whole words:
