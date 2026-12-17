@@ -1,6 +1,6 @@
 {
   "name": "search-and-replace",
-  "version": "2.0.0-SNAPSHOT",
+  "version": "2.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -14,6 +14,7 @@
     "test": "vitest run"
   },
   "jahia": {
+    "required-version": "8.2.2.0",
     "remotes": {
       "jahia": "javascript/apps/remoteEntry.js"
     }
