@@ -352,6 +352,8 @@ A major version: `searchNodes`, `previewReplace` and `replaceInNodes` take new a
   call. Past that, each item whose value it still reads gets the error: `previewReplace` gives it an
   error, and `replaceInNodes` lists it in `failedNodes`.
 - `searchNodes` skips at most 10,000 items: a larger `offset` is refused with its message.
+- Sped up the search, the preview and the replacement on long texts and rich texts. In a rich text, a comment
+  without its end runs to the end of the value, as a browser reads it.
 - `previewReplace` and `replaceInNodes` refuse a translation node named as an item, as they refuse an item
   outside the site: "Node not found in site", and nothing is written. Before, a request in one language
   that named the translation node of another language wrote that language's text, replaced, into its own

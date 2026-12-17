@@ -59,6 +59,21 @@ public class TextReplacerTest {
     }
 
     @Test
+    public void richTextReadsACommentWithoutItsEndAsRunningToTheEnd() {
+        assertEquals("<p>Globex</p><!-- acme > Acme", html("<p>Acme</p><!-- acme > Acme", "acme", "Globex"));
+    }
+
+    @Test(timeout = 5000)
+    public void countsTheOccurrencesOfALongRichTextQuickly() {
+        String notes = "<p>Acme</p>" + "<!-- note >".repeat(100_000);
+        assertEquals(1, TextReplacer.count(notes, "acme", "Globex", TextReplacer.Mode.CASE_INSENSITIVE, true, false,
+                TextFields.Kind.HTML, new TextReplacer.RegexBudget()));
+        String list = "<p>" + "Acme;".repeat(200_000) + "</p>";
+        assertEquals(200_000, TextReplacer.count(list, "acme", "Globex", TextReplacer.Mode.CASE_INSENSITIVE, true, false,
+                TextFields.Kind.HTML, new TextReplacer.RegexBudget()));
+    }
+
+    @Test
     public void richTextEscapesTheReplacementAndMatchesEscapedTerms() {
         assertEquals("<p>Tom &amp; Jerry &lt;b&gt;</p>", html("<p>Tom and Jerry &lt;b&gt;</p>", "and", "&"));
         assertEquals("<p>Tom or Jerry</p>", html("<p>Tom &amp; Jerry</p>", "&", "or"));
