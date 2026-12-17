@@ -46,7 +46,7 @@
   with no value constraint, outside `jcr:`/`j:`/`wem:`/`rep:`/`mix:`/`nt:` (except `jcr:title` and
   `jcr:description`).
 - **Rich text:** only the text between tags; the replacement is escaped as text. A `>` inside a quoted
-  attribute value belongs to its tag. A match never starts or ends inside a character reference
+  attribute value belongs to its tag, and a comment without its end runs to the end of the value. A match never starts or ends inside a character reference
   (`&#39;`, `&nbsp;`); it may hold a whole one, as the term `&` holds `&amp;`.
 - **Links of a rich text:** a replacement never changes a link to a page or an image of the media library
   (`RichTextLinks`). A value with a link whose target no longer exists is refused, and a write that

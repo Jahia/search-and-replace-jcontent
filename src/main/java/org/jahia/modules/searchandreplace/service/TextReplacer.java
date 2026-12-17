@@ -391,15 +391,14 @@ public final class TextReplacer {
     }
 
     /**
-     * The end of the comment or tag that opens at {@code start}, past its {@code >}; the end of the value when an
-     * attribute value of the tag has no closing quote; -1 when nothing closes it, so the {@code <} is text.
+     * The end of the comment or tag that opens at {@code start}, past its {@code >}; the end of the value when a comment
+     * or an attribute value of the tag has no end, as a browser reads it; -1 when nothing closes the tag, so the
+     * {@code <} is text.
      */
     private static int markupEnd(String html, int start) {
         if (html.startsWith(COMMENT_START, start)) {
             int end = html.indexOf(COMMENT_END, start + COMMENT_START.length());
-            if (end >= 0) {
-                return end + COMMENT_END.length();
-            }
+            return end < 0 ? html.length() : end + COMMENT_END.length();
         }
         int i = start + 1;
         while (i < html.length()) {
@@ -594,7 +593,7 @@ public final class TextReplacer {
      */
     private static boolean touchesWordReference(String text, int start, int end) {
         if (start > 0 && text.charAt(start - 1) == ';' && Words.isWordCharacter(text.codePointAt(start))) {
-            int ampersand = text.lastIndexOf('&', start - 1);
+            int ampersand = referenceStart(text, start - 1);
             if (ampersand >= 0 && isWordReference(text.substring(ampersand, start))) {
                 return true;
             }
@@ -604,6 +603,23 @@ public final class TextReplacer {
             return reference.lookingAt() && isWordReference(reference.group());
         }
         return false;
+    }
+
+    /**
+     * The {@code &} of the character reference, such as {@code &eacute;} or {@code &#233;}, that ends with the semicolon
+     * at {@code semicolon}; -1 when a character that no reference holds comes before it.
+     */
+    private static int referenceStart(String text, int semicolon) {
+        for (int i = semicolon - 1; i >= 0; i--) {
+            char c = text.charAt(i);
+            if (c == '&') {
+                return i;
+            }
+            if (c != '#' && (c >= 128 || !Character.isLetterOrDigit(c))) {
+                return -1;
+            }
+        }
+        return -1;
     }
 
     /** Whether the text is one character reference that stands for a word character. */

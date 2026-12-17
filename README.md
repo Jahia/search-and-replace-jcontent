@@ -163,7 +163,8 @@ It provides:
   even when named; search shows such matches as read-only.
 - **Rich text:** only the text between tags is replaced. Attributes (`href`, `src`, `title`, `alt`),
   comments, `script` and `style` are left as they are, and the replacement is written as text (`&`, `<`,
-  `>` escaped). A `>` inside a quoted attribute value belongs to its tag.
+  `>` escaped). A `>` inside a quoted attribute value belongs to its tag, and a comment without its end
+  runs to the end of the value, as a browser reads it.
 - **Character references:** in rich text, a match never starts or ends inside a character reference, such
   as `&#39;` or `&nbsp;`. Example: in `L&#39;agence a 39 ans`, replacing `39` with `40` gives
   `L&#39;agence a 40 ans`. A term that holds `&`, `<` or `>` still replaces that character, written

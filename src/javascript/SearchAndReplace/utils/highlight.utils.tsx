@@ -9,7 +9,8 @@ export const isHtmlContent = (value: unknown): value is string => {
         return false;
     }
 
-    return /<\/?[a-z][\s\S]*>/i.test(value);
+    const open = value.search(/<\/?[a-z]/i);
+    return open >= 0 && value.includes('>', open);
 };
 
 /**

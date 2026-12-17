@@ -670,7 +670,6 @@ public class SearchAndReplaceQueries {
             resultNode.setUuid(node.getIdentifier());
             resultNode.setPath(node.getPath());
             resultNode.setName(node.getName());
-            resultNode.setDisplayName(resolveDisplayName(node, language));
             resultNode.setNodeType(node.getPrimaryNodeTypeName());
             resultNode.setNodeTypeLabel(node.getPrimaryNodeType().getLabel(node.getSession().getLocale()));
 
@@ -692,7 +691,8 @@ public class SearchAndReplaceQueries {
                 matches.put(SYSTEM_NAME_PROPERTY, systemName);
             }
             List<GqlPropertyMatch> matchingProperties = new ArrayList<>(matches.values());
-            // The states cost more to read than the text: only for an item with a match, the publication status last
+            // The states and the display name cost more to read than the text: only for an item with a match, the
+            // publication status last
             if (matchingProperties.isEmpty()) {
                 return null;
             }
@@ -708,6 +708,7 @@ public class SearchAndReplaceQueries {
             if (!matches(publicationStatus, filters != null ? filters.getPublicationStatuses() : null)) {
                 return null;
             }
+            resultNode.setDisplayName(resolveDisplayName(node, language));
             resultNode.setPublicationStatus(publicationStatus);
             PublicationStatuses.Change change = PublicationStatuses.changeOf(publicationStatus, node, translationNode);
             resultNode.setPublicationStatusUser(change.user);
@@ -961,8 +962,26 @@ public class SearchAndReplaceQueries {
             return "";
         }
         String unescaped = StringEscapeUtils.unescapeHtml(value);
-        String withoutTags = unescaped.replaceAll("<[^>]+>", " ");
-        return withoutTags.replaceAll("\\s+", " ").trim();
+        return withoutTags(unescaped).replaceAll("\\s+", " ").trim();
+    }
+
+    /** The text with each tag, from a {@code <} to the next {@code >} past at least one character, written as a space. */
+    static String withoutTags(String value) {
+        StringBuilder text = new StringBuilder(value.length());
+        int copied = 0;
+        int open = value.indexOf('<');
+        while (open >= 0) {
+            int close = value.indexOf('>', open + 1);
+            if (close < 0) {
+                break;
+            }
+            if (close > open + 1) {
+                text.append(value, copied, open).append(' ');
+                copied = close + 1;
+            }
+            open = value.indexOf('<', close + 1);
+        }
+        return text.append(value, copied, value.length()).toString();
     }
 
     /**

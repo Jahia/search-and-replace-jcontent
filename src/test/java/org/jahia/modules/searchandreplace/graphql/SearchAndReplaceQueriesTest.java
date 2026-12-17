@@ -37,6 +37,20 @@ public class SearchAndReplaceQueriesTest {
     }
 
     @Test
+    public void readsTheTextBetweenTheTags() {
+        assertEquals(" Acme  corp  ", SearchAndReplaceQueries.withoutTags("<p>Acme <b>corp</b></p>"));
+        assertEquals(" corp", SearchAndReplaceQueries.withoutTags("<a<b>corp"));
+        assertEquals("1 <> 2 and 3 < 4", SearchAndReplaceQueries.withoutTags("1 <> 2 and 3 < 4"));
+        assertEquals("", SearchAndReplaceQueries.withoutTags(""));
+    }
+
+    @Test(timeout = 5000)
+    public void readsTheTextOfALongValueQuickly() {
+        String value = "Acme " + "<b".repeat(200_000);
+        assertEquals(value, SearchAndReplaceQueries.withoutTags(value));
+    }
+
+    @Test
     public void aMatchWithTheOtherApostropheIsADifferentSpelling() {
         assertEquals(GqlNotReplaceableReason.DIFFERENT_SPELLING, SearchAndReplaceQueries.notReplaceableReason("Durin\u2019s Bane", "Durin's",
                 TextReplacer.Mode.CASE_INSENSITIVE, false, TextFields.Kind.PLAIN));
